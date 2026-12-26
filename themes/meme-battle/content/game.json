@@ -3,9 +3,11 @@
   "voteMs": 20000,
   "resultMs": 5000,
   "rankingMs": 12000,
-  "roundsPerMatch": 3,
+  "rounds": 3,
+  "cardsPerRound": 4,
+  "extraCards": 1,
   "gifts": {
-    "rose": { "names": ["rose", "mawar"], "ids": ["5655"], "effect": "shuffle" },
-    "fingerHeart": { "names": ["finger heart", "fingerheart", "hati jari"], "ids": ["5487"], "effect": "extraCard" }
+    "shuffle": { "names": ["rose", "mawar"], "ids": ["5655"], "label": "Rose", "effect": "shuffle" },
+    "extraCard": { "names": ["finger heart", "fingerheart", "jari hati"], "ids": ["5487"], "label": "Finger Heart", "effect": "extraCard" }
   }
 }

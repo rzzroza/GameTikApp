@@ -148,6 +148,18 @@
         <h2 id="rankTitle">Peringkat match ini</h2>
         <div class="score" id="score"><div class="empty">Belum ada poin</div></div>
       </section>
+      <section aria-labelledby="liveStatsTitle">
+        <h2 id="liveStatsTitle">Statistik live</h2>
+        <div class="stats" id="liveStats">
+          <div class="stat" data-stat="rate"><b>0</b><span>Interaksi / menit</span></div>
+          <div class="stat" data-stat="viewers"><b>0</b><span>Penonton aktif</span></div>
+          <div class="stat" data-stat="finishes"><b>0</b><span>Ronde selesai</span></div>
+          <div class="stat" data-stat="maxWave"><b>0</b><span>Gelombang terjauh</span></div>
+          <div class="stat" data-stat="points"><b>0</b><span>Total poin lintas match</span></div>
+          <div class="stat" data-stat="matches"><b>0</b><span>Match selesai</span></div>
+        </div>
+        <div class="score" id="allTimeTop" style="margin-top:10px"><div class="empty">Belum ada poin lintas match</div></div>
+      </section>
       <section aria-labelledby="feedTitle">
         <h2 id="feedTitle">Umpan ronde</h2>
         <div class="feed" id="feed"><div class="empty">Belum ada kejadian</div></div>
@@ -305,6 +317,7 @@
 </div>
 <footer>Game jalan sendiri selama server hidup: persiapan, vote 20 detik, hasil, 3 ronde, peringkat, lalu match baru.</footer>
 
+<script src="/sdk/host-stats.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const PHASE = { idle: 'Menunggu', prep: 'Persiapan', vote: 'Vote dibuka!', result: 'Hasil ronde', ranking: 'Peringkat match' };
@@ -398,6 +411,7 @@ function renderLive() {
   if (liveState?.demo) text += ' · simulasi';
   $('live').textContent = text;
   $('dot').className = 'dot ' + (live.state || 'idle');
+  window.HostStats?.render($('liveStats'), liveState);
 }
 
 function secondsLeft() {

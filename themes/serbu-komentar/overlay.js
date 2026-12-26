@@ -5,6 +5,7 @@
   const canvas = $('arena');
   const ctx = canvas.getContext('2d');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const { approach, followAngle, easeOutCubic } = GameRuntime;
   const GAME_LINES = {
     idle: 'Halo! Karakter kita siap, tembak semua komentarnya!',
     wave: 'Tembak semua komentar dan bos hadiah!',
@@ -34,15 +35,21 @@
   let nextAlly = 0;
   let bgCanvas = null;
   let dpr = 1;
-  let shakeUntil = 0;
+  let shakeUntil = 0, shakeMs = 460;
   let breachAt = -9999;
-  let flashUntil = 0, flashColor = ACCENT;
+  let flashUntil = 0, flashMs = 300, flashColor = ACCENT;
   let slowUntil = 0;
-  let combo = 0, comboUntil = 0, maxCombo = 0;
-
+  let combo = 0, comboUntil = 0, maxCombo = 0, comboPop = 0;
+  let shieldShown = null, wallHit = 0;
+  let aimShown = [null, null, null, null];
+  const allyKick = [0, 0, 0, 0];
   const allyFlash = [0, 0, 0, 0];
   const bullets = [];
   const hitAt = new Map();
+  const enemySmooth = new Map();
+  let wallShake = 0;
+  function setFlash(color, ms, now = performance.now()) { flashColor = color; flashMs = ms; flashUntil = now + ms; }
+  function setShake(ms, now = performance.now()) { if (!reduceMotion.matches) { shakeMs = ms; shakeUntil = now + ms; } }
 
   // ---------- Stage scaling ----------
   const stageFlow = GameRuntime.createStage({ stage, canvas, ctx, onFit: (w, h, ratio) => { dpr = ratio; canvas.style.width = w + 'px'; buildBackground(w, h); } });
@@ -216,7 +223,7 @@
     pinHost(3000);
     showBanner(`${name} kirim ${giftName}!`, ev.big ? 'bad' : 'good', 2400);
     sfx('boss', { rate: ev.big ? 0.9 : 1.08, volume: 0.7 });
-    if (ev.big) shakeUntil = performance.now() + (reduceMotion.matches ? 0 : 300);
+    if (ev.big) setShake(300);
   }
 
   // ---------- Banner, feed, ranking ----------
@@ -261,25 +268,28 @@
     if (dKills > 0) {
       if (nowMs < comboUntil) combo += dKills; else combo = dKills;
       comboUntil = nowMs + 2400;
+      comboPop = 1;
       maxCombo = Math.max(maxCombo, combo);
       sfx('hit', { rate: Math.min(1.6, 0.9 + combo * 0.05), volume: 0.7 });
       if (combo >= 3) {
         sfx('combo', { rate: Math.min(1.5, 0.9 + combo * 0.04), volume: 0.75 });
         floatText(W / 2 + (Math.random() - 0.5) * W * 0.25, H * 0.3, `COMBO x${combo}`, GOLD);
+        comboPop = 1;
       }
     }
-    if (old && next.phase === 'wave' && old.phase !== 'wave') sfx('wave');
+    if (old && next.phase === 'wave' && old.phase !== 'wave') { enemySmooth.clear(); sfx('wave'); }
     if (old && next.phase === 'rest' && old.phase === 'wave') {
       if (next.lastResult?.reason === 'jebol') sfx('lose');
       else { sfx('win'); sfx('finish', { volume: 0.6 }); combo = 0; }
-      flashUntil = nowMs + 300; flashColor = next.lastResult?.reason === 'jebol' ? ACCENT : GOLD;
+      setFlash(next.lastResult?.reason === 'jebol' ? ACCENT : GOLD, 300, nowMs);
     }
 
     if (old?.phase === 'wave' && next.phase === 'rest' && next.lastResult?.reason === 'jebol') {
       breachAt = nowMs;
-      shakeUntil = nowMs + (reduceMotion.matches ? 0 : 460);
+      setShake(460, nowMs);
       shockRing(W / 2, (Number(next.defenseY) || 0.8) * H, ACCENT, Math.min(W, H) * 0.6);
     }
+    if (next.phase === 'wave' && old && Number(next.shield) < Number(prevShield || 0) && next.lastResult?.reason !== 'jebol') wallHit = 1;
 
     const lost = [...prevEnemies.values()].filter((e) => !nowIds.has(e.id));
     if (old && lost.length) {
@@ -298,9 +308,9 @@
           if (e.big) {
             sfx('boom', { volume: 0.9 });
             sfx('boss', { volume: 0.8 });
-            shakeUntil = nowMs + (reduceMotion.matches ? 0 : 480);
+            setShake(480, nowMs);
             slowUntil = nowMs + 650;
-            flashUntil = nowMs + 260; flashColor = GOLD;
+            setFlash(GOLD, 260, nowMs);
             floatText(px, py - 52, 'BOS TUMBANG!', GOLD);
           } else {
             sfx('hit', { rate: 0.95 + Math.random() * 0.2, volume: 0.45 });
@@ -373,11 +383,11 @@
   }
 
   // ---------- Arena pieces ----------
-  function drawWall(c, W, dy, pct, time, nowMs, ui, phase) {
+  function drawWall(c, W, dy, pct, time, nowMs, ui, phase, hit = 0) {
     const h = 46 * ui;
     const top = dy - h / 2;
     const breach = nowMs - breachAt < 750 ? 1 - (nowMs - breachAt) / 750 : 0;
-    const jitter = breach && !reduceMotion.matches ? (Math.random() - 0.5) * 7 * breach : 0;
+    const jitter = (breach || hit > 0.05) && !reduceMotion.matches ? (Math.random() - 0.5) * (7 * breach + 10 * hit) : 0;
 
     // Side pillars.
     for (const px of [3, W - 15]) {
@@ -464,19 +474,24 @@
 
   }
 
-  function drawAlly(c, a, i, x, base, aim, ui, time, flash) {
+  function drawAlly(c, a, i, x, base, aim, ui, time, flash, kick = 0, bobPhase = 0) {
     const color = a.color || TEAM_COLORS[i % 4];
     const role = ROLES[i % 4];
-    const bob = Math.sin(time / 430 + i * 1.3) * 2.5 * ui;
-    const kick = flash > 0 ? (flash / 130) * 7 * ui : 0;
+    const bob = Math.sin(time / 460 + i * 1.3 + bobPhase) * 2.4 * ui;
+    const recoil = kick * 6 * ui;
+    const kickBack = flash > 0 ? (flash / 130) * 7 * ui : 0;
     const faceDir = Math.cos(aim) >= 0 ? 1 : -1;
+    const breathe = reduceMotion.matches ? 0 : Math.sin(time / 1100 + i * 0.7) * 0.012;
 
     c.save();
-    c.translate(x, base);
+    c.translate(x + recoil * (Math.cos(aim) >= 0 ? -0.35 : 0.35), base);
     // Ground shadow.
     c.fillStyle = 'rgba(0, 0, 0, .42)';
     c.beginPath(); c.ellipse(0, 2 * ui, 34 * ui, 9 * ui, 0, 0, Math.PI * 2); c.fill();
     c.translate(0, bob);
+    // Slight squash and stretch while breathing; lean a touch when aiming.
+    c.scale(1 - breathe, 1 + breathe);
+    c.rotate(faceDir * (Math.abs(Math.cos(aim)) * 0.02));
 
     const ink = INK, lw = 4 * ui;
     // Boots and legs.
@@ -572,11 +587,11 @@
     roundRectPath(c, -9 * ui + eyeShift, -77 * ui, 7 * ui, 5 * ui, 2 * ui); c.fill();
     roundRectPath(c, 2 * ui + eyeShift, -77 * ui, 7 * ui, 5 * ui, 2 * ui); c.fill();
 
-    // Weapon aimed at the nearest enemy.
+    // Weapon aimed at the nearest enemy, with recoil along the aim line.
     const pivotX = 14 * ui * faceDir, pivotY = -46 * ui;
     const length = role === 'penembak' ? 52 * ui : role === 'dokter' ? 32 * ui : 38 * ui;
     c.save();
-    c.translate(pivotX - Math.cos(aim) * kick, pivotY - Math.sin(aim) * kick);
+    c.translate(pivotX - Math.cos(aim) * kickBack, pivotY - Math.sin(aim) * kickBack);
     c.rotate(aim + Math.PI / 2);
     c.fillStyle = INK; c.strokeStyle = INK; c.lineWidth = 3 * ui;
     if (role === 'penembak') {
@@ -594,20 +609,21 @@
     // Arm holding the weapon.
     c.fillStyle = color; c.strokeStyle = INK; c.lineWidth = 3 * ui;
     roundRectPath(c, -6 * ui, -10 * ui, 12 * ui, 16 * ui, 5 * ui); c.fill(); c.stroke();
-    // Muzzle flash.
+    // Muzzle flash: brighter and wider just after the shot, then fades quickly.
     if (flash > 0) {
       const f = Math.min(1, flash / 70);
+      const grow = 1 + (1 - f) * 0.6;
       c.globalAlpha = f;
       c.fillStyle = GOLD; c.strokeStyle = INK; c.lineWidth = 2.5 * ui;
       c.beginPath();
       for (let k = 0; k < 8; k++) {
         const ang = k * Math.PI / 4;
-        const rr = (k % 2 ? 6 : 15) * ui;
+        const rr = (k % 2 ? 6 : 15) * ui * grow;
         c.lineTo(Math.cos(ang) * rr * 0.75, -length - 2 * ui + Math.sin(ang) * rr);
       }
       c.closePath(); c.fill(); c.stroke();
       c.fillStyle = PAPER2;
-      c.beginPath(); c.arc(0, -length - 2 * ui, 5 * ui, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(0, -length - 2 * ui, 5 * ui * grow, 0, Math.PI * 2); c.fill();
       c.globalAlpha = 1;
     }
     c.restore();
@@ -619,7 +635,7 @@
     c.restore();
   }
 
-  function drawChatEnemy(c, e, ex, ey, ui, time, hit) {
+  function drawChatEnemy(c, e, ex, ey, ui, time, hit, age = 1) {
     const label = String(e.label || 'Komentar').slice(0, 20);
     const name = String(e.user?.name || '').slice(0, 16);
     c.font = body(800, 21, ui);
@@ -629,10 +645,13 @@
     const bw = pad * 2 + avatarR * 2 + 8 * ui + tw;
     const bh = 52 * ui;
     const sx = Math.sin(time / 720 + ex * 0.02) * 0.04;
+    const pop = 1 - Math.pow(1 - Math.min(1, age), 3);
     c.save();
     c.translate(ex, ey);
     c.rotate(sx);
-    if (hit) { const s = 1 + hit * 0.12; c.scale(s, s); }
+    const scale = (0.55 + 0.45 * pop) * (1 + hit * 0.12);
+    c.scale(scale, scale);
+    c.globalAlpha = Math.min(1, 0.25 + pop);
 
     // Offset shadow.
     c.fillStyle = 'rgba(0, 0, 0, .48)';
@@ -714,15 +733,19 @@
     c.beginPath(); c.moveTo(x + gap + size, y - size * 1.7); c.lineTo(x + gap - size * 0.6, y - size * 0.9); c.stroke();
   }
 
-  function drawBoss(c, e, ex, ey, ui, time, hit) {
+  function drawBoss(c, e, ex, ey, ui, time, hit, age = 1) {
     const r = (e.big ? 58 : 43) * ui;
     const color = e.color || GOLD;
     const isRose = /rose|mawar/i.test(e.label);
     const isHeart = /finger|hati/i.test(e.label);
     const float = Math.sin(time / 520 + ex * 0.01) * 5 * ui;
     const pulse = isHeart ? 1 + 0.045 * Math.sin(time / 170) : 1;
+    const pop = 1 - Math.pow(1 - Math.min(1, age), 3);
+    const popScale = 0.5 + 0.5 * pop;
     c.save();
     c.translate(ex, ey + float);
+    c.globalAlpha = Math.min(1, 0.2 + pop);
+    c.scale(popScale, popScale);
     if (hit) { const s = 1 + hit * 0.12; c.scale(s, s); }
 
     // Aura and orbit ring.
@@ -874,6 +897,7 @@
       c.globalAlpha = 1;
     }
     c.restore();
+    c.globalAlpha = 1;
 
     // HP bar above the boss.
     const flash = hit > 0.35;
@@ -908,7 +932,8 @@
   // Keep falling enemies above the shield wall and below the HUD so labels stay readable.
   function clampEy(e, dy, H, ui, top) {
     const ceiling = e.kind === 'gift' ? dy - (e.big ? 200 : 172) * ui : dy - 96 * ui;
-    return Math.max(top * ui, Math.min(ceiling, Math.max(top * ui, e.drawY * H)));
+    const y = Number.isFinite(e.drawY) ? e.drawY : e.y;
+    return Math.max(top * ui, Math.min(ceiling, Math.max(top * ui, y * H)));
   }
   // ---------- Main draw ----------
   function draw(time) {
@@ -925,13 +950,18 @@
     const dy = defenseY * H;
     const ui = Math.max(0.95, Math.min(1.18, W / 600));
     const shMax = Number(game?.shieldMax) || 100;
-    const shPct = Math.max(0, Math.min(1, Number(game?.shield ?? shMax) / shMax));
+    const shTarget = Math.max(0, Math.min(1, Number(game?.shield ?? shMax) / shMax));
+    shieldShown = shieldShown == null ? shTarget : approach(shieldShown, shTarget, dt, 12);
+    const shPct = reduceMotion.matches ? shTarget : shieldShown;
     const low = phase === 'wave' && shPct <= 0.3;
+    wallHit = Math.max(0, wallHit - dt * 4);
+    comboPop = Math.max(0, comboPop - dt * 4.5);
+    for (let i = 0; i < allyKick.length; i++) allyKick[i] = Math.max(0, allyKick[i] - dt * 9);
 
     ctx.save();
     if (nowMs < shakeUntil && !reduceMotion.matches) {
-      const k = (shakeUntil - nowMs) / 460;
-      ctx.translate((Math.random() - 0.5) * 10 * k, (Math.random() - 0.5) * 8 * k);
+      const k = Math.pow((shakeUntil - nowMs) / shakeMs, 2);
+      ctx.translate((Math.random() - 0.5) * 12 * k, (Math.random() - 0.5) * 9 * k);
     }
 
     // Ambient speed streaks during the wave.
@@ -962,12 +992,26 @@
       return;
     }
 
-    drawWall(ctx, W, dy, shPct, time, nowMs, ui, phase);
+    drawWall(ctx, W, dy, shPct, time, nowMs, ui, phase, wallHit);
 
-    // Extrapolate the 10 Hz server positions to screen refresh rate.
+    // Extrapolate the 10 Hz server positions, then ease each enemy toward its projected spot.
     const extra = Math.min(0.35, (nowMs - stateAt) / 1000);
-    const enemies = (game.enemies || []).map((e) => ({ ...e, drawY: e.y + e.speed * extra }));
-    enemies.sort((a, b) => a.drawY - b.drawY);
+    const liveIds = new Set();
+    const enemies = [];
+    for (const src of game.enemies || []) {
+      liveIds.add(src.id);
+      let st = enemySmooth.get(src.id);
+      const targetY = src.y + src.speed * extra;
+      const targetX = src.x * W;
+      if (!st) st = { x: targetX, y: targetY, age: 0 };
+      st.x = approach(st.x, targetX, dt, 14);
+      st.y = approach(st.y, targetY, dt, 24);
+      st.age = Math.min(1, st.age + dt * 3.6);
+      const item = { ...src, x: st.x / Math.max(1, W), y: st.y, _age: st.age };
+      enemies.push(item);
+    }
+    for (const id of [...enemySmooth.keys()]) if (!liveIds.has(id)) enemySmooth.delete(id);
+    enemies.sort((a, b) => a.y - b.y);
 
     // Enemy hit flash baseline.
     for (const e of enemies) {
@@ -983,15 +1027,16 @@
       const ex = Math.max(56 * ui, Math.min(W - 56 * ui, e.x * W));
       const ey = clampEy(e, dy, H, ui, 46);
       hitZones.push({ ex, ey });
-      if (e.kind === 'gift') drawBoss(ctx, e, ex, ey, ui, time, e._hit);
-      else drawChatEnemy(ctx, e, ex, ey, ui, time, e._hit);
+      if (e.kind === 'gift') drawBoss(ctx, e, ex, ey, ui, time, e._hit, e._age);
+      else drawChatEnemy(ctx, e, ex, ey, ui, time, e._hit, e._age);
     }
 
-    // Allies and aiming.
+    // Allies and aiming: track targets with eased aim so guns swing instead of snapping.
     const allies = game.allies?.length ? game.allies : [];
     const groundBottom = H - 64 * ui;
     const allyBase = Math.max(dy + 74 * ui, groundBottom - 48 * ui);
     const aimAngles = [];
+    const aimTargets = [];
     for (let i = 0; i < Math.min(4, allies.length); i++) {
       const ax = ALLY_X[i] * W;
       const mx = ax + 14 * ui, my = allyBase - 46 * ui;
@@ -1002,9 +1047,12 @@
         const d = Math.abs(ex - mx) + Math.max(0, ey - my) * 0.35;
         if (d < bestD) { bestD = d; best = { x: ex, y: ey }; }
       }
-      let aim = -Math.PI / 2 + Math.sin(time / 900 + i * 1.7) * 0.07;
-      if (best && phase === 'wave') aim = Math.atan2(best.y - my, best.x - mx);
-      aimAngles.push(aim);
+      let aimTarget = -Math.PI / 2 + Math.sin(time / 900 + i * 1.7) * 0.07;
+      if (best && phase === 'wave') aimTarget = Math.atan2(best.y - my, best.x - mx);
+      aimTargets.push(aimTarget);
+      if (aimShown[i] == null) aimShown[i] = aimTarget;
+      else aimShown[i] = followAngle(aimShown[i], aimTarget, dt, 14);
+      aimAngles.push(aimShown[i]);
     }
 
     // Firing cadence visual.
@@ -1031,6 +1079,7 @@
           bullets.push({ x: bx, y: by, tx: best.x, ty: best.y, t: 0, speed: 9, color: allies[i]?.color || TEAM_COLORS[i % 4] });
           if (bullets.length > 28) bullets.shift();
           allyFlash[i] = 130;
+          allyKick[i] = 1;
         }
       }
     }
@@ -1038,7 +1087,7 @@
     // Allies (drawn before tracers so shots leave from the muzzle).
     for (let i = 0; i < Math.min(4, allies.length); i++) {
       const x = ALLY_X[i] * W;
-      drawAlly(ctx, allies[i], i, x, allyBase, aimAngles[i] ?? -Math.PI / 2, ui, time, allyFlash[i]);
+      drawAlly(ctx, allies[i], i, x, allyBase, aimAngles[i] ?? -Math.PI / 2, ui, time, allyFlash[i], allyKick[i], 0);
     }
     for (let i = 0; i < allyFlash.length; i++) if (allyFlash[i] > 0) allyFlash[i] = Math.max(0, allyFlash[i] - dt * 130);
 
@@ -1067,14 +1116,18 @@
     effects.drawSparks(ctx, dt);
     effects.drawFloaters(ctx, dt, ui, display, outlinedText, INK);
 
-    // Combo counter (kill streak).
+    // Combo counter (kill streak) with a pop on each kill.
     if (combo >= 2 && nowMs < comboUntil) {
       const left = (comboUntil - nowMs) / 2400;
+      const pop = 1 + comboPop * 0.18;
+      ctx.save();
       ctx.globalAlpha = Math.min(1, left * 2);
+      ctx.translate(24 * ui, 24 * ui);
+      ctx.scale(pop, pop);
       ctx.font = display(800, 34, ui);
       ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      outlinedText(ctx, `COMBO x${combo}`, 24 * ui, 24 * ui, GOLD, INK, 7 * ui);
-      ctx.globalAlpha = 1;
+      outlinedText(ctx, `COMBO x${combo}`, 0, 0, GOLD, INK, 7 * ui);
+      ctx.restore();
     }
     // Hit-stop zoom lines during boss takedown slow motion.
     if (slow) {
@@ -1092,8 +1145,8 @@
     }
     // Impact flash.
     if (nowMs < flashUntil) {
-      const k = 1 - (nowMs - flashUntil) / 300;
-      ctx.fillStyle = flashColor === GOLD ? `rgba(255, 209, 102, ${0.24 * k})` : `rgba(255, 91, 69, ${0.24 * k})`;
+      const k = easeOutCubic((flashUntil - nowMs) / flashMs);
+      ctx.fillStyle = flashColor === GOLD ? `rgba(255, 209, 102, ${0.24 * k})` : `rgba(255, 91, 69, ${0.28 * k})`;
       ctx.fillRect(0, 0, W, H);
     }
 

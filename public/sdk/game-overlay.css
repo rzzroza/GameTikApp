@@ -39,7 +39,7 @@ html, body { margin: 0; height: 100%; background: #0B0910; overflow: hidden; fon
 .wave-progress i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, var(--teal) 0%, #6BE0D0 100%); transition: width .2s linear; }
 .wave-progress i.urgent { background: linear-gradient(90deg, var(--accent) 0%, var(--gold) 100%); }
 #stage[data-phase="rest"] .wave-progress i { background: var(--gold); }
-.chip { display: inline-flex; align-items: center; gap: 8px; font-family: var(--display); font-size: 22px; font-weight: 800; color: var(--paper); background: var(--ink-2); border: 3px solid var(--paper); border-radius: 10px; padding: 4px 12px; line-height: 1.1; white-space: nowrap; }
+.chip { display: inline-flex; align-items: center; gap: 8px; font-family: var(--display); font-size: 22px; font-weight: 800; color: var(--paper); background: var(--ink-2); border: 3px solid var(--paper); border-radius: 10px; padding: 4px 12px; line-height: 1.1; white-space: nowrap; transition: background-color .25s ease, color .25s ease, border-color .25s ease; }
 .chip b { color: var(--accent); font-size: 28px; }
 .chip.wave b { color: var(--gold); }
 .chip.timer { margin-left: auto; background: var(--paper); color: var(--ink); }
@@ -106,7 +106,8 @@ html, body { margin: 0; height: 100%; background: #0B0910; overflow: hidden; fon
 .side-card { position: absolute; z-index: 6; background: var(--paper-2); color: var(--ink); border: 4px solid var(--ink); border-radius: 18px; box-shadow: 6px 6px 0 rgba(0, 0, 0, .5); padding: 12px 14px; }
 .side-card h2 { margin: 0 0 8px; font-family: var(--display); font-size: 22px; font-weight: 800; line-height: 1; }
 .rank-card ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.rank-card li { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 800; min-width: 0; }
+.rank-card li { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 800; min-width: 0; animation: rankIn .28s cubic-bezier(.2,.85,.25,1.1) both; }
+@keyframes rankIn { from { opacity: 0; transform: translateY(6px); } }
 .rank-card li .r { width: 30px; height: 30px; flex: none; display: grid; place-items: center; background: var(--ink); color: var(--paper); border-radius: 8px; font-family: var(--display); font-size: 20px; }
 .rank-card li .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rank-card li .p { white-space: nowrap; font-family: var(--display); }
@@ -159,7 +160,7 @@ html, body { margin: 0; height: 100%; background: #0B0910; overflow: hidden; fon
 #stage[data-layout="landscape"] .rank-card { min-height: 280px; max-height: 560px; overflow: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
-  .host-motion, .comment-motion, .host-breathe, .comment-breathe, .host-head-idle, .host-head-react, .comment-react, .wave-banner, .start-btn { animation: none !important; transition: none; }
+  .host-motion, .comment-motion, .host-breathe, .comment-breathe, .host-head-idle, .host-head-react, .comment-react, .wave-banner, .start-btn, .rank-card li { animation: none !important; transition: none; }
 }
 
 /* ---------- Tempel Live (panel peringkat dan statistik live) ---------- */

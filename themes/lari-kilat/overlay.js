@@ -6,6 +6,7 @@
   const canvas = $('arena');
   const ctx = canvas.getContext('2d');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const { approach, easeOutCubic } = GameRuntime;
   const GAME_LINES = {
     idle: 'Halo! Lari kilat siap, kejar semua koinnya!',
     run: 'Kejar koin dari komentar kalian! Perisai, magnet, dan turbo siap!',
@@ -31,21 +32,29 @@
   let bannerTimer = null;
   let feedText = '';
   let lastTickSec = -1;
-  let laneX = 0.5;
+  let laneX = null;
+  let laneVel = 0;
   let jumpT = 0, slideT = 0;
   let triggerJump = false, triggerSlide = false;
   let jumpFx = 0, slideFx = 0;
+  let slidePose = 0, landFx = 0;
+  let animClock = 0;
+  let dustAcc = 0;
+  let displayDist = null;
   let bgCanvas = null;
   let farLayer = null, nearLayer = null;
   let dpr = 1;
   let shakeUntil = 0;
-  let flashUntil = 0;
+  let flashUntil = 0, flashMs = 320;
   let flashColor = ACCENT;
   let lastFrame = 0;
   let slowUntil = 0;
+  const JUMP_DUR = 0.56;
 
   const trails = [];
   const triggered = new Set();
+  const tracked = new Map();
+  function setFlash(color, ms, now = performance.now()) { flashColor = color; flashMs = ms; flashUntil = now + ms; }
 
   // ---------- Stage scaling ----------
   const stageFlow = GameRuntime.createStage({ stage, canvas, ctx, onFit: (w, h, ratio) => { dpr = ratio; buildBackground(w, h); } });
@@ -238,11 +247,16 @@
 
     if (!old || old.phase !== 'run') {
       if (next.phase === 'run' && prevRunNo !== next.runNo) {
-        prevCoins = 0; prevScore = 0; triggered.clear();
+        prevCoins = 0; prevScore = 0; triggered.clear(); tracked.clear();
         if (prevRunNo) showBanner(`LARIAN ${next.runNo}`, 'good', 1500);
         else showBanner('LARI KILAT', 'good', 1700);
       }
     }
+    if (!old || old.runNo !== next.runNo) { tracked.clear(); displayDist = Number(next.distance) || 0; laneX = null; laneVel = 0; }
+    if (next.phase !== 'run') tracked.clear();
+    const serverDist = Number(next.distance) || 0;
+    if (displayDist == null || Math.abs(serverDist - displayDist) > 80) displayDist = serverDist;
+    else displayDist += (serverDist - displayDist) * 0.25;
     prevRunNo = next.runNo;
 
     if (next.phase === 'run' && prevBiome !== (next.biomeIndex ?? 0)) {
@@ -254,7 +268,7 @@
       if (r.reason === 'tabrak') {
         sfx('crash'); sfx('lose', { volume: 0.7 });
         shakeUntil = nowMs + (reduceMotion.matches ? 0 : 520);
-        flashUntil = nowMs + 320; flashColor = ACCENT;
+        setFlash(ACCENT, 320, nowMs);
       } else {
         sfx('finish'); sfx('win', { volume: 0.75 });
       }
@@ -266,7 +280,7 @@
       if (r.reason === 'tabrak') {
         sfx('crash'); sfx('lose', { volume: 0.7 });
         shakeUntil = nowMs + (reduceMotion.matches ? 0 : 520);
-        flashUntil = nowMs + 320; flashColor = ACCENT;
+        setFlash(ACCENT, 320, nowMs);
         burst(W * 0.5, H * 0.78, ACCENT, 26, 360);
         floatText(W * 0.5, H * 0.6, `TABRAKAN!`, ACCENT);
       } else {
@@ -284,9 +298,9 @@
         floatText(W * 0.5 + (Math.random() - 0.5) * W * 0.2, H * 0.6, `+${gain || next.score - prevScore}`, GOLD);
         shockRing(W * 0.5, H * 0.72, GOLD, 70);
       }
-      if (next.shieldMs > prevShield + 500) { sfx('rose'); sfx('shield', { volume: 0.8 }); flashUntil = nowMs + 200; flashColor = TEAL; floatText(W * 0.5, H * 0.35, 'PERISAI AKTIF', TEAL); }
+      if (next.shieldMs > prevShield + 500) { sfx('rose'); sfx('shield', { volume: 0.8 }); setFlash(TEAL, 200, nowMs); floatText(W * 0.5, H * 0.35, 'PERISAI AKTIF', TEAL); }
       if (next.magnetMs > prevMagnet + 500) { sfx('heart'); sfx('power', { volume: 0.8 }); floatText(W * 0.5, H * 0.35, 'MAGNET AKTIF', SENDER_COLORS[3]); }
-      if (next.turboMs > prevTurbo + 500) { sfx('power'); flashUntil = nowMs + 220; flashColor = GOLD; floatText(W * 0.5, H * 0.35, 'TURBO AKTIF', GOLD); }
+      if (next.turboMs > prevTurbo + 500) { sfx('power'); setFlash(GOLD, 220, nowMs); floatText(W * 0.5, H * 0.35, 'TURBO AKTIF', GOLD); }
     }
     prevCoins = next.coins || 0;
     prevScore = next.score || 0;
@@ -453,17 +467,23 @@
   function drawCoin(c, coin, pt, ui, time) {
     const s = pt.scale * ui;
     const r = 26 * s;
-    const spin = Math.abs(Math.cos(time / 220 + coin.y * 4 + coin.lane));
+    const spin = 0.25 + 0.75 * Math.abs(Math.cos(time / 220 + coin.y * 4 + coin.lane));
+    const lift = Math.sin(time / 300 + coin.y * 7 + coin.lane) * 3 * s;
     c.save();
-    c.translate(pt.x, pt.y - 20 * s);
+    c.translate(pt.x, pt.y - 20 * s + lift);
     c.shadowColor = 'rgba(255, 209, 102, .85)'; c.shadowBlur = 18 * s;
     c.fillStyle = GOLD; c.strokeStyle = INK; c.lineWidth = 5 * s;
-    c.beginPath(); c.ellipse(0, 0, Math.max(4 * s, r * (0.25 + 0.75 * spin)), r, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.beginPath(); c.ellipse(0, 0, Math.max(4 * s, r * spin), r, 0, 0, Math.PI * 2); c.fill(); c.stroke();
     c.shadowBlur = 0;
     c.fillStyle = '#FFE9A8';
     c.beginPath(); c.ellipse(-r * 0.12, -r * 0.18, Math.max(2 * s, r * 0.12 * spin), r * 0.32, -0.4, 0, Math.PI * 2); c.fill();
-    c.fillStyle = INK; c.font = display(800, 26, s); c.textAlign = 'center'; c.textBaseline = 'middle';
-    if (spin > 0.35) c.fillText('C', 0, 1 * s);
+    const face = Math.min(1, Math.max(0, (spin - 0.3) / 0.25));
+    if (face > 0.02) {
+      c.globalAlpha = face;
+      c.fillStyle = INK; c.font = display(800, 26, s); c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('C', 0, 1 * s);
+      c.globalAlpha = 1;
+    }
     c.restore();
 
     // Named coin tag: the comment snippet and sender above the coin.
@@ -489,17 +509,36 @@
     }
   }
 
-  function drawRunner(c, x, baseY, ui, time, gameNow, laneVel) {
+  // x, baseY are already projected to the runner's actual lane; the runner only leans and squashes here.
+  function drawRunner(c, x, baseY, ui, time, gameNow, lean, phase) {
     const scale = ui;
-    const runBob = Math.sin(time / 95) * 3 * scale;
-    const jump = jumpT > 0 ? Math.sin(Math.PI * (1 - jumpT / 0.5)) * 96 * scale : 0;
-    const sliding = slideT > 0;
+    const moving = phase === 'run', paused = phase === 'paused';
+    const slide = slidePose;
+    const jt = jumpT > 0 ? jumpT / JUMP_DUR : 0; // 1 at takeoff, 0 at landing
+    const inAir = jumpT > 0;
+    const jump = inAir ? Math.sin(Math.PI * jt) * 112 * scale : 0;
+    const airVel = inAir ? Math.cos(Math.PI * jt) : 0;
+    const land = landFx;
+    const runBob = moving && !paused ? -Math.abs(Math.sin(animClock * 10)) * 6 * scale : 0;
+    const breathe = Math.sin(time / 620) * 1.6 * scale;
     const shield = game?.shieldMs > 0, magnet = game?.magnetMs > 0, turbo = game?.turboMs > 0;
+    const stretchX = 1 + (inAir ? -0.06 * airVel : 0) + land * 0.14 + lean * 0.12 * Math.abs(lean);
+    const stretchY = 1 + (inAir ? 0.09 * airVel : 0) - land * 0.16 - lean * 0.12 * Math.abs(lean);
+
     c.save();
     c.translate(x, baseY);
-    // Shadow.
-    c.fillStyle = 'rgba(0, 0, 0, .45)';
-    c.beginPath(); c.ellipse(0, 4 * scale, 40 * scale - jump * 0.15, 11 * scale, 0, 0, Math.PI * 2); c.fill();
+    // Shadow shrinks and fades as the runner rises.
+    const shadowK = 1 - Math.min(0.62, jump / (170 * scale));
+    c.fillStyle = `rgba(0, 0, 0, ${0.45 * shadowK})`;
+    c.beginPath(); c.ellipse(0, 4 * scale, 40 * scale * shadowK, 11 * scale * shadowK, 0, 0, Math.PI * 2); c.fill();
+    // Landing dust puffs.
+    if (landFx > 0 && !reduceMotion.matches) {
+      c.fillStyle = `rgba(244, 232, 215, ${0.5 * landFx})`;
+      for (const s of [-1, 1]) {
+        const d = (1 - landFx) * 34 * scale;
+        c.beginPath(); c.ellipse(s * (22 * scale + d), 2 * scale, 12 * scale * landFx + 4 * scale, 5 * scale * landFx + 2 * scale, 0, 0, Math.PI * 2); c.fill();
+      }
+    }
 
     if (shield) {
       const pulse = 1 + 0.04 * Math.sin(time / 160);
@@ -530,30 +569,46 @@
       c.globalAlpha = 1;
     }
 
-    c.translate(laneVel * 10 * scale, -jump + runBob);
-    if (sliding) c.scale(1.08, 0.62);
-    c.rotate(laneVel * 0.12);
+    c.translate(0, -jump + runBob);
+    if (slide > 0.01) {
+      // Drop and lean into the slide instead of snapping the whole body.
+      c.translate(0, 14 * scale * slide);
+      c.rotate(0.42 * slide);
+      c.scale(1 + 0.06 * slide, 1 - 0.34 * slide);
+    }
+    c.rotate(-0.3 * lean);
+    c.scale(stretchX, stretchY);
+    if (inAir) c.rotate(0.1 * airVel);
 
-    // Legs with running cycle.
-    const swing = Math.sin(time / 80) * 16 * scale;
+    // Legs with a stride cycle that freezes into a tucked jump pose.
+    const stride = moving && !paused ? Math.sin(animClock * 12) : 0;
+    const swing = stride * 17 * scale;
+    const tuck = inAir ? -10 * scale : 0;
+    const legScale = 1 - slide * 0.5;
     c.strokeStyle = INK; c.lineCap = 'round';
     c.lineWidth = 12 * scale;
-    c.beginPath(); c.moveTo(-10 * scale, -26 * scale); c.lineTo(-12 * scale + swing, 0); c.stroke();
-    c.beginPath(); c.moveTo(10 * scale, -26 * scale); c.lineTo(12 * scale - swing, 0); c.stroke();
+    c.beginPath(); c.moveTo(-10 * scale, -26 * scale); c.lineTo((-12 * scale + swing) * 1 - tuck * 0.4, (0 + tuck) * legScale); c.stroke();
+    c.beginPath(); c.moveTo(10 * scale, -26 * scale); c.lineTo((12 * scale - swing) + tuck * 0.4, (0 - tuck * 0.5) * legScale); c.stroke();
     c.fillStyle = PAPER2; c.strokeStyle = INK; c.lineWidth = 4 * scale;
-    roundRectPath(c, -24 * scale + swing, -6 * scale, 24 * scale, 12 * scale, 5 * scale); c.fill(); c.stroke();
-    roundRectPath(c, 0 * scale - swing, -6 * scale, 24 * scale, 12 * scale, 5 * scale); c.fill(); c.stroke();
+    roundRectPath(c, -24 * scale + swing, -6 * scale + tuck * legScale, 24 * scale, 12 * scale, 5 * scale); c.fill(); c.stroke();
+    roundRectPath(c, 0 * scale - swing, -6 * scale - tuck * 0.5 * legScale, 24 * scale, 12 * scale, 5 * scale); c.fill(); c.stroke();
 
-    // Body jacket.
+    // Body jacket, breathing slightly when idle.
     c.fillStyle = ACCENT; c.strokeStyle = INK; c.lineWidth = 5 * scale;
-    roundRectPath(c, -24 * scale, -80 * scale, 48 * scale, 58 * scale, 16 * scale); c.fill(); c.stroke();
-    c.fillStyle = GOLD; c.fillRect(-6 * scale, -78 * scale, 12 * scale, 44 * scale);
-    // Arms.
+    roundRectPath(c, -24 * scale, -80 * scale + breathe * 0.4, 48 * scale, 58 * scale, 16 * scale); c.fill(); c.stroke();
+    c.fillStyle = GOLD; c.fillRect(-6 * scale, -78 * scale + breathe * 0.4, 12 * scale, 44 * scale);
+    // Arms swing with the stride and lift on the jump.
+    const armSwing = stride * 12 * scale;
+    const armLift = inAir ? -12 * scale : 0;
     c.strokeStyle = INK; c.lineWidth = 11 * scale;
-    c.beginPath(); c.moveTo(-24 * scale, -66 * scale); c.lineTo(-38 * scale - swing * 0.7, -46 * scale); c.stroke();
-    c.beginPath(); c.moveTo(24 * scale, -66 * scale); c.lineTo(38 * scale + swing * 0.7, -48 * scale); c.stroke();
+    c.beginPath(); c.moveTo(-24 * scale, -66 * scale); c.lineTo(-38 * scale - armSwing, -46 * scale + armLift); c.stroke();
+    c.beginPath(); c.moveTo(24 * scale, -66 * scale); c.lineTo(38 * scale + armSwing, -48 * scale + armLift); c.stroke();
 
-    // Head with cap and headphones.
+    // Head with cap and headphones, tilting with the lean.
+    c.save();
+    c.translate(0, -80 * scale);
+    c.rotate(lean * 0.18 + (moving ? Math.sin(animClock * 10) * 0.02 : 0));
+    c.translate(0, 80 * scale);
     c.fillStyle = PAPER2; c.strokeStyle = INK; c.lineWidth = 5 * scale;
     c.beginPath(); c.arc(0, -104 * scale, 25 * scale, 0, Math.PI * 2); c.fill(); c.stroke();
     c.fillStyle = TEAL;
@@ -566,17 +621,36 @@
     c.beginPath(); c.arc(9 * scale, -100 * scale, 3.5 * scale, 0, Math.PI * 2); c.fill();
     c.strokeStyle = INK; c.lineWidth = 3.5 * scale;
     c.beginPath(); c.arc(0, -92 * scale, 8 * scale, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke();
-    // Scarf trailing behind.
-    const flap = Math.sin(time / 70) * 6 * scale;
+    c.restore();
+
+    // Scarf trailing behind, moving faster with speed and the jump.
+    const flap = Math.sin(animClock * 14 + (inAir ? 1 : 0)) * (moving && !paused ? 8 : 3) * scale - (inAir ? airVel * 10 * scale : 0);
     c.fillStyle = GOLD; c.strokeStyle = INK; c.lineWidth = 4 * scale;
     c.beginPath();
     c.moveTo(-14 * scale, -76 * scale);
-    c.lineTo(-62 * scale, -80 * scale + flap);
-    c.lineTo(-56 * scale, -64 * scale + flap);
+    c.lineTo(-64 * scale - (moving ? Math.abs(flap) * 0.5 : 0), -80 * scale + flap);
+    c.lineTo(-56 * scale, -64 * scale + flap * 0.6);
     c.lineTo(-14 * scale, -64 * scale);
     c.closePath(); c.fill(); c.stroke();
     c.restore();
     void gameNow;
+  }
+
+  // Smoothly glides a track entity from its last screen position toward the server-projected one.
+  function smoothTrack(list, dt, keyOf, targetOf) {
+    const seen = new Set();
+    const out = [];
+    for (const item of list) {
+      const id = keyOf(item);
+      seen.add(id);
+      let t = tracked.get(id);
+      if (!t) { t = { y: targetOf(item) }; tracked.set(id, t); }
+      const target = targetOf(item);
+      t.y = approach(t.y, target, dt, 22);
+      out.push({ item, y: t.y });
+    }
+    for (const id of tracked.keys()) if (!seen.has(id)) tracked.delete(id);
+    return out;
   }
 
   // ---------- Main draw ----------
@@ -589,9 +663,11 @@
     if (bgCanvas) ctx.drawImage(bgCanvas, 0, 0, W, H);
 
     const playing = game?.phase === 'run';
-    const dist = Number(game?.distance) || 0;
+    const paused = Boolean(game?.paused);
     const speed = Number(game?.speed) || 0.5;
+    const dist = displayDist ?? (Number(game?.distance) || 0);
     const scroll = reduceMotion.matches ? 0 : dist / 420;
+    if (playing && !paused) animClock += dt;
 
     // Biome tint and weather drawn over the cached sunset background.
     const uiRaw = Math.max(0.95, Math.min(1.2, W / 600));
@@ -647,7 +723,7 @@
     if (!game) {
       // Idle scene: runner stands on the middle lane.
       const pt = roadPoint(W, H, lanes, (lanes - 1) / 2, 0.92);
-      drawRunner(ctx, pt.x, pt.y, Math.max(0.95, pt.scale * ui * 0.78), time, 0, 0);
+      drawRunner(ctx, pt.x, pt.y, Math.max(0.95, pt.scale * ui * 0.78), time, 0, 0, 'idle');
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.font = display(800, 36, ui);
       outlinedText(ctx, 'LARI KILAT', W / 2, H * 0.2, GOLD, INK, 8);
@@ -657,49 +733,93 @@
       return;
     }
 
-    // Extrapolate the 10 Hz server positions to screen refresh rate.
+    // Extrapolate the 10 Hz server positions, then smooth the display toward them.
     const extra = Math.min(0.35, (nowMs - stateAt) / 1000);
     const speedAt = speed * extra;
 
     // Coins.
-    const coins = (game.coinsOnTrack || []).map((c) => ({ ...c, drawY: c.y + speedAt }));
-    coins.sort((a, b) => a.drawY - b.drawY);
-    for (const coin of coins) {
-      if (coin.drawY > 1.05) continue;
-      const pt = roadPoint(W, H, lanes, coin.lane, coin.drawY);
+    const coinRows = smoothTrack(game.coinsOnTrack || [], dt, (c) => c.id, (c) => c.y + speedAt);
+    coinRows.sort((a, b) => a.y - b.y);
+    for (const { item: coin, y: drawY } of coinRows) {
+      if (drawY > 1.05) continue;
+      const pt = roadPoint(W, H, lanes, coin.lane, drawY);
       drawCoin(ctx, coin, pt, ui, time);
     }
 
     // Obstacles, and autopilot jump/slide cues.
-    const obstacles = (game.obstacles || []).map((o) => ({ ...o, drawY: o.y + speedAt }));
-    obstacles.sort((a, b) => a.drawY - b.drawY);
-    for (const o of obstacles) {
-      if (o.drawY > 1.08) continue;
-      const pt = roadPoint(W, H, lanes, o.lane, o.drawY);
+    const obstacleRows = smoothTrack(game.obstacles || [], dt, (o) => o.id, (o) => o.y + speedAt);
+    obstacleRows.sort((a, b) => a.y - b.y);
+    for (const { item: o, y: drawY } of obstacleRows) {
+      if (drawY > 1.08) continue;
+      const pt = roadPoint(W, H, lanes, o.lane, drawY);
       drawObstacle(ctx, o, pt, ui, time);
       if (o.lane === game.lane && !triggered.has(o.id)) {
-        if (o.kind === 'low' && o.drawY > 0.5 && o.drawY < 0.72) { triggered.add(o.id); triggerJump = true; }
-        if (o.kind === 'high' && o.drawY > 0.52 && o.drawY < 0.74) { triggered.add(o.id); triggerSlide = true; }
+        if (o.kind === 'low' && drawY > 0.5 && drawY < 0.72) { triggered.add(o.id); triggerJump = true; }
+        if (o.kind === 'high' && drawY > 0.52 && drawY < 0.74) { triggered.add(o.id); triggerSlide = true; }
       }
     }
+
+    // Runner lane: critically damped spring, so it accelerates, leans and settles with no overshoot.
+    const targetLane = Number(game.lane ?? (lanes - 1) / 2);
+    if (laneX == null || Math.abs(targetLane - laneX) > 2.5) { laneX = targetLane; laneVel = 0; }
     if (playing) {
-      if (triggerJump) { triggerJump = false; jumpT = 0.5; jumpFx = 1; sfx('jump', { volume: 0.7 }); }
-      if (triggerSlide) { triggerSlide = false; slideT = 0.42; slideFx = 1; sfx('slide', { volume: 0.7 }); }
-      if (jumpT > 0) jumpT = Math.max(0, jumpT - dt);
+      laneVel += ((targetLane - laneX) * 140 - laneVel * 23.6) * dt;
+      laneX += laneVel * dt;
+    } else {
+      laneVel = 0;
+    }
+    const lean = Math.max(-1, Math.min(1, laneVel * 0.2));
+    const runnerPt = roadPoint(W, H, lanes, laneX, 0.94);
+    if (playing && !paused && !reduceMotion.matches) {
+      // Speed dust kicked up behind the feet, denser during turbo.
+      const turbo = Number(game.turboMs) > 0;
+      dustAcc += dt * (turbo ? 34 : speed > 0.72 ? 18 : 9);
+      while (dustAcc >= 1) {
+        dustAcc -= 1;
+        trails.push({ x: runnerPt.x + (Math.random() - 0.5) * 30 * ui, y: runnerPt.y + (Math.random() - 0.5) * 6 * ui, life: 1, max: 1, vx: (Math.random() - 0.5) * 34, vy: 30 - Math.random() * 40, size: (2.5 + Math.random() * 3.5) * ui, color: turbo ? GOLD : PAPER });
+      }
+      if (trails.length > 70) trails.splice(0, trails.length - 70);
+    }
+
+    if (playing) {
+      if (triggerJump) {
+        triggerJump = false;
+        if (jumpT <= 0) { jumpT = JUMP_DUR; jumpFx = 1; sfx('jump', { volume: 0.7 }); }
+      }
+      if (triggerSlide) {
+        triggerSlide = false;
+        if (slideT <= 0) { slideT = 0.46; slideFx = 1; sfx('slide', { volume: 0.7 }); }
+      }
+      if (jumpT > 0) {
+        const was = jumpT;
+        jumpT = Math.max(0, jumpT - dt);
+        if (was > 0 && jumpT === 0) {
+          landFx = 1;
+          if (!reduceMotion.matches) burst(runnerPt.x, runnerPt.y + 4, PAPER, 6, 150);
+        }
+      }
       if (slideT > 0) slideT = Math.max(0, slideT - dt);
     } else {
       jumpT = 0; slideT = 0;
     }
+    slidePose = approach(slidePose, slideT > 0 ? 1 : 0, dt, 22);
+    landFx = Math.max(0, landFx - dt * 3.4);
+
+    // Speed dust trails (drawn under the runner).
+    for (let i = trails.length - 1; i >= 0; i--) {
+      const p = trails[i];
+      p.life -= dt * 2.2;
+      if (p.life <= 0) { trails.splice(i, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      ctx.globalAlpha = p.life * 0.4;
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (0.5 + 0.5 * p.life), 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
 
     // Runner.
-    const targetLane = Number(game.lane ?? (lanes - 1) / 2);
-    const targetX = (targetLane - (lanes - 1) / 2) / Math.max(1, lanes - 1);
-    const prevLaneX = laneX;
-    laneX += (targetX - laneX) * Math.min(1, dt * 12);
-    const laneVel = (laneX - prevLaneX) / Math.max(0.001, dt);
-    const runnerPt = roadPoint(W, H, lanes, (lanes - 1) / 2, 0.94);
-    const runnerX = W * 0.5 + laneX * W * 0.55;
-    drawRunner(ctx, runnerX, runnerPt.y, ui * 0.86, time, Date.now() + offset, laneVel * 3);
+    const runnerUi = ui * 0.86 * (0.18 + 0.82 * Math.pow(0.94, 1.35));
+    drawRunner(ctx, runnerPt.x, runnerPt.y, runnerUi, time, Date.now() + offset, lean, playing ? (paused ? 'paused' : 'run') : game.phase);
 
     // Speed lines during turbo or high speed.
     if (playing && !reduceMotion.matches && (game.turboMs > 0 || speed > 0.72)) {
@@ -783,8 +903,8 @@
       }
     }
     if (nowMs < flashUntil) {
-      const k = 1 - (flashUntil - nowMs) / 320;
-      ctx.fillStyle = flashColor === TEAL ? `rgba(43, 179, 163, ${0.28 * k})` : flashColor === GOLD ? `rgba(255, 209, 102, ${0.26 * k})` : `rgba(255, 91, 69, ${0.3 * k})`;
+      const k = easeOutCubic((flashUntil - nowMs) / flashMs);
+      ctx.fillStyle = flashColor === TEAL ? `rgba(43, 179, 163, ${0.26 * k})` : flashColor === GOLD ? `rgba(255, 209, 102, ${0.24 * k})` : `rgba(255, 91, 69, ${0.28 * k})`;
       ctx.fillRect(0, 0, W, H);
     }
 

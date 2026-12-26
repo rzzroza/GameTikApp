@@ -23,6 +23,19 @@
     gift: [{ transform: 'scale(1)' }, { transform: 'translateY(-14px) scale(1.08) rotate(-6deg)' }, { transform: 'translateY(-2px) rotate(5deg)' }, { transform: 'scale(1)' }],
   };
 
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+  function easeOutCubic(k) { const t = clamp01(k); return 1 - (1 - t) * (1 - t) * (1 - t); }
+  function approach(current, target, dt, rate) {
+    return current + (target - current) * (1 - Math.exp(-Math.max(0, dt) * rate));
+  }
+  function lerpAngle(a, b, t) {
+    let d = (b - a) % (Math.PI * 2);
+    if (d > Math.PI) d -= Math.PI * 2;
+    if (d < -Math.PI) d += Math.PI * 2;
+    return a + d * clamp01(t);
+  }
+  function followAngle(a, b, dt, rate) { return lerpAngle(a, b, 1 - Math.exp(-Math.max(0, dt) * rate)); }
+
   function createStage({ stage, canvas, ctx, onFit }) {
     let dpr = 1;
     function fit() {
@@ -203,9 +216,9 @@
         r.life -= dt;
         if (r.life <= 0) { rings.splice(i, 1); continue; }
         const k = 1 - r.life / r.maxLife;
-        r.r = r.max * (0.2 + 0.8 * k);
-        ctx.globalAlpha = (1 - k) * (1 - k) * 0.7;
-        ctx.strokeStyle = r.color; ctx.lineWidth = 4 * ui;
+        r.r = r.max * (0.16 + 0.84 * easeOutCubic(k));
+        ctx.globalAlpha = Math.pow(1 - k, 2.2) * 0.8;
+        ctx.strokeStyle = r.color; ctx.lineWidth = Math.max(1, 4 * ui * (1 - k * 0.55));
         ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.stroke();
       }
       ctx.globalAlpha = 1;
@@ -216,15 +229,17 @@
         p.life -= dt;
         if (p.life <= 0) { sparks.splice(i, 1); continue; }
         p.x += p.vx * dt; p.y += p.vy * dt; p.vy += gravity * dt;
-        if (p.kind === 'confetti') { p.rot += p.vr * dt; p.vx *= 0.985; }
-        ctx.globalAlpha = Math.max(0, p.life / p.max);
+        if (p.kind === 'confetti') { p.rot += p.vr * dt; p.vx *= Math.exp(-1.5 * dt); p.vy *= Math.exp(-0.4 * dt); }
+        const life = clamp01(p.life / p.max);
+        ctx.globalAlpha = Math.min(1, life * 1.5);
         ctx.fillStyle = p.color;
         if (p.kind === 'confetti') {
           ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+          ctx.scale(1, 0.72 + 0.28 * Math.abs(Math.cos(p.rot * 1.7)));
           ctx.fillRect(-p.size, -p.size * 0.5, p.size * 2, p.size);
           ctx.restore();
         } else {
-          ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 0.55, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 0.55 * (0.45 + 0.55 * life), 0, Math.PI * 2); ctx.fill();
         }
       }
       ctx.globalAlpha = 1;
@@ -235,10 +250,17 @@
         f.life -= dt;
         if (f.life <= 0) { floaters.splice(i, 1); continue; }
         const k = 1 - f.life / f.max;
-        ctx.globalAlpha = Math.min(1, f.life / f.max * 1.6);
+        const e = easeOutCubic(k);
+        const alpha = Math.min(1, f.life / f.max * 2.2) * Math.min(1, k * 10 + 0.4);
+        const pop = 1 + 0.18 * (1 - Math.min(1, k * 6));
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, alpha);
         ctx.font = display(800, 26, ui);
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        outlinedText(ctx, f.text, f.x, f.y - k * floatRise * ui, f.color, ink, 7);
+        ctx.translate(f.x, f.y - e * floatRise * ui);
+        ctx.scale(pop, pop);
+        outlinedText(ctx, f.text, 0, 0, f.color, ink, 7);
+        ctx.restore();
       }
       ctx.globalAlpha = 1;
     }
@@ -255,5 +277,5 @@
   function playerName(name) { return String(name || 'Penonton').slice(0, 40); }
   function sfx(name, opts) { try { Kit.audio?.sfx(name, opts); } catch {} }
 
-  window.GameRuntime = { createStage, createHosts, createRanking, createEffects, commentText, playerName, sfx };
+  window.GameRuntime = { createStage, createHosts, createRanking, createEffects, commentText, playerName, sfx, easeOutCubic, approach, lerpAngle, followAngle };
 })();

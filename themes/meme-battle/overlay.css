@@ -43,7 +43,7 @@ html, body { margin: 0; height: 100%; background: #120F18; overflow: hidden; fon
 .cards.five { grid-template-columns: repeat(3, 1fr); }
 .cards.five .card:nth-child(5) { grid-column: span 2; }
 .cards.empty { display: none; }
-.cards .card { position: relative; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 18px 16px; background: var(--paper-2); border: 5px solid var(--ink); border-radius: 20px; box-shadow: 8px 8px 0 var(--ink); overflow: hidden; }
+.cards .card { position: relative; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 18px 16px; background: var(--paper-2); border: 5px solid var(--ink); border-radius: 20px; box-shadow: 8px 8px 0 var(--ink); overflow: hidden; transition: background-color .25s ease, box-shadow .25s ease; }
 .cards .card .num { position: absolute; top: 12px; left: 12px; width: 52px; height: 52px; display: grid; place-items: center; background: var(--ink); color: var(--paper); border-radius: 12px; font-family: var(--display); font-size: 34px; font-weight: 800; line-height: 1; }
 .cards .card .text { font-family: var(--display); font-size: 28px; line-height: 1.12; font-weight: 700; color: var(--ink); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .cards .card .text.long { font-size: 23px; }
@@ -58,7 +58,7 @@ html, body { margin: 0; height: 100%; background: #120F18; overflow: hidden; fon
 .cards .card.winner { background: var(--accent); border-color: var(--ink); box-shadow: 10px 10px 0 var(--ink); animation: winPop .45s cubic-bezier(.2,1.4,.4,1) both; }
 .cards .card.winner .votes { background: var(--ink); color: var(--accent); }
 @keyframes winPop { 0% { transform: translateY(10px) scale(.94); } 60% { transform: translateY(-2px) scale(1.03); } 100% { transform: none; } }
-.cards .card.dim { background: var(--paper); box-shadow: 4px 4px 0 var(--ink); transform: translate(4px, 4px); }
+.cards .card.dim { background: var(--paper); box-shadow: 4px 4px 0 var(--ink); transform: translate(4px, 4px); opacity: .72; transition: background-color .25s ease, box-shadow .25s ease, transform .3s cubic-bezier(.2,.85,.25,1.1), opacity .25s ease; }
 .cards .card.dim .num { background: var(--ink-soft); }
 
 .result { flex: none; background: var(--paper-2); border: 4px solid var(--ink); border-radius: 16px; box-shadow: 5px 5px 0 var(--ink); padding: 10px 18px; text-align: center; }
@@ -183,7 +183,7 @@ html, body { margin: 0; height: 100%; background: #120F18; overflow: hidden; fon
 @media (prefers-reduced-motion: reduce) {
   .cards .card.pop, .cards .card.winner, .ranking li, .result.enter, .host-motion, .comment-motion, .host-breathe, .comment-breathe, .host-head-idle, .host-head-react, .comment-react { animation: none !important; }
   .timer.urgent { animation: none; }
-  .gift-note, .start-btn, .progress .fill { transition: none; }
+  .gift-note, .start-btn, .progress .fill, .cards .card, .cards .card.dim { transition: none; }
 }
 
 /* ---------- Tempel Live (panel peringkat dan statistik live) ---------- */

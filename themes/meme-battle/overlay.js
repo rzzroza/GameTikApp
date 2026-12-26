@@ -49,7 +49,7 @@
   let commentKey = '';
   let commentPinned = false;
   let lastTickSec = -1;
-  let fxCanvas = null, fxCtx = null, fxDpr = 1, fxLast = 0;
+  let fxCanvas = null, fxCtx = null, fxDpr = 1, fxLast = 0, fxHot = 0, fxAccum = 0;
   let maleLife = null, femaleLife = null;
   const fxSparks = [];
 
@@ -207,29 +207,47 @@
     const c = fxCtx;
     c.clearRect(0, 0, W, H);
     if (!reduceMotion.matches) {
-      // Two slow stage spotlights behind the board.
+      // Two slow stage spotlights behind the board, easing between phase moods.
       const phase = game?.phase || 'idle';
       const speed = phase === 'vote' ? 0.00042 : 0.00024;
-      const hot = phase === 'result' || phase === 'vote';
+      const hotTarget = phase === 'result' || phase === 'vote' ? 1 : 0;
+      fxHot += (hotTarget - fxHot) * Math.min(1, dt * 3.2);
+      fxAccum += dt;
       for (const dir of [1, -1]) {
         const x = W * (0.5 + dir * 0.34 * Math.sin(time * speed + (dir > 0 ? 0 : 1.7)));
         const g = c.createRadialGradient(x, -H * 0.05, 10, x, -H * 0.05, H * 0.78);
-        g.addColorStop(0, hot ? 'rgba(255, 209, 102, .16)' : 'rgba(255, 249, 239, .10)');
+        g.addColorStop(0, `rgba(255, 209, 102, ${(0.16 * fxHot + 0.10 * (1 - fxHot)).toFixed(3)})`);
         g.addColorStop(1, 'rgba(255, 209, 102, 0)');
         c.fillStyle = g;
         c.beginPath(); c.moveTo(x - W * 0.1, 0); c.lineTo(x + W * 0.1, 0); c.lineTo(x + W * 0.3, H * 0.72); c.lineTo(x - W * 0.3, H * 0.72); c.closePath(); c.fill();
+      }
+      if (phase === 'vote' && fxAccum > 0.12) {
+        fxAccum = 0;
+        fxSparks.push({ x: Math.random() * W, y: H * 0.84, vx: (Math.random() - 0.5) * 30, vy: -90 - Math.random() * 70, life: 2.2, max: 2.2, size: 2 + Math.random() * 3, color: ['#FF5B45', '#2BB3A3', '#FFD166'][Math.floor(Math.random() * 3)], rot: 0, vr: 0, ember: true });
+        if (fxSparks.length > 140) fxSparks.splice(0, fxSparks.length - 140);
       }
     }
     for (let i = fxSparks.length - 1; i >= 0; i--) {
       const p = fxSparks[i];
       p.life -= dt;
       if (p.life <= 0) { fxSparks.splice(i, 1); continue; }
-      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 680 * dt; p.vx *= 0.99; p.rot += p.vr * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.ember) { p.vy -= 24 * dt; p.vx *= 0.985; }
+      else { p.vy += 680 * dt; p.vx *= 0.99; }
+      p.rot += p.vr * dt;
+      const life = Math.max(0, p.life / p.max);
       c.save();
-      c.globalAlpha = Math.min(1, (p.life / p.max) * 1.6);
-      c.translate(p.x, p.y); c.rotate(p.rot);
-      c.fillStyle = p.color;
-      c.fillRect(-p.size, -p.size * 0.45, p.size * 2, p.size * 0.9);
+      if (p.ember) {
+        c.globalAlpha = Math.min(1, life * 1.3) * (0.55 + 0.45 * Math.sin(time / 300 + p.x * 0.05));
+        c.fillStyle = p.color;
+        c.beginPath(); c.arc(p.x, p.y, p.size * (0.6 + 0.4 * life), 0, Math.PI * 2); c.fill();
+      } else {
+        c.globalAlpha = Math.min(1, life * 1.6);
+        c.translate(p.x, p.y); c.rotate(p.rot);
+        c.scale(1, 0.7 + 0.3 * Math.abs(Math.cos(p.rot * 1.6)));
+        c.fillStyle = p.color;
+        c.fillRect(-p.size, -p.size * 0.5, p.size * 2, p.size);
+      }
       c.restore();
     }
     fxRaf = requestAnimationFrame(fxLoop);

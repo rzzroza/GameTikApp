@@ -29,13 +29,6 @@
   let prevShield = 0, prevMagnet = 0, prevTurbo = 0;
   let seenResultKey = '';
   let bannerTimer = null;
-  let hostPinnedUntil = 0;
-  let hostTimer = null;
-  let hostKey = '';
-  let commentPinnedUntil = 0;
-  let commentTimer = null;
-  let commentKey = '';
-  let rankingKey = '';
   let feedText = '';
   let lastTickSec = -1;
   let laneX = 0.5;
@@ -51,35 +44,12 @@
   let lastFrame = 0;
   let slowUntil = 0;
 
-  const sparks = [];
-  const floaters = [];
-  const rings = [];
   const trails = [];
   const triggered = new Set();
 
   // ---------- Stage scaling ----------
-  function applyStage() {
-    const landscape = innerWidth > innerHeight;
-    const W = landscape ? 1920 : 1080;
-    const H = landscape ? 1080 : 1920;
-    stage.dataset.layout = landscape ? 'landscape' : 'portrait';
-    const s = Math.min(innerWidth / W, innerHeight / H);
-    Object.assign(stage.style, {
-      width: W + 'px', height: H + 'px', transformOrigin: '0 0',
-      left: (innerWidth - W * s) / 2 + 'px', top: (innerHeight - H * s) / 2 + 'px',
-      transform: `scale(${s})`,
-    });
-    fitCanvas();
-  }
-  function fitCanvas() {
-    const w = canvas.offsetWidth, h = canvas.offsetHeight;
-    if (!w || !h) return;
-    dpr = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(2.6e6 / Math.max(1, w * h)));
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    buildBackground(w, h);
-  }
+  const stageFlow = GameRuntime.createStage({ stage, canvas, ctx, onFit: (w, h, ratio) => { dpr = ratio; buildBackground(w, h); } });
+  const applyStage = stageFlow.fit;
 
   function makeCanvas(w, h) {
     const c = document.createElement('canvas');
@@ -199,103 +169,11 @@
     // Far skyline decoration is baked into each layer once; scroll them in draw().
   }
   applyStage();
-
-  // ?safe: mark the areas TikTok's LIVE UI covers, matching the shared SDK's measurements.
-  if (new URLSearchParams(location.search).has('safe')) {
-    const zones = [
-      [0, 0, 1080, 240, 'Nama channel \u00b7 penonton \u00b7 top gift'],
-      [0, 240, 100, 1010, 'Terpotong'],
-      [980, 240, 100, 1060, 'Terpotong'],
-      [0, 1250, 720, 510, 'Kotak komentar'],
-      [950, 1300, 130, 460, 'Hati melayang'],
-      [0, 1760, 1080, 160, 'Kolom komentar \u00b7 tombol gift'],
-    ];
-    const layer = document.createElement('div');
-    layer.className = 'safe-zones';
-    layer.setAttribute('aria-hidden', 'true');
-    for (const [x, y, w, h, label] of zones) {
-      const box = document.createElement('div');
-      box.className = 'safe-zone';
-      box.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
-      box.textContent = label;
-      layer.append(box);
-    }
-    stage.append(layer);
-  }
+  stageFlow.safeZones();
 
   // ---------- Hosts ----------
-  let maleLife = null, femaleLife = null;
-  function attachHostLife() {
-    if (window.HostLife?.attach) {
-      if (!maleLife) maleLife = HostLife.attach(document.querySelector('.host-game .host-breathe'), {
-        kind: 'male', gestureEl: $('hostMotion'),
-        getVoiceProfile: () => Live.settings?.gameHostVoice === 'female' ? 'female' : 'male',
-      });
-      if (!femaleLife) femaleLife = HostLife.attach(document.querySelector('.host-comment .comment-breathe'), {
-        kind: 'female', gestureEl: $('hostCommentReact'),
-        getVoiceProfile: () => Live.settings?.commentHostVoice === 'male' ? 'male' : 'female',
-      });
-    }
-  }
-  function setHost(state, text) {
-    const key = `${state}|${text}`;
-    if (key === hostKey) return;
-    const prev = hostKey;
-    hostKey = key;
-    stage.dataset.host = state;
-    $('hostGameBubble').textContent = text;
-    if (prev) hostReact(state);
-  }
-  function setCommentHost(state, text) {
-    const key = `${state}|${text}`;
-    if (key === commentKey) return;
-    const prev = commentKey;
-    commentKey = key;
-    stage.dataset.comment = state;
-    $('hostCommentBubble').textContent = text;
-    if (prev) commentReact(state);
-  }
-  function hostReact(state) {
-    if (reduceMotion.matches || !$('hostHeadReact')?.animate) return;
-    const moves = {
-      wave: [{ transform: 'rotate(0)' }, { transform: 'rotate(-8deg) translateY(5px)' }, { transform: 'rotate(6deg) translateY(-2px)' }, { transform: 'rotate(0)' }],
-      urgent: [{ transform: 'rotate(0)' }, { transform: 'translateX(-7px) rotate(-6deg)' }, { transform: 'translateX(7px) rotate(6deg)' }, { transform: 'rotate(0)' }],
-      win: [{ transform: 'rotate(0)' }, { transform: 'translateY(-10px) rotate(-12deg) scale(1.06)' }, { transform: 'translateY(2px) rotate(8deg)' }, { transform: 'rotate(0)' }],
-      sad: [{ transform: 'rotate(0)' }, { transform: 'translateY(8px) rotate(-8deg) scale(.97)' }],
-      gift: [{ transform: 'rotate(0)' }, { transform: 'rotate(-16deg) translateY(-6px)' }, { transform: 'rotate(12deg)' }, { transform: 'rotate(0)' }],
-      idle: [{ transform: 'rotate(0)' }, { transform: 'translateY(-6px) rotate(9deg)' }, { transform: 'rotate(-5deg)' }, { transform: 'rotate(0)' }],
-    };
-    const frames = moves[state];
-    if (!frames) return;
-    $('hostHeadReact').animate(frames, { duration: state === 'sad' ? 620 : 900, easing: 'cubic-bezier(.2,.85,.25,1.1)', iterations: 1 });
-    const bubble = $('hostGameBubble');
-    if (bubble?.animate) bubble.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05) rotate(-1deg)' }, { transform: 'scale(1)' }], { duration: 340, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
-    const gesture = state === 'win' ? 'cheer' : state === 'urgent' ? 'warn' : state === 'gift' ? 'thanks' : state === 'wave' ? 'wave' : null;
-    if (gesture) maleLife?.pulse(gesture);
-  }
-  function commentReact(state) {
-    if (reduceMotion.matches || !$('hostCommentReact')?.animate) return;
-    const moves = {
-      talk: [{ transform: 'rotate(0)' }, { transform: 'rotate(-8deg) translateY(-5px)' }, { transform: 'rotate(6deg)' }, { transform: 'rotate(0)' }],
-      gift: [{ transform: 'scale(1)' }, { transform: 'translateY(-14px) scale(1.08) rotate(-6deg)' }, { transform: 'translateY(-2px) rotate(5deg)' }, { transform: 'scale(1)' }],
-    };
-    const frames = moves[state];
-    if (!frames) return;
-    $('hostCommentReact').animate(frames, { duration: 800, easing: 'cubic-bezier(.2,.85,.25,1.1)', iterations: 1 });
-    const bubble = $('hostCommentBubble');
-    if (bubble?.animate) bubble.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05) rotate(1deg)' }, { transform: 'scale(1)' }], { duration: 340, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
-    if (state === 'gift') femaleLife?.pulse('thanks');
-  }
-  function pinHost(ms = 3200) {
-    hostPinnedUntil = Date.now() + ms;
-    clearTimeout(hostTimer);
-    hostTimer = setTimeout(() => { hostPinnedUntil = 0; if (game) applyPhaseHost(); }, ms);
-  }
-  function pinComment(ms = 4200) {
-    commentPinnedUntil = Date.now() + ms;
-    clearTimeout(commentTimer);
-    commentTimer = setTimeout(() => { commentPinnedUntil = 0; setCommentHost('idle', COMMENT_IDLE); }, ms);
-  }
+  const hosts = GameRuntime.createHosts({ stage, reduceMotion, idleComment: COMMENT_IDLE, getGame: () => game, getPhase: () => phaseHost() });
+  const { attach: attachHostLife, setHost, setCommentHost, pinHost, pinComment, applyPhaseHost } = hosts;
   function phaseHost() {
     if (!game) return { state: 'idle', text: GAME_LINES.idle };
     const r = game.lastResult || {};
@@ -310,19 +188,10 @@
     }
     return { state: 'idle', text: GAME_LINES.idle };
   }
-  function applyPhaseHost() {
-    if (!game || Date.now() < hostPinnedUntil) return;
-    const h = phaseHost();
-    setHost(h.state, h.text);
-  }
 
-  function commentText(text) {
-    const t = String(text || '').replace(/\s+/g, ' ').trim();
-    if (t.length < 2 || t.length > 70) return '';
-    if (/^[1-9]$/.test(t) || /https?:|www\./i.test(t) || !/\p{L}{2,}/u.test(t)) return '';
-    return t;
-  }
-  function playerName(name) { return String(name || 'Penonton').slice(0, 40); }
+  const commentText = GameRuntime.commentText;
+  const playerName = GameRuntime.playerName;
+  const sfx = GameRuntime.sfx;
   function showComment(ev) {
     const text = commentText(ev?.text);
     if (!text) return;
@@ -347,49 +216,14 @@
     clearTimeout(bannerTimer);
     bannerTimer = setTimeout(() => { el.className = 'wave-banner' + (tone ? ' ' + tone : ''); }, ms);
   }
-  function renderRanking() {
-    const list = (game?.ranking || []).slice(0, 4);
-    const key = list.map((p) => `${p.id}:${p.points}`).join('|');
-    if (key === rankingKey) return;
-    rankingKey = key;
-    const ol = $('rankingList');
-    ol.replaceChildren();
-    if (!list.length) {
-      const li = document.createElement('li'); li.className = 'empty'; li.textContent = 'Belum ada poin'; ol.append(li);
-      return;
-    }
-    list.forEach((p) => {
-      const li = document.createElement('li');
-      if (p.rank === 1) li.classList.add('top1');
-      const r = document.createElement('span'); r.className = 'r'; r.textContent = String(p.rank);
-      const n = document.createElement('span'); n.className = 'n'; n.textContent = playerName(p.name);
-      const pts = document.createElement('span'); pts.className = 'p'; pts.textContent = `${p.points}`;
-      li.append(r, n, pts);
-      ol.append(li);
-    });
-  }
+  const renderRanking = GameRuntime.createRanking($('rankingList'), { getList: () => game?.ranking, max: 4, playerName });
 
   // ---------- Effects ----------
-  function burst(x, y, color, n = 10, power = 240, kind = 'spark') {
-    for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2;
-      sparks.push({
-        x, y, vx: Math.cos(a) * power * (0.4 + Math.random()), vy: Math.sin(a) * power * (0.4 + Math.random()) - 40,
-        life: 0.5, max: 0.5, color: kind === 'confetti' ? SENDER_COLORS[i % SENDER_COLORS.length] : color,
-        size: 3 + Math.random() * 4, kind, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 12,
-      });
-    }
-    if (sparks.length > 180) sparks.splice(0, sparks.length - 180);
-  }
-  function shockRing(x, y, color, size = 80) {
-    rings.push({ x, y, color, r: 8, max: size, life: 0.4, maxLife: 0.4 });
-    if (rings.length > 14) rings.shift();
-  }
-  function floatText(x, y, text, color) {
-    floaters.push({ x, y, text, color, life: 0.9, max: 0.9 });
-    if (floaters.length > 14) floaters.shift();
-  }
-  function sfx(name, opts) { try { Kit.audio?.sfx(name, opts); } catch {} }
+  const effects = GameRuntime.createEffects({
+    colors: SENDER_COLORS, maxSparks: 180, maxRings: 14, maxFloaters: 14,
+    gravity: 420, vyBias: -40, sparkMs: 500, floatMs: 900, floatRise: 60,
+  });
+  const { burst, shockRing, floatText } = effects;
 
   // ---------- Game state ----------
   function ingestState(next) {
@@ -881,51 +715,9 @@
       ctx.restore();
     }
 
-    // Rings.
-    for (let i = rings.length - 1; i >= 0; i--) {
-      const r = rings[i];
-      r.life -= dt;
-      if (r.life <= 0) { rings.splice(i, 1); continue; }
-      const k = 1 - r.life / r.maxLife;
-      r.r = r.max * (0.2 + 0.8 * k);
-      ctx.globalAlpha = (1 - k) * (1 - k) * 0.75;
-      ctx.strokeStyle = r.color; ctx.lineWidth = 4 * ui;
-      ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
-
-    // Sparks and confetti.
-    for (let i = sparks.length - 1; i >= 0; i--) {
-      const p = sparks[i];
-      p.life -= dt;
-      if (p.life <= 0) { sparks.splice(i, 1); continue; }
-      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 420 * dt;
-      if (p.kind === 'confetti') { p.rot += p.vr * dt; p.vx *= 0.985; }
-      const a = Math.max(0, p.life / p.max);
-      ctx.globalAlpha = a;
-      ctx.fillStyle = p.color;
-      if (p.kind === 'confetti') {
-        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
-        ctx.fillRect(-p.size, -p.size * 0.5, p.size * 2, p.size);
-        ctx.restore();
-      } else {
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 0.55, 0, Math.PI * 2); ctx.fill();
-      }
-    }
-    ctx.globalAlpha = 1;
-
-    // Floating texts.
-    for (let i = floaters.length - 1; i >= 0; i--) {
-      const f = floaters[i];
-      f.life -= dt;
-      if (f.life <= 0) { floaters.splice(i, 1); continue; }
-      const k = 1 - f.life / f.max;
-      ctx.globalAlpha = Math.min(1, f.life / f.max * 1.6);
-      ctx.font = display(800, 26, ui);
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      outlinedText(ctx, f.text, f.x, f.y - k * 60 * ui, f.color, INK, 7);
-    }
-    ctx.globalAlpha = 1;
+    effects.drawRings(ctx, dt, ui);
+    effects.drawSparks(ctx, dt);
+    effects.drawFloaters(ctx, dt, ui, display, outlinedText, INK);
 
     // Buff pills above the runner during run.
     if (playing) {
@@ -1030,7 +822,7 @@
     if (document.hidden) return;
     draw(time);
     updateTimer();
-    if (game && (game.phase === 'wave' || game.phase === 'run') && Date.now() >= hostPinnedUntil && !game.paused) applyPhaseHost();
+    if (game && (game.phase === 'wave' || game.phase === 'run') && !hosts.isHostPinned() && !game.paused) applyPhaseHost();
     loopRaf = requestAnimationFrame(loop);
   }
   function startLoop() { if (!loopRaf && !document.hidden) loopRaf = requestAnimationFrame(loop); }

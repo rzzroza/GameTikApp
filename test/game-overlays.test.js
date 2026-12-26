@@ -7,14 +7,22 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const IDS = ['meme-battle', 'serbu-komentar', 'lari-kilat', 'arena-neon'];
 const SHARED = fs.readFileSync(path.join(ROOT, 'public/sdk/game-overlay.css'), 'utf8');
+const RUNTIME = fs.readFileSync(path.join(ROOT, 'public/sdk/game-runtime.js'), 'utf8');
 
 for (const id of IDS) {
   test(`${id}: overlay wires VoiceFX, HostLife, Kit.audio and live settings`, () => {
     const js = fs.readFileSync(path.join(ROOT, 'themes', id, 'overlay.js'), 'utf8');
     const html = fs.readFileSync(path.join(ROOT, 'themes', id, 'index.html'), 'utf8');
+    const arena = id !== 'meme-battle';
     for (const sdk of ['live-sdk.js', 'audio.js', 'voice-fx.js', 'host-life.js']) assert.ok(html.includes(`/sdk/${sdk}`), `${id} missing ${sdk}`);
+    if (arena) {
+      assert.ok(html.includes('/sdk/game-runtime.js'), `${id} missing game-runtime.js`);
+      assert.ok(js.includes('GameRuntime.createHosts'), `${id} overlay does not use shared hosts`);
+      assert.ok(js.includes('GameRuntime.createEffects') && js.includes('GameRuntime.createStage'), `${id} overlay does not use shared runtime`);
+    }
+    const source = arena ? js + '\n' + RUNTIME : js;
     for (const hook of ['VoiceFX.setSettings', 'VoiceFX.enqueue', 'HostLife.attach', 'Kit.audio', "Live.on('settings'"]) {
-      assert.ok(js.includes(hook), `${id} overlay missing ${hook}`);
+      assert.ok(js.includes(hook) || source.includes(hook), `${id} overlay missing ${hook}`);
     }
   });
   test(`${id}: host panel exposes voice effect settings`, () => {
@@ -27,11 +35,12 @@ for (const id of IDS) {
     const html = fs.readFileSync(path.join(ROOT, 'themes', id, 'index.html'), 'utf8');
     const own = fs.readFileSync(path.join(ROOT, 'themes', id, 'overlay.css'), 'utf8');
     const css = id === 'meme-battle' ? own : own + '\n' + SHARED;
-    assert.ok(js.includes("has('safe')"), `${id} missing ?safe`);
+    const shared = id === 'meme-battle' ? js : js + '\n' + RUNTIME;
+    assert.ok(shared.includes("has('safe')"), `${id} missing ?safe`);
     assert.match(css, /\.safe-zone\b/);
     assert.ok(js.includes('document.hidden') && js.includes('cancelAnimationFrame'), `${id} loop pauses when hidden`);
-    assert.ok(js.includes('2.6e6'), `${id} DPR is capped by pixel budget`);
-    assert.match(js, /Math\.min\(2, window\.devicePixelRatio/);
+    assert.ok(shared.includes('2.6e6'), `${id} DPR is capped by pixel budget`);
+    assert.match(shared, /Math\.min\(2, window\.devicePixelRatio/);
     if (id !== 'meme-battle') assert.match(html, /<canvas id="arena"[^>]*aria-label=/);
     for (const m of css.matchAll(/font-size:\s*(\d+)px/g)) assert.ok(Number(m[1]) >= 20, `${id} overlay.css font-size ${m[1]}px below 20px`);
   });
@@ -48,7 +57,16 @@ test('host-life: pauses when hidden, caps DPR and skips the face patch on a mism
   assert.ok(sdk.includes('9e5'));
   assert.ok(sdk.includes('aspect') && sdk.includes('naturalWidth') && sdk.includes('MutationObserver'));
 });
-test('arena overlay canvas fonts stay at 20px or more', () => {
-  const js = fs.readFileSync(path.join(ROOT, 'themes/arena-neon/overlay.js'), 'utf8');
-  for (const m of js.matchAll(/\b(?:display|body)\((\d+),\s*(\d+),/g)) assert.ok(Number(m[2]) >= 20, `arena-neon font ${m[2]}px below 20px`);
+
+test('game-runtime: caches safe zones once and exposes the shared overlay helpers', () => {
+  for (const fn of ['createStage', 'createHosts', 'createRanking', 'createEffects', 'commentText', 'playerName', 'sfx']) {
+    assert.ok(RUNTIME.includes(fn), `game-runtime missing ${fn}`);
+  }
+  assert.ok(RUNTIME.includes('2.6e6') && RUNTIME.includes("has('safe')"));
+});
+test('arena overlay canvas fonts stay at 20px or more in every arena game', () => {
+  for (const id of ['serbu-komentar', 'lari-kilat', 'arena-neon']) {
+    const js = fs.readFileSync(path.join(ROOT, 'themes', id, 'overlay.js'), 'utf8');
+    for (const m of js.matchAll(/\b(?:display|body)\((\d+),\s*(\d+),/g)) assert.ok(Number(m[2]) >= 20, `${id} font ${m[2]}px below 20px`);
+  }
 });

@@ -1,21 +1,58 @@
 {
-  "name": "Meme Battle",
-  "description": "Game voting meme autopilot untuk TikTok LIVE: 1 situasi lucu + 4 kartu, vote komentar 1-4, 3 ronde per match, gift Rose dan Finger Heart bisa di-custom di content/game.json.",
+  "name": "Vote Kebiasaan sehari-hari",
+  "description": "Game voting autopilot untuk TikTok LIVE: 240 situasi kebiasaan sehari-hari bertingkat, 4 kartu, vote komentar 1-4, 3 ronde per match, dua host, gift Rose dan Finger Heart.",
   "width": 1080,
   "height": 1920,
   "actions": [
-    { "id": "default", "label": "Efek kecil", "steps": [] },
-    { "id": "shuffle", "label": "Rose (ganti kartu)", "steps": [] },
-    { "id": "extraCard", "label": "Finger Heart (kartu ke-5)", "steps": [] }
+    {
+      "id": "default",
+      "label": "Efek kecil",
+      "steps": []
+    },
+    {
+      "id": "shuffle",
+      "label": "Rose (ganti kartu)",
+      "steps": []
+    },
+    {
+      "id": "extraCard",
+      "label": "Finger Heart (kartu ke-5)",
+      "steps": []
+    }
   ],
   "rules": {
     "joinMode": "all",
-    "joinKeywords": ["assalamualaikum", "halo", "hai"],
+    "joinKeywords": [
+      "assalamualaikum",
+      "halo",
+      "hai"
+    ],
     "bigGiftCoins": 100,
-    "giftTiers": [{ "minCoins": 1, "action": "default", "label": "Gift" }],
+    "giftTiers": [
+      {
+        "minCoins": 1,
+        "action": "default",
+        "label": "Gift"
+      }
+    ],
     "giftOverrides": [
-      { "giftId": "5655", "names": ["Rose", "Mawar"], "action": "shuffle", "label": "Rose: ganti semua kartu & ulang vote" },
-      { "giftId": "5487", "names": ["Finger Heart"], "action": "extraCard", "label": "Finger Heart: tambah kartu ke-5" }
+      {
+        "giftId": "5655",
+        "names": [
+          "Rose",
+          "Mawar"
+        ],
+        "action": "shuffle",
+        "label": "Rose: ganti semua kartu & ulang vote"
+      },
+      {
+        "giftId": "5487",
+        "names": [
+          "Finger Heart"
+        ],
+        "action": "extraCard",
+        "label": "Finger Heart: tambah kartu ke-5"
+      }
     ],
     "chatCommands": []
   },
@@ -27,21 +64,66 @@
   "voice": {
     "enabled": true,
     "voice": "id-ID-GadisNeural",
+    "prosody": {
+      "pitch": "+3%",
+      "rate": 0.98
+    },
+    "fallback": "local",
     "giftMinCoins": 1,
-    "gift": [],
-    "bigGift": [],
+    "gift": [
+      "Terima kasih {ten} sudah kirim {qua}!",
+      "Makasih banyak, {ten}! {qua}-nya sudah masuk.",
+      "Wah, {ten} kirim {qua}. Terima kasih ya!"
+    ],
+    "bigGift": [
+      "Terima kasih banyak {ten} untuk {qua} yang besar ini!",
+      "Luar biasa! {ten} kirim {qua}. Makasih banyak ya!"
+    ],
     "join": [],
-    "chat": [],
+    "chat": [
+      "{ten} bilang, {chat}",
+      "Dari {ten}, {chat}",
+      "Eh, {ten} komentar, {chat}",
+      "Ada {ten} bilang, {chat}"
+    ],
     "follow": [],
     "title": [],
     "goal": [],
     "draw": [],
-    "cooldown": { "join": 20000, "chat": 15000 },
+    "cooldown": {
+      "join": 20000,
+      "chat": 15000
+    },
     "delay": {},
-    "fallbackWords": []
+    "fallbackWords": [],
+    "voices": {
+      "female": {
+        "voice": "id-ID-GadisNeural",
+        "prosody": {
+          "pitch": "+3%",
+          "rate": 0.98
+        }
+      },
+      "male": {
+        "voice": "id-ID-ArdiNeural",
+        "prosody": {
+          "pitch": "-4%",
+          "rate": 0.96
+        }
+      }
+    }
   },
-  "periodic": { "everyMinutes": 4, "quietSeconds": 20, "title": "INFO", "items": [] },
-  "prompts": { "everySeconds": 90, "quietSeconds": 25, "items": [] },
+  "periodic": {
+    "everyMinutes": 4,
+    "quietSeconds": 20,
+    "title": "INFO",
+    "items": []
+  },
+  "prompts": {
+    "everySeconds": 90,
+    "quietSeconds": 25,
+    "items": []
+  },
   "hud": {
     "title": false,
     "counters": false,
@@ -55,5 +137,255 @@
   "colors": {},
   "sounds": {},
   "text": {},
-  "reactions": {}
+  "reactions": {},
+  "settings": [
+    {
+      "id": "voiceEnabled",
+      "label": "Suara host aktif",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "gameHostVoice",
+      "label": "Suara Host Game",
+      "type": "select",
+      "options": [
+        {
+          "value": "male",
+          "label": "Laki-laki (Ardi)"
+        },
+        {
+          "value": "female",
+          "label": "Perempuan (Gadis)"
+        }
+      ],
+      "default": "male"
+    },
+    {
+      "id": "commentHostVoice",
+      "label": "Suara Host Komentar dan Gift",
+      "type": "select",
+      "options": [
+        {
+          "value": "female",
+          "label": "Perempuan (Gadis)"
+        },
+        {
+          "value": "male",
+          "label": "Laki-laki (Ardi)"
+        }
+      ],
+      "default": "female"
+    },
+    {
+      "id": "hostComment",
+      "label": "Host membaca komentar penonton",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "hostCommentEvery",
+      "label": "Jeda antar komentar dibacakan (detik)",
+      "type": "range",
+      "min": 5,
+      "max": 60,
+      "step": 5,
+      "default": 15
+    },
+    {
+      "id": "hostAntiCollision",
+      "label": "Anti-bentrok suara: komentar dilewati saat suara game atau gift sedang berbunyi",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "gameVoice",
+      "label": "Suara pengumuman game dan gift",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "voiceVolume",
+      "label": "Volume suara host",
+      "type": "range",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "default": 90
+    },
+    {
+      "id": "liveBoardEnabled",
+      "label": "Tampilkan Tempel Live di overlay",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "liveBoardLike",
+      "label": "Top Like (suka)",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "liveBoardGift",
+      "label": "Top Gift / Top Give (koin hadiah)",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "liveBoardComment",
+      "label": "Top Komentar",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "liveBoardFollow",
+      "label": "Top Follow",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "liveBoardShare",
+      "label": "Top Share",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "liveBoardActive",
+      "label": "Top Paling Aktif",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "liveBoardTotals",
+      "label": "Total Live (suka, gift, komentar, penonton)",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "liveBoardRecent",
+      "label": "Baru Saja (hadiah dan komentar terakhir)",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "liveBoardGoal",
+      "label": "Target Live (bila theme punya target)",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "liveBoardMode",
+      "label": "Mode tampil",
+      "type": "select",
+      "options": [
+        {
+          "value": "rotate",
+          "label": "Berganti otomatis"
+        },
+        {
+          "value": "duo",
+          "label": "Dua kategori"
+        },
+        {
+          "value": "stack",
+          "label": "Semua bertumpuk"
+        }
+      ],
+      "default": "rotate"
+    },
+    {
+      "id": "liveBoardRows",
+      "label": "Jumlah baris per kategori",
+      "type": "select",
+      "options": [
+        {
+          "value": 3,
+          "label": "3 baris"
+        },
+        {
+          "value": 5,
+          "label": "5 baris"
+        }
+      ],
+      "default": 5
+    },
+    {
+      "id": "liveBoardInterval",
+      "label": "Jeda ganti kategori (detik)",
+      "type": "range",
+      "min": 5,
+      "max": 30,
+      "step": 1,
+      "default": 8
+    },
+    {
+      "id": "liveBoardPosition",
+      "label": "Posisi di layar",
+      "type": "select",
+      "options": [
+        {
+          "value": "bottom-right",
+          "label": "Kanan bawah"
+        },
+        {
+          "value": "bottom-left",
+          "label": "Kiri bawah"
+        },
+        {
+          "value": "top-right",
+          "label": "Kanan atas"
+        },
+        {
+          "value": "top-left",
+          "label": "Kiri atas"
+        }
+      ],
+      "default": "bottom-right"
+    },
+    {
+      "id": "liveBoardTheme",
+      "label": "Warna kartu",
+      "type": "select",
+      "options": [
+        {
+          "value": "light",
+          "label": "Terang (kertas)"
+        },
+        {
+          "value": "dark",
+          "label": "Gelap (tinta)"
+        }
+      ],
+      "default": "light"
+    },
+    {
+      "id": "liveBoardSize",
+      "label": "Ukuran teks",
+      "type": "select",
+      "options": [
+        {
+          "value": "small",
+          "label": "Kecil"
+        },
+        {
+          "value": "medium",
+          "label": "Sedang"
+        },
+        {
+          "value": "large",
+          "label": "Besar"
+        }
+      ],
+      "default": "medium"
+    },
+    {
+      "id": "liveBoardOpacity",
+      "label": "Kepekatan kartu (%)",
+      "type": "range",
+      "min": 20,
+      "max": 100,
+      "step": 5,
+      "default": 100
+    }
+  ]
 }

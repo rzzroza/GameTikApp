@@ -71,6 +71,19 @@ test('telemetry: counts interaction rate, active viewers and game milestones', (
   assert.equal(tel.snapshot().events.chat, 0);
 });
 
+test('progression: arena ranking scores track viewers outside the top 8', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prog-'));
+  const file = path.join(dir, 'progression.json');
+  const p = createProgression({ file });
+  const scores = { a: { id: 'a', name: 'Ani', points: 50 }, z: { id: 'z', name: 'Zaki', points: 3 } };
+  p.observe({ kind: 'arena', phase: 'ranking', ranking: [{ id: 'a', name: 'Ani', points: 50, rank: 1 }], scores });
+  p.observe({ kind: 'arena', phase: 'wave', ranking: [] });
+  p.flush();
+  const s = createProgression({ file }).summary();
+  assert.deepEqual(s.top.map((x) => [x.id, x.points]), [['a', 50], ['z', 3]]);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('progression: vote game uses lastRanking across rounds and carries over a new match', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prog-'));
   const file = path.join(dir, 'progression.json');

@@ -51,6 +51,14 @@ for (const id of IDS) {
   });
 }
 
+test('voice-fx: the waveshaper curve is filled before assignment (assigning then mutating silences every line)', () => {
+  const sdk = fs.readFileSync(path.join(ROOT, 'public/sdk/voice-fx.js'), 'utf8');
+  const fill = sdk.indexOf('for (let i = 0; i < curve.length; i++)');
+  const assign = sdk.indexOf('chain.shaper.curve = curve');
+  assert.ok(fill > 0 && assign > fill, 'curve must be filled before chain.shaper.curve is assigned');
+  assert.ok(!/let curve = chain\.shaper\.curve/.test(sdk), 'must not reuse the node copy and mutate it afterwards');
+});
+
 test('host-life: pauses when hidden, caps DPR and skips the face patch on a mismatched host image', () => {
   const sdk = fs.readFileSync(path.join(ROOT, 'public/sdk/host-life.js'), 'utf8');
   assert.ok(sdk.includes('document.hidden') && sdk.includes('cancelAnimationFrame'));

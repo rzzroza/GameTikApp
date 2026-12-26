@@ -91,7 +91,12 @@ export function createTTS({ dir, cacheDir, onReady, onError, maxQueue = 12, keep
     const cf = opts.cache && cacheFile(t, pickVoice(opts.voice), opts.prosody);
     if (cf && fs.existsSync(cf)) { publish(fs.readFileSync(cf), 'mp3', t, opts.meta); return true; } // already pre-synthesized: play now
     if (opts.low && (speaking || queue.length)) return false; // minor lines (greetings, chat read-outs) don't cut in while lines are waiting; background pre-synthesis doesn't count
-    if (queue.length >= maxQueue) { onError?.('Antrean suara penuh, satu baris dilewati'); return false; }
+    if (queue.length >= maxQueue) {
+      // A priority line (gift, round result) should still get through on a busy live: drop the newest minor line instead.
+      const minor = opts.priority ? queue.map((q, i) => (q.opts.priority ? -1 : i)).filter((i) => i >= 0).pop() : -1;
+      if (minor < 0) { onError?.('Antrean suara penuh, satu baris dilewati'); return false; }
+      queue.splice(minor, 1);
+    }
     if (opts.priority) { const i = queue.findIndex((q) => !q.opts.priority); queue.splice(i < 0 ? queue.length : i, 0, { text: t, opts }); }
     else queue.push({ text: t, opts });
     pump();

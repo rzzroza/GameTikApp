@@ -120,6 +120,10 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
       return { ...p, rank };
     });
   }
+  // Every scorer, sent only during ranking so progression tracks viewers outside the top 8 without bloating live updates.
+  function allScores() {
+    return Object.fromEntries([...players.values()].filter((p) => p.points > 0).map((p) => [p.id, { id: p.id, name: p.name, points: p.points }]));
+  }
 
   function speedAt(ms) {
     const frac = Math.max(0, Math.min(1, ms / cfg.runMs));
@@ -139,6 +143,7 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
       obstacles: st.obstacles.map((o) => ({ ...o })),
       coinsOnTrack: st.coinsOnTrack.map((c) => ({ ...c, user: { ...c.user } })),
       ranking: ranking(),
+      ...(st.phase === 'ranking' ? { scores: allScores() } : {}),
       feed: st.feed.map((f) => ({ ...f })),
       totals: { ...st.totals },
       lastResult: st.lastResult ? { ...st.lastResult } : null,

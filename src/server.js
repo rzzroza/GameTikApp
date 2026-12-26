@@ -36,6 +36,7 @@ const settings = readJson(SETTINGS_FILE);
 const config = { ...readJson(path.join(ROOT, 'config.json')), ...(process.env.KIT_CONFIG ? readJson(path.resolve(process.env.KIT_CONFIG)) : {}), ...settings };
 if (process.env.KIT_CONTROL_TOKEN) config.controlToken = process.env.KIT_CONTROL_TOKEN;
 if (process.env.KIT_ALLOW_LAN) config.allowLan = process.env.KIT_ALLOW_LAN === '1' || process.env.KIT_ALLOW_LAN === 'true';
+if (process.env.KIT_PREVIEW) config.autoConnect = false; // `pnpm preview`: local demo without connecting to a TikTok room
 const PORT = Number(process.env.PORT || config.port || 3939);
 // host: one address or a list ("127.0.0.1,192.168.78.191" / ["127.0.0.1", "..."]): also listen on exactly those addresses
 // (e.g. a USB link to a phone) without opening up the whole network like allowLan
@@ -44,6 +45,7 @@ const HOSTS = [].concat(process.env.HOST || config.host || '127.0.0.1').flatMap(
 // ---------- Theme, rules, session ----------
 let theme, rules, session, engine, themeSettings, progression;
 let game = null, gameTimer = null, gameKind = '';
+let liveConnected = false;
 let warmup = true; // game voice stays quiet on an empty room until a live/demo event or host command
 let periodicTimer = null;
 let periodicIdx = 0;
@@ -163,7 +165,7 @@ function activate(themeId) {
   game?.destroy();
   game = null;
   gameKind = '';
-  warmup = true;
+  warmup = !liveConnected;
   try {
     const hasMeme = fs.existsSync(path.join(theme.dir, 'content', 'game.json'));
     const hasArena = fs.existsSync(path.join(theme.dir, 'content', 'arena.json'));
@@ -521,7 +523,8 @@ const manager = createManager({
   onEvent: (ev) => engine.ingest(ev),
   onStatus: (st) => {
     // once a real live is connected, turn off the simulator: only real viewers from here on
-    if (st?.state === 'connected') warmup = false;
+    liveConnected = st?.state === 'connected';
+    if (liveConnected) warmup = false;
     if (st?.state === 'connected' && demo.running) { demo.stop(); console.log('[live] tersambung, simulasi dimatikan'); }
     pushState();
   },

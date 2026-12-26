@@ -29,6 +29,24 @@ test('tts: minor lines still play when only background pre-synthesis is running'
   assert.deepEqual(ready, ['Chào An!']);
 });
 
+test('tts: a priority line evicts a queued minor line when the queue is full', async () => {
+  const fake = fakeSynth();
+  const ready = [];
+  const tts = createTTS({ dir: tmpDir('out'), cacheDir: tmpDir('cache'), synthesize: fake.synthesize, maxQueue: 2, onReady: (r) => ready.push(r.text) });
+  assert.equal(tts.say('Baris satu sedang diproses', { priority: true }), true);
+  assert.equal(tts.say('Komentar A', { low: false }), true);
+  assert.equal(tts.say('Komentar B', { low: false }), true);
+  assert.equal(tts.say('Hadiah masuk!', { priority: true }), true, 'priority line still accepted when full');
+  // release the in-progress line, the dropped queue still holds two lines
+  fake.release();
+  await wait(400);
+  fake.release();
+  await wait(400);
+  fake.release();
+  await wait(50);
+  assert.deepEqual(ready, ['Baris satu sedang diproses', 'Hadiah masuk!', 'Komentar A']);
+});
+
 test('tts: minor lines are dropped while a real line is playing', async () => {
   const fake = fakeSynth();
   const tts = createTTS({ dir: tmpDir('out'), synthesize: fake.synthesize });

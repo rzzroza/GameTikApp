@@ -52,6 +52,10 @@ export function createArenaEngine(spec, { config, now = Date.now, setTimer = set
       return { ...p, rank };
     });
   }
+  // Every scorer, sent only during ranking so progression tracks viewers outside the top 8 without bloating live updates.
+  function allScores() {
+    return Object.fromEntries([...players.values()].filter((p) => p.points > 0).map((p) => [p.id, { id: p.id, name: p.name, points: p.points }]));
+  }
 
   function state() {
     st._now = st.paused ? pausedAt : now();
@@ -63,6 +67,7 @@ export function createArenaEngine(spec, { config, now = Date.now, setTimer = set
       enemies: st.enemies.map((e) => ({ ...e, user: { ...e.user } })),
       ...spec.units(st, cfg),
       ranking: ranking(),
+      ...(st.phase === 'ranking' ? { scores: allScores() } : {}),
       feed: st.feed.map((f) => ({ ...f })),
       totals: { ...st.totals },
       lastResult: st.lastResult ? { ...st.lastResult } : null,

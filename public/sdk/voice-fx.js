@@ -74,13 +74,14 @@
     chain.wet.gain.setTargetAtTime(on ? p.wet : 0, t, 0.05);
     chain.comp.threshold.setTargetAtTime(on ? -20 : 0, t, 0.05);
     chain.comp.ratio.setTargetAtTime(on ? 2.6 : 1, t, 0.05);
-    let curve = chain.shaper.curve;
-    if (!curve || curve.length !== 1025) { curve = new Float32Array(1025); chain.shaper.curve = curve; }
+    // WaveShaperNode copies the array on assignment: fill first, assign last, or the node keeps an all-zero curve and silences every line.
+    const curve = new Float32Array(1025);
     const drive = on ? 1.6 : 0.0001;
     for (let i = 0; i < curve.length; i++) {
       const x = (i / (curve.length - 1)) * 2 - 1;
       curve[i] = Math.tanh(x * drive) / Math.tanh(drive);
     }
+    chain.shaper.curve = curve;
   }
 
   function setSettings(s = {}) {

@@ -46,6 +46,7 @@ Butuh Node.js 20 atau lebih baru.
 ```bash
 pnpm install        # atau: npm install
 pnpm start          # server di http://localhost:3939
+pnpm preview        # pratinjau lokal tanpa menyambung ke room TikTok (data di folder temp)
 pnpm test           # tes aturan game + tes server
 ```
 

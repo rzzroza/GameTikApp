@@ -5,6 +5,12 @@ import path from 'node:path';
 
 const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
+export function parseVote(text) {
+  const t = String(text || '').trim();
+  const m = /^(?:(?:pilih|nomor|no\.?)\s*)?#?\s*([1-9])(?:\s*[.!])?(?:\s+(?:ya|yah|dong|deh|kak|min))?$/i.exec(t);
+  return m ? Number(m[1]) : 0;
+}
+
 export const DEFAULT_CONFIG = {
   prepMs: 3000,
   voteMs: 20000,
@@ -82,7 +88,13 @@ export function createMemeBattle({ situations, cards, config, now = Date.now, se
     return {
       phase: 'idle', matchNo: 1, round: 1, roundNo: 0, situation: null, cards: [], counts: [],
       usedGifts: Object.fromEntries(usedKeys.map((k) => [k, false])), phaseEndsAt: null, lastResult: null,
+      feed: [],
     };
+  }
+
+  function feedback(kind, text) {
+    st.feed.unshift({ text: String(text || '').slice(0, 80), kind, at: now() });
+    if (st.feed.length > 8) st.feed.length = 8;
   }
 
   function pickSituation() {
@@ -164,6 +176,7 @@ export function createMemeBattle({ situations, cards, config, now = Date.now, se
       needCards, maxCards, phaseEndsAt: st.phaseEndsAt, now: now(),
       timings: { prepMs: cfg.prepMs, voteMs: cfg.voteMs, resultMs: cfg.resultMs, rankingMs: cfg.rankingMs },
       lastResult: st.lastResult && { ...st.lastResult },
+      feed: st.feed.map((f) => ({ ...f })),
       lastRanking: ranking(),
       scores: scores(),
       totalPoints: [...points.values()].reduce((a, p) => a + p.points, 0),
@@ -180,6 +193,7 @@ export function createMemeBattle({ situations, cards, config, now = Date.now, se
     st.cards = dealCards(needCards);
     st.counts = st.cards.map(() => 0);
     st.usedGifts = Object.fromEntries(usedKeys.map((k) => [k, false]));
+    st.feed = [];
     currentVotes.clear();
     st.lastResult = null;
     st.phaseEndsAt = null;
@@ -285,12 +299,22 @@ export function createMemeBattle({ situations, cards, config, now = Date.now, se
 
     if (ev.kind === 'chat') {
       if (st.phase !== 'vote') return false;
-      const m = /^([1-9])$/.exec(String(ev.text || '').trim());
+      const m = parseVote(ev.text);
       if (!m) return false;
-      const idx = Number(m[1]) - 1;
-      if (idx >= st.cards.length || currentVotes.has(user.id)) return false;
+      const idx = m - 1;
+      if (idx >= st.cards.length) {
+        feedback('invalid', `${user.name}: kartu ${m} tidak ada di ronde ini`);
+        notify();
+        return false;
+      }
+      if (currentVotes.has(user.id)) {
+        feedback('duplicate', `${user.name}: sudah vote, pilihmu tercatat di kartu ${st.cards.findIndex((c) => c.id === currentVotes.get(user.id).cardId) + 1}`);
+        notify();
+        return false;
+      }
       currentVotes.set(user.id, { cardId: st.cards[idx].id, user });
       st.counts[idx]++;
+      feedback('vote', `${user.name} memilih kartu ${m}`);
       notify();
       return true;
     }

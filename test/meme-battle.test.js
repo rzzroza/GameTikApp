@@ -65,19 +65,53 @@ test('autopilot: prep -> vote -> result -> next round -> ranking -> new match', 
   assert.deepEqual(s.scores, {});
 });
 
+test('votes: relaxed input formats and duplicate/invalid feedback', () => {
+  const h = harness(); const g = h.game; toVote(h, g);
+  const ids = g.state().cards.map((c) => c.id);
+  say(g, 'a', '1');
+  say(g, 'b', '2.');
+  say(g, 'c', '#3');
+  say(g, 'd', 'pilih 2');
+  say(g, 'e', 'nomor 4');
+  say(g, 'f', '2 ya');
+  let s = g.state();
+  assert.equal(s.counts[0], 1);
+  assert.equal(s.counts[1], 3);
+  assert.equal(s.counts[2], 1);
+  assert.equal(s.counts[3], 1);
+  assert.equal(s.totalVotes, 6);
+  // duplicate vote is rejected with feedback in the feed
+  assert.equal(say(g, 'a', '2'), false);
+  s = g.state();
+  assert.equal(s.counts[1], 3);
+  assert.ok(s.feed.some((f) => f.kind === 'duplicate'));
+  // invalid choice (5th card does not exist) and garbage vote get feedback
+  assert.equal(say(g, 'x', '5'), false);
+  assert.equal(say(g, 'y', 'pilih 9'), false);
+  s = g.state();
+  assert.equal(s.counts.reduce((x, y) => x + y, 0), 6);
+  assert.ok(s.feed.filter((f) => f.kind === 'invalid').length >= 2);
+  h.clock.advance(20000);
+  s = g.state();
+  assert.deepEqual(s.lastResult.winnerIds, [ids[1]]);
+  assert.equal(s.scores.a, undefined);
+  assert.equal(s.scores.b.points, 1);
+});
+
 test('votes: one per person, first vote wins, digits only, valid card only', () => {
   const h = harness(); const g = h.game; toVote(h, g);
   const ids = g.state().cards.map((c) => c.id);
   say(g, 'a', '2'); say(g, 'b', ' 2 '); say(g, 'c', '3'); say(g, 'a', '3');
   say(g, 'd', '5'); say(g, 'e', '0'); say(g, 'f', 'abc'); say(g, 'g', '2 ya');
   let s = g.state();
-  assert.equal(s.counts[1], 2); assert.equal(s.counts[2], 1);
-  assert.equal(s.counts.reduce((x, y) => x + y, 0), 3);
+  assert.equal(s.counts[1], 3); assert.equal(s.counts[2], 1);
+  assert.equal(s.counts.reduce((x, y) => x + y, 0), 4);
   h.clock.advance(20000); s = g.state();
   assert.deepEqual(s.lastResult.winnerIds, [ids[1]]);
   assert.equal(s.lastResult.tied, false);
   assert.equal(s.scores.a.points, 1); assert.equal(s.scores.b.points, 1);
   assert.equal(s.scores.c, undefined); assert.equal(s.scores.d, undefined);
+  assert.equal(s.scores.g.points, 1);
 });
 
 test('tie: all top cards win and all their voters get one point', () => {

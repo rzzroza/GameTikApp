@@ -57,6 +57,7 @@ function normalizeConfig(base, override = {}) {
     out[k] = Math.max(1, Number(override[k] ?? base[k]) || base[k]);
   }
   out.defenseY = Math.max(0.4, Math.min(0.96, Number(override.defenseY ?? base.defenseY) || base.defenseY));
+  for (const k of ['baseSpeed', 'maxSpeed']) out[k] = Math.max(0.005, Number(override[k] ?? base[k]) || base[k]);
   out.allies = Array.isArray(override.allies) && override.allies.length ? override.allies : base.allies;
   out.autoComments = Array.isArray(override.autoComments) && override.autoComments.length ? override.autoComments : base.autoComments;
   out.boss = { ...base.boss, ...(override.boss || {}) };
@@ -83,7 +84,7 @@ export function createSerbuKomentar({ config, now = Date.now, setTimer = setTime
   function fresh() {
     return {
       phase: 'idle', wave: 1, score: 0, shield: cfg.shieldMax, waveStartScore: 0,
-      enemies: [], feed: [], phaseEndsAt: null, lastResult: null,
+      enemies: [], feed: [], pendingGifts: [], recentChats: [], phaseEndsAt: null, lastResult: null,
       fireAcc: 0, autoAcc: 0, warned: false,
       totals: { kills: 0, escaped: 0, comments: 0, gifts: 0 },
     };
@@ -130,12 +131,20 @@ export function createSerbuKomentar({ config, now = Date.now, setTimer = setTime
 
   function enemyHp() { return cfg.baseEnemyHp + Math.floor((st.wave - 1) / 2); }
   function enemySpeed() { return Math.min(cfg.maxSpeed, cfg.baseSpeed + (st.wave - 1) * 0.006); }
-  function autoEvery() { return Math.max(600, cfg.spawnMs - (st.wave - 1) * 90); }
+  function recentChatCount() {
+    const cut = now() - 10000;
+    st.recentChats = st.recentChats.filter((t) => t >= cut);
+    return st.recentChats.length;
+  }
+  function autoEvery() {
+    const busy = recentChatCount();
+    return Math.max(600, Math.round((cfg.spawnMs - (st.wave - 1) * 90) * (1 + busy * 0.6)));
+  }
 
   function spawn(fields) {
     if (st.phase !== 'wave' || st.enemies.length >= cfg.maxEnemies) return null;
     const e = {
-      id: `e${++seq}`, kind: 'chat', label: '', user: { id: '', name: '' }, big: false,
+      id: `e${++seq}`, kind: 'chat', label: '', user: { id: '', name: '' }, big: false, auto: false,
       x: clamp(0.1 + rng() * 0.8, 0.08, 0.92), y: 0, speed: enemySpeed(), hp: enemyHp(), maxHp: enemyHp(),
       color: '#F4E8D7', damage: 8, score: 10, ...fields,
     };
@@ -182,7 +191,7 @@ export function createSerbuKomentar({ config, now = Date.now, setTimer = setTime
     st.autoAcc += cfg.tickMs;
     if (st.autoAcc >= autoEvery()) {
       st.autoAcc = 0;
-      spawn({ label: pick(cfg.autoComments), color: '#F4E8D7' });
+      if (recentChatCount() < 6) spawn({ label: pick(cfg.autoComments), color: '#F4E8D7', auto: true });
     }
 
     for (const e of [...st.enemies]) {
@@ -224,6 +233,14 @@ export function createSerbuKomentar({ config, now = Date.now, setTimer = setTime
     speak(pick(WAVE_START)(n), { about: 'game' });
     notify();
     arm(cfg.tickMs, tick);
+    flushPendingGifts();
+  }
+
+  function flushPendingGifts() {
+    if (!st.pendingGifts.length) return;
+    const queued = st.pendingGifts.splice(0);
+    for (const ev of queued) spawnGift(ev);
+    notify();
   }
 
   function finishWave(reason) {
@@ -257,16 +274,18 @@ export function createSerbuKomentar({ config, now = Date.now, setTimer = setTime
 
   function ingest(ev) {
     if (!ev || (ev.kind !== 'chat' && ev.kind !== 'gift')) return false;
-    if (st.phase !== 'wave') return false;
     const user = { id: String(ev.user?.id || ''), name: String(ev.user?.name || 'Penonton').slice(0, 60) };
     if (!user.id) return false;
 
     if (ev.kind === 'chat') {
+      if (st.phase !== 'wave') return false;
       const text = readableChat(ev.text);
       if (!text) return false;
       const label = text.slice(0, 18);
-      const e = spawn({ kind: 'chat', label, user, color: '#F4E8D7', damage: 8, score: 10 });
+      const hp = enemyHp() * 2;
+      const e = spawn({ kind: 'chat', label, user, color: '#FFD166', damage: 8, score: 16, hp, maxHp: hp, speed: enemySpeed() * 0.6, auto: false });
       if (!e) return false;
+      st.recentChats.push(now());
       st.totals.comments += 1;
       const rec = players.get(user.id) || { id: user.id, name: user.name, points: 0, kills: 0, comments: 0, gifts: 0 };
       rec.comments += 1; players.set(user.id, rec);
@@ -275,10 +294,20 @@ export function createSerbuKomentar({ config, now = Date.now, setTimer = setTime
       return true;
     }
 
-    const gift = ev.gift || {};
+    if (st.phase !== 'wave') {
+      st.pendingGifts.push({ user, gift: ev.gift || {}, total: ev.total, count: ev.count });
+      feed(`${user.name} kirim ${ev.gift?.name || 'hadiah'}: masuk antrean gelombang berikutnya!`, 'gift');
+      notify();
+      return true;
+    }
+    return spawnGift({ user, gift: ev.gift || {}, total: ev.total, count: ev.count });
+  }
+
+  function spawnGift({ user, gift = {}, total: rawTotal, count: rawCount }) {
+    if (st.phase !== 'wave') return false;
     const boss = matchBoss(gift);
-    const total = Math.max(1, Number(ev.total) || Number(gift.unitCoins) || 1);
-    const big = total >= cfg.bigGiftCoins || (Number(ev.count) || 0) >= 5;
+    const total = Math.max(1, Number(rawTotal) || Number(gift.unitCoins) || 1);
+    const big = total >= cfg.bigGiftCoins || (Number(rawCount) || 0) >= 5;
     const hp = Math.round(Math.max(1, Number(boss.hp) || 10) * (big ? 2.2 : 1));
     const e = spawn({
       kind: 'gift', label: boss.label, user, big, color: boss.color || '#FFD166',

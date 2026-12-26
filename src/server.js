@@ -15,7 +15,7 @@ import { listThemes, loadTheme, settingValues } from './themes.js';
 import { createVoice, fill, voiceFor, naturalProsody, speakNumbers } from './core/voice.js';
 import { createTTS } from './core/tts.js';
 import { createDraws } from './core/draws.js';
-import { createMemeBattle, loadMemeBattleContent } from './core/meme-battle.js';
+import { createMemeBattle, loadMemeBattleContent, parseVote } from './core/meme-battle.js';
 import { createSerbuKomentar, loadSerbuKomentarContent } from './core/serbu-komentar.js';
 import { createLariKilat, loadLariKilatContent } from './core/lari-kilat.js';
 import { createArenaNeon, loadArenaNeonContent } from './core/arena-neon.js';
@@ -120,8 +120,8 @@ function emitEvent(ev) {
   if (ev.kind === 'command' && typeof ev.draw === 'string') { const d = draws.pick(theme.draws, ev.draw, ev.user?.id || ''); if (d) ev.draw = d; else delete ev.draw; }
   broadcast({ type: 'event', ev });
   game?.ingest(ev);
-  // chat votes ("1".."5") belong to the game; the host does not read them aloud
-  const voteOnly = ev.kind === 'chat' && /^[1-9]$/.test(String(ev.text || '').trim());
+  // chat votes ("1", "pilih 2", ...) belong to the game; the host does not read them aloud
+  const voteOnly = ev.kind === 'chat' && parseVote(ev.text) > 0;
   if (!ev.test && !voteOnly) speak(voice.line(voiceCfg(), ev), { for: ev.user?.id || '', about: ev.draw ? 'draw' : ev.kind });
 }
 const rulesFile = (id) => path.join(DATA, `rules-${id}.json`);

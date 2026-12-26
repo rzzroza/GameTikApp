@@ -65,7 +65,7 @@ test('serbu: comments and gifts become enemies, kills give points to their sende
   const after = g.state();
   assert.ok(after.score >= 10);
   assert.ok(after.totals.kills >= 1);
-  assert.ok(after.ranking.some((p) => p.id === 'u1' && p.points >= 10));
+  assert.ok(after.ranking.some((p) => p.id === 'u1' && p.points >= 16));
 });
 
 test('serbu: big gift becomes a double boss, wave end gives bonus and rest moves to next wave', () => {
@@ -89,7 +89,7 @@ test('serbu: big gift becomes a double boss, wave end gives bonus and rest moves
 
 test('serbu: a breach ends the wave and a new wave starts after rest', () => {
   // One enemy per tick, slow enough to be shot before it reaches the defence line; the comment flood below overwhelms the autopilot.
-  const h = harness({ config: { spawnMs: 200, autoComments: ['Halo semua'] } }); const g = h.game;
+  const h = harness({ config: { spawnMs: 200, autoComments: ['Halo semua'], baseSpeed: 2, maxSpeed: 2 } }); const g = h.game;
   g.start();
   for (let i = 0; i < 40; i++) chat(g, 'u1', 'Seru banget');
   h.clock.advance(1200);
@@ -123,5 +123,47 @@ test('serbu: skipPhase moves wave to rest and rest to next wave', () => {
   g.skipPhase();
   assert.equal(g.state().phase, 'wave');
   assert.equal(g.state().wave, 2);
+  g.destroy();
+});
+
+test('serbu: gifts during rest and idle are queued and arrive in the next wave', () => {
+  const h = harness(); const g = h.game;
+  gift(g, 'idle', 'Rose', '5655');
+  assert.equal(g.state().phase, 'idle');
+  g.start();
+  assert.ok(g.state().enemies.some((e) => e.kind === 'gift'), 'idle gift arrives when the wave starts');
+
+  g.skipPhase();
+  assert.equal(g.state().phase, 'rest');
+  assert.equal(gift(g, 'rest', 'Rose', '5655'), true, 'gift during rest is accepted');
+  assert.equal(g.state().enemies.length, 0);
+  assert.ok(g.state().feed.some((f) => f.kind === 'gift'));
+  g.skipPhase();
+  assert.equal(g.state().phase, 'wave');
+  assert.ok(g.state().enemies.some((e) => e.kind === 'gift' && e.user.id === 'rest'));
+  g.destroy();
+});
+
+test('serbu: busy chat cuts automatic comments and viewer comments are worth more', () => {
+  const h = harness({ config: { spawnMs: 500 } }); const g = h.game;
+  g.start();
+  // Viewer comment has more HP and score than an automatic one.
+  chat(g, 'u1', 'Seru banget');
+  const viewer = g.state().enemies.find((e) => e.user.id === 'u1');
+  assert.ok(viewer.auto === false);
+  assert.ok(viewer.maxHp > 2);
+  assert.ok(viewer.score > 6);
+  g.skipPhase();
+  h.clock.advance(6000);
+  g.test('comments');
+  for (let i = 0; i < 24; i++) chat(g, `c${i % 4}`, `komentar ramai ${i}`);
+  // Advance through a whole wave while chat stays busy; auto comments must not flood the arena.
+  const autos = new Set();
+  for (let step = 0; step < 30; step++) {
+    h.clock.advance(500);
+    for (let i = 0; i < 4; i++) chat(g, `c${i}`, `ramai ${step} ${i}`);
+    for (const e of g.state().enemies) if (e.auto) autos.add(e.id);
+  }
+  assert.ok(autos.size < 6, `auto comments should be reduced during busy chat, got ${autos.size}`);
   g.destroy();
 });

@@ -84,30 +84,87 @@ test('lari: Rose shields, Finger Heart magnetises coins, a big gift starts turbo
   assert.ok(s.score > scoreBefore + 20, `turbo multiplies points: ${scoreBefore} -> ${s.score}`);
 });
 
-test('lari: obstacles are dodged when a lane is free, all-blocked crashes to result and restarts', () => {
+test('lari: obstacles are dodged when a lane is free and spawns always leave a safe lane', () => {
   const h = harness({ rng: () => 0.4, config: { spawnMs: 900, obstacleChance: 1 } }); const g = h.game;
   g.start();
   for (let i = 0; i < 12; i++) chat(g, `u${i}`, 'Halo semua');
   h.clock.advance(3000);
-  const blocked = g.state();
-  assert.equal(blocked.phase, 'result', 'wall of obstacles in every lane ends the run');
-  assert.equal(blocked.lastResult.reason, 'tabrak');
-  assert.ok(blocked.lastResult.score >= 0);
+  const s = g.state();
+  assert.equal(s.phase, 'run', 'a safe lane always exists, so the runner does not crash');
+  h.clock.advance(45000);
+  const done = g.state();
+  assert.equal(done.phase, 'result');
+  assert.equal(done.lastResult.reason, 'selesai');
   h.clock.advance(6500);
   const next = g.state();
   assert.equal(next.phase, 'run');
   assert.equal(next.runNo, 2);
 });
 
-test('lari: a shield lets the runner smash an obstacle without ending the run', () => {
-  const h = harness({ rng: () => 0.4, config: { spawnMs: 900, obstacleChance: 1 } }); const g = h.game;
+test('lari: a shield lets the runner smash a block without ending the run', () => {
+  // Spawn: safe lane 0, lane 1 rolls a block, lane 2 misses. The shielded runner stays in lane 1 and smashes it.
+  const seq = [0.1, 0.1, 0.2, 0.9];
+  let i = 0;
+  const rng = () => (i++ === 0 ? 0.5 : seq[(i - 2) % seq.length]);
+  const h = harness({ rng, config: { spawnMs: 900, obstacleChance: 1 } }); const g = h.game;
   g.start();
   gift(g, 'u2', 'Rose', '5655');
-  for (let i = 0; i < 12; i++) chat(g, `u${i}`, 'Halo semua');
+  for (let n = 0; n < 12; n++) chat(g, `u${n}`, 'Halo semua');
   h.clock.advance(3000);
   const s = g.state();
   assert.equal(s.phase, 'run');
   assert.ok(s.totals.crash >= 1);
+});
+
+test('lari: low obstacles trigger a jump and high obstacles trigger a slide', () => {
+  // Spawn rng sequence: safe lane 0, lane 1 rolls a low obstacle, lane 2 misses.
+  const lowSeq = [0.1, 0.1, 0.55, 0.9];
+  let li = 0;
+  const lowRng = () => (li++ === 0 ? 0.5 : lowSeq[(li - 2) % lowSeq.length]); // first call picks the spoken line
+  const h = harness({ rng: lowRng, config: { spawnMs: 900, obstacleChance: 1 } });
+  const g = h.game;
+  g.start();
+  let sawJump = false;
+  for (let step = 0; step < 400; step++) {
+    h.clock.advance(100);
+    if (g.state().jumpMs > 0) sawJump = true;
+    if (g.state().phase !== 'run') break;
+  }
+  assert.equal(sawJump, true, 'runner jumps over a low obstacle');
+  assert.ok(g.state().totals.jumps >= 1);
+  g.destroy();
+
+  // Spawn: safe lane 0, lane 1 rolls a high obstacle, lane 2 misses.
+  const highSeq = [0.1, 0.1, 0.9, 0.9];
+  let hi = 0;
+  const highRng = () => (hi++ === 0 ? 0.5 : highSeq[(hi - 2) % highSeq.length]);
+  const h2 = harness({ rng: highRng, config: { spawnMs: 900, obstacleChance: 1 } });
+  const g2 = h2.game;
+  g2.start();
+  let sawSlide = false;
+  for (let step = 0; step < 400; step++) {
+    h2.clock.advance(100);
+    if (g2.state().slideMs > 0) sawSlide = true;
+    if (g2.state().phase !== 'run') break;
+  }
+  assert.equal(sawSlide, true, 'runner slides under a high obstacle');
+  assert.ok(g2.state().totals.slides >= 1);
+  g2.destroy();
+});
+
+test('lari: gifts during idle and result are queued and applied on the next run', () => {
+  const h = harness(); const g = h.game;
+  assert.equal(gift(g, 'idle', 'Rose', '5655'), true);
+  g.start();
+  assert.ok(g.state().shieldMs > 0, 'idle gift becomes active on the first run');
+  g.skipPhase();
+  assert.equal(g.state().phase, 'result');
+  assert.equal(gift(g, 'res', 'Finger Heart', '5487'), true);
+  assert.ok(g.state().feed.some((f) => f.kind === 'power' || f.kind === 'info'));
+  h.clock.advance(6000);
+  assert.equal(g.state().phase, 'run');
+  assert.ok(g.state().magnetMs > 0, 'result gift becomes active on the next run');
+  g.destroy();
 });
 
 test('lari: run finishes on time with a bonus, then a new run starts; skipPhase and newMatch work', () => {

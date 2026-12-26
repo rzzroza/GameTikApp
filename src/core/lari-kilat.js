@@ -51,6 +51,7 @@ function normalizeConfig(base, override = {}) {
   }
   out.lanes = Math.max(2, Math.min(5, Math.round(Number(override.lanes ?? base.lanes) || 3)));
   out.obstacleChance = Math.max(0, Math.min(1, Number(override.obstacleChance ?? base.obstacleChance)));
+  for (const k of ['baseSpeed', 'maxSpeed']) out[k] = Math.max(0.005, Number(override[k] ?? base[k]) || base[k]);
   out.gifts = { ...base.gifts, ...(override.gifts || {}) };
   return out;
 }
@@ -74,9 +75,9 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
   function fresh() {
     return {
       phase: 'idle', runNo: 0, lane: Math.floor(cfg.lanes / 2), score: 0, coins: 0, distance: 0,
-      obstacles: [], coinsOnTrack: [], feed: [], phaseEndsAt: null, lastResult: null,
-      shieldMs: 0, magnetMs: 0, turboMs: 0, runStartedAt: 0, spawnAcc: 0, warned: false,
-      totals: { comments: 0, gifts: 0, crash: 0 },
+      obstacles: [], coinsOnTrack: [], feed: [], pendingGifts: [], phaseEndsAt: null, lastResult: null,
+      shieldMs: 0, magnetMs: 0, turboMs: 0, jumpMs: 0, slideMs: 0, runStartedAt: 0, spawnAcc: 0, warned: false,
+      totals: { comments: 0, gifts: 0, crash: 0, jumps: 0, slides: 0 },
     };
   }
 
@@ -114,6 +115,7 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
       score: st.score, coins: st.coins, distance: Math.round(st.distance),
       speed: speedAt(Math.max(0, now() - st.runStartedAt)),
       shieldMs: Math.max(0, st.shieldMs), magnetMs: Math.max(0, st.magnetMs), turboMs: Math.max(0, st.turboMs),
+      jumpMs: Math.max(0, st.jumpMs), slideMs: Math.max(0, st.slideMs),
       phaseEndsAt: st.phaseEndsAt, now: now(),
       obstacles: st.obstacles.map((o) => ({ ...o })),
       coinsOnTrack: st.coinsOnTrack.map((c) => ({ ...c, user: { ...c.user } })),
@@ -136,11 +138,12 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
   }
 
   function freeLane(from) {
+    if (st.shieldMs > 0) return from;
     const blocked = (l) => st.obstacles.some((o) => o.lane === l && o.kind === 'block' && o.y > 0.45);
     if (!blocked(from)) return from;
     const order = [...Array(cfg.lanes).keys()].sort((a, b) => Math.abs(a - from) - Math.abs(b - from) || a - b);
     for (const l of order) if (!blocked(l)) return l;
-    return -1;
+    return 0; // spawns never fill every lane with solid blocks
   }
 
   function tick() {
@@ -153,26 +156,39 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
     st.shieldMs = Math.max(0, st.shieldMs - cfg.tickMs);
     st.magnetMs = Math.max(0, st.magnetMs - cfg.tickMs);
     st.turboMs = Math.max(0, st.turboMs - cfg.tickMs);
+    st.jumpMs = Math.max(0, st.jumpMs - cfg.tickMs);
+    st.slideMs = Math.max(0, st.slideMs - cfg.tickMs);
 
     st.spawnAcc += cfg.tickMs;
     if (st.spawnAcc >= cfg.spawnMs) {
       st.spawnAcc = 0;
       const chance = cfg.obstacleChance * 0.6;
+      const safe = Math.min(cfg.lanes - 1, Math.floor(rng() * cfg.lanes));
       for (let l = 0; l < cfg.lanes; l++) {
+        if (l === safe) continue;
         if (rng() >= chance) continue;
-        const kind = rng() < 0.5 ? 'block' : rng() < 0.5 ? 'low' : 'high';
+        const roll = rng();
+        const kind = roll < 0.4 ? 'block' : roll < 0.7 ? 'low' : 'high';
+        if (kind === 'block') {
+          const blocked = new Set(st.obstacles.filter((o) => o.kind === 'block' && o.y > 0.1).map((o) => o.lane));
+          blocked.add(l);
+          if (blocked.size >= cfg.lanes) continue;
+        }
         st.obstacles.push({ id: `ob${++seq}`, lane: l, kind, y: 0 });
       }
     }
 
     st.lane = freeLane(st.lane);
-    if (st.lane < 0) {
-      // Every lane has a solid obstacle: the runner must try the current lane anyway and crash unless shielded.
-      st.lane = Math.min(cfg.lanes - 1, Math.max(0, st.lane));
-    }
 
     for (const c of [...st.coinsOnTrack]) c.y += speed * dt;
     for (const o of [...st.obstacles]) o.y += speed * dt;
+
+    // Approaching low/high obstacles trigger a jump/slide just before contact.
+    for (const o of st.obstacles) {
+      if (o.lane !== st.lane || o.seen || o.y < 0.8 || o.y >= 1) continue;
+      if (o.kind === 'low') { o.seen = true; st.jumpMs = 600; st.totals.jumps += 1; }
+      else if (o.kind === 'high') { o.seen = true; st.slideMs = 600; st.totals.slides += 1; }
+    }
 
     for (const c of [...st.coinsOnTrack]) {
       const pulled = st.magnetMs > 0 && c.y > 0.55;
@@ -189,7 +205,7 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
       if (o.y < 1) continue;
       st.obstacles.splice(st.obstacles.indexOf(o), 1);
       if (o.lane !== st.lane) continue;
-      if (o.kind !== 'block') continue; // low obstacles are jumped, high ones slid under
+      if ((o.kind === 'low' && st.jumpMs > 0) || (o.kind === 'high' && st.slideMs > 0)) continue;
       if (st.shieldMs > 0) {
         st.totals.crash += 1;
         feed(`Perisai Rose menahan rintangan! Sisa ${Math.ceil(st.shieldMs / 1000)} detik.`, 'shield');
@@ -223,7 +239,10 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
     st.spawnAcc = 0;
     st.warned = false;
     st.shieldMs = 0; st.magnetMs = 0; st.turboMs = 0;
+    st.jumpMs = 0; st.slideMs = 0;
+    const queued = st.pendingGifts.splice(0);
     speak(pick(RUN_START)(n), { about: 'game' });
+    for (const ev of queued) applyGift(ev);
     notify();
     arm(cfg.tickMs, tick);
   }
@@ -260,11 +279,11 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
 
   function ingest(ev) {
     if (!ev || (ev.kind !== 'chat' && ev.kind !== 'gift')) return false;
-    if (st.phase !== 'run') return false;
     const user = { id: String(ev.user?.id || ''), name: String(ev.user?.name || 'Penonton').slice(0, 60) };
     if (!user.id) return false;
 
     if (ev.kind === 'chat') {
+      if (st.phase !== 'run') return false;
       const text = readableChat(ev.text);
       if (!text) return false;
       if (st.coinsOnTrack.length >= cfg.maxEntities) return false;
@@ -278,9 +297,19 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
     }
 
     const gift = ev.gift || {};
+    if (st.phase !== 'run') {
+      st.pendingGifts.push({ user, gift, total: ev.total, count: ev.count });
+      feed(`${user.name} kirim ${gift.name || 'hadiah'}: masuk antrean larian berikutnya!`, 'power');
+      notify();
+      return true;
+    }
+    return applyGift({ user, gift, total: ev.total, count: ev.count });
+  }
+
+  function applyGift({ user, gift = {}, total: rawTotal, count: rawCount }) {
     const g = matchGift(gift);
-    const total = Math.max(1, Number(ev.total) || Number(gift.unitCoins) || 1);
-    const big = total >= cfg.bigGiftCoins || (Number(ev.count) || 0) >= 5;
+    const total = Math.max(1, Number(rawTotal) || Number(gift.unitCoins) || 1);
+    const big = total >= cfg.bigGiftCoins || (Number(rawCount) || 0) >= 5;
     if (g.key === 'rose') {
       st.shieldMs = Math.max(st.shieldMs, cfg.shieldMs);
       feed(`${user.name} kirim ${gift.name || 'Rose'}: perisai aktif!`, 'shield');

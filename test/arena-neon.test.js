@@ -89,7 +89,7 @@ test('arena: gifts become bosses, a big gift is a double boss, wave end gives bo
 });
 
 test('arena: enemies reaching the core drain it and a breach ends the wave', () => {
-  const h = harness({ config: { spawnMs: 200, autoComments: ['Halo semua'] } }); const g = h.game;
+  const h = harness({ config: { spawnMs: 200, autoComments: ['Halo semua'], baseSpeed: 2, maxSpeed: 2 } }); const g = h.game;
   g.start();
   for (let i = 0; i < 45; i++) chat(g, 'u1', 'Seru banget');
   h.clock.advance(1200);
@@ -119,5 +119,44 @@ test('arena: newMatch resets, skipPhase steps through waves, test helpers work',
   assert.equal(s.score, 0);
   assert.deepEqual(s.ranking, []);
   for (const k of ['comments', 'rose', 'heart', 'big']) assert.ok(g.test(k), `test ${k}`);
+  g.destroy();
+});
+
+test('arena: gifts during rest and idle are queued and arrive in the next wave', () => {
+  const h = harness(); const g = h.game;
+  gift(g, 'idle', 'Rose', '5655');
+  g.start();
+  assert.ok(g.state().enemies.some((e) => e.kind === 'gift'), 'idle gift arrives when the wave starts');
+
+  g.skipPhase();
+  assert.equal(g.state().phase, 'rest');
+  assert.equal(gift(g, 'rest', 'Rose', '5655'), true, 'gift during rest is accepted');
+  assert.equal(g.state().enemies.length, 0);
+  assert.ok(g.state().feed.some((f) => f.kind === 'gift'));
+  g.skipPhase();
+  assert.equal(g.state().phase, 'wave');
+  assert.ok(g.state().enemies.some((e) => e.kind === 'gift' && e.user.id === 'rest'));
+  g.destroy();
+});
+
+test('arena: busy chat cuts automatic comments and viewer comments are worth more', () => {
+  const h = harness({ config: { spawnMs: 500 } }); const g = h.game;
+  g.start();
+  chat(g, 'u1', 'Seru banget');
+  const viewer = g.state().enemies.find((e) => e.user.id === 'u1');
+  assert.ok(viewer.auto === false);
+  assert.ok(viewer.maxHp >= 2);
+  assert.ok(viewer.score > 6);
+  g.skipPhase();
+  h.clock.advance(5500);
+  g.test('comments');
+  for (let i = 0; i < 24; i++) chat(g, `c${i % 4}`, `komentar ramai ${i}`);
+  const autos = new Set();
+  for (let step = 0; step < 30; step++) {
+    h.clock.advance(500);
+    for (let i = 0; i < 4; i++) chat(g, `c${i}`, `ramai ${step} ${i}`);
+    for (const e of g.state().enemies) if (e.auto) autos.add(e.id);
+  }
+  assert.ok(autos.size < 6, `auto comments should be reduced during busy chat, got ${autos.size}`);
   g.destroy();
 });

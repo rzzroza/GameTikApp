@@ -99,6 +99,10 @@ test('server: autopilot meme-battle via WebSocket, host panel at /, overlay stat
     const games = await fetch(`http://127.0.0.1:${port}/games`);
     assert.equal(games.status, 200);
     assert.match(await games.text(), /PILIH/);
+    const ownFiles = await (await fetch(`http://127.0.0.1:${port}/api/theme-files?dir=music&theme=lari-kilat`)).json();
+    assert.ok(ownFiles.files.includes('lagu-lari-kilat.mp3'), 'theme-files lists the requested theme assets');
+    const activeFiles = await (await fetch(`http://127.0.0.1:${port}/api/theme-files?dir=music`)).json();
+    assert.ok(activeFiles.files.includes('lagu-meme-battle.mp3'));
     const themes = await (await fetch(`http://127.0.0.1:${port}/api/themes`)).json();
     assert.ok(themes.themes.some((t) => t.id === 'meme-battle' && t.active));
     assert.ok(themes.themes.some((t) => t.id === 'serbu-komentar' && !t.active));

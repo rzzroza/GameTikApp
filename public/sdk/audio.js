@@ -47,7 +47,9 @@
     if (seconds) duck.gain.setTargetAtTime(1, t + seconds, 1);
   }
 
-  const listDir = async (dir) => { try { return (await (await fetch(`/api/theme-files?dir=${dir}`)).json()).files || []; } catch { return []; } };
+  // An overlay opened directly on /themes/<id>/ must list its own assets, not the active theme's.
+  const themeId = (location.pathname.match(/^\/themes\/([^/]+)\//) || [])[1] || '';
+  const listDir = async (dir) => { try { return (await (await fetch(`/api/theme-files?dir=${dir}${themeId ? `&theme=${encodeURIComponent(themeId)}` : ''}`)).json()).files || []; } catch { return []; } };
 
   async function loadSfx() {
     loadingSfx = true;

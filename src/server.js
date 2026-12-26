@@ -43,7 +43,8 @@ const HOSTS = [].concat(process.env.HOST || config.host || '127.0.0.1').flatMap(
 
 // ---------- Theme, rules, session ----------
 let theme, rules, session, engine, themeSettings, progression;
-let game = null, gameTimer = null;
+let game = null, gameTimer = null, gameKind = '';
+let warmup = true; // game voice stays quiet on an empty room until a live/demo event or host command
 let periodicTimer = null;
 let periodicIdx = 0;
 let promptTimer = null; let promptIdx = 0; let lastPromptAt = 0; let lastChatAt = 0;
@@ -112,6 +113,7 @@ function warmDraws() {
 
 /** Every event bound for the overlay passes through here: remember what viewers said, speak lines from the theme's templates. */
 function emitEvent(ev) {
+  warmup = false;
   telemetry.record(ev);
   if (ev.kind === 'chat') { voice.remember(ev.user?.id, ev.text); lastChatAt = Date.now(); }
   if (['chat', 'gift', 'follow', 'share'].includes(ev.kind)) {
@@ -127,7 +129,7 @@ function emitEvent(ev) {
   broadcast({ type: 'event', ev });
   game?.ingest(ev);
   // chat votes ("1", "pilih 2", ...) belong to the game; the host does not read them aloud
-  const voteOnly = ev.kind === 'chat' && parseVote(ev.text) > 0;
+  const voteOnly = gameKind === 'vote' && ev.kind === 'chat' && parseVote(ev.text) > 0;
   if (!ev.test && !voteOnly) speak(voice.line(voiceCfg(), ev), { for: ev.user?.id || '', about: ev.draw ? 'draw' : ev.kind });
 }
 const rulesFile = (id) => path.join(DATA, `rules-${id}.json`);
@@ -160,6 +162,8 @@ function activate(themeId) {
   });
   game?.destroy();
   game = null;
+  gameKind = '';
+  warmup = true;
   try {
     const hasMeme = fs.existsSync(path.join(theme.dir, 'content', 'game.json'));
     const hasArena = fs.existsSync(path.join(theme.dir, 'content', 'arena.json'));
@@ -168,12 +172,12 @@ function activate(themeId) {
     const common = {
       rng: Math.random,
       onChange: () => pushGame(),
-      onSpeak: (text, meta) => { if (!meta?.silent) speak(text, { about: meta?.about || 'game' }); },
+      onSpeak: (text, meta) => { if (!meta?.silent && !warmup) speak(text, { about: meta?.about || 'game' }); },
     };
-    if (hasMeme) game = createMemeBattle({ ...loadMemeBattleContent(theme.dir), ...common });
-    else if (hasArena) game = createSerbuKomentar({ ...loadSerbuKomentarContent(theme.dir), ...common });
-    else if (hasLari) game = createLariKilat({ ...loadLariKilatContent(theme.dir), ...common });
-    else if (hasNeon) game = createArenaNeon({ ...loadArenaNeonContent(theme.dir), ...common });
+    if (hasMeme) { game = createMemeBattle({ ...loadMemeBattleContent(theme.dir), ...common }); gameKind = 'vote'; }
+    else if (hasArena) { game = createSerbuKomentar({ ...loadSerbuKomentarContent(theme.dir), ...common }); gameKind = 'serbu'; }
+    else if (hasLari) { game = createLariKilat({ ...loadLariKilatContent(theme.dir), ...common }); gameKind = 'lari'; }
+    else if (hasNeon) { game = createArenaNeon({ ...loadArenaNeonContent(theme.dir), ...common }); gameKind = 'arena'; }
     if (game) game.start(); // autopilot: runs without a host
   } catch (err) { console.warn(`[${theme.id}] gagal memuat game:`, err.message); game = null; }
   console.log(`[theme] ${theme.name} (${theme.id})`);
@@ -299,8 +303,10 @@ const server = http.createServer((req, res) => {
   if (p === '/api/theme-files') {
     // list files in themes/<theme>/assets/<dir> (music, images) so the theme can load whatever the user drops in
     const dir = String(url.searchParams.get('dir') || '').replace(/[^a-z0-9_-]/gi, '');
+    const asked = String(url.searchParams.get('theme') || '');
+    const dirFor = (asked && listThemes(THEME_DIRS).find((t) => t.id === asked)?.dir) || theme.dir;
     let files = [];
-    try { files = fs.readdirSync(path.join(theme.dir, 'assets', dir)).filter((f) => /\.(mp3|ogg|wav|m4a|png|jpe?g|webp|gif|mp4|webm|json)$/i.test(f)).sort(); } catch {}
+    try { files = fs.readdirSync(path.join(dirFor, 'assets', dir)).filter((f) => /\.(mp3|ogg|wav|m4a|png|jpe?g|webp|gif|mp4|webm|json)$/i.test(f)).sort(); } catch {}
     return json(res, { files });
   }
   if (p.startsWith('/tts/')) return serveFile(res, path.join(DATA, 'tts'), p.slice(5));
@@ -412,6 +418,7 @@ const CONTROL = {
   reset() { session.reset(); engine.reset(); telemetry.reset(); broadcast({ type: 'reset' }); pushState(); },
   gameControl(m) {
     if (!game) return;
+    warmup = false;
     if (m.action === 'newMatch') game.newMatch();
     else if (m.action === 'skip') game.skipPhase();
     else if (m.action === 'pause') game.pause?.();
@@ -421,6 +428,7 @@ const CONTROL = {
   },
   gameTest(m) {
     if (!game) return;
+    warmup = false;
     if (['serbu', 'lari', 'arena'].includes(game.state().kind)) return game.test(m.kind);
     const cards = game.state().cards;
     if (m.kind === 'votes') {
@@ -513,6 +521,7 @@ const manager = createManager({
   onEvent: (ev) => engine.ingest(ev),
   onStatus: (st) => {
     // once a real live is connected, turn off the simulator: only real viewers from here on
+    if (st?.state === 'connected') warmup = false;
     if (st?.state === 'connected' && demo.running) { demo.stop(); console.log('[live] tersambung, simulasi dimatikan'); }
     pushState();
   },

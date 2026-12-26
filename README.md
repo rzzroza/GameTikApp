@@ -114,15 +114,23 @@ Buka `/games` atau `/`. Setiap theme di folder `themes/` muncul sebagai kartu; t
 
 ### Serbu Komentar
 
-Arena autopilot di `themes/serbu-komentar/`. Komentar penonton turun sebagai gelembung, gift Rose, Finger Heart, dan hadiah besar menjadi bos dengan HP. Empat karakter (Kapten, Penembak, Perisai, Dokter) menembak otomatis; musuh yang lolos mengurangi perisai, perisai habis mengakhiri gelombang, gelombang selesai 45 detik memberi bonus. State ada di server (`src/core/serbu-komentar.js`), overlay menggambar sambil menjalankan dua host, dan panel host di `/panel` menampilkan status gelombang, skor, perisai, peringkat, serta pengaturan suara yang sama. Konfigurasi arena ada di `content/arena.json`.
+Arena autopilot di `themes/serbu-komentar/`. Komentar penonton turun sebagai gelembung, gift Rose, Finger Heart, dan hadiah besar menjadi bos dengan HP. Empat karakter (Kapten, Penembak, Perisai, Dokter) menembak otomatis; musuh yang lolos mengurangi perisai, perisai habis mengakhiri gelombang, gelombang selesai 40 detik memberi bonus. Satu match = 5 gelombang, lalu papan peringkat 10 detik dan match baru. State ada di server (`src/core/serbu-komentar.js`), overlay menggambar sambil menjalankan dua host, dan panel host di `/panel` menampilkan status gelombang, skor, perisai, peringkat, statistik live, serta pengaturan suara yang sama. Konfigurasi arena ada di `content/arena.json`.
 
 ### Lari Kilat
 
-Endless runner 3 jalur di `themes/lari-kilat/`. Komentar penonton menjatuhkan koin bernama yang otomatis dikumpulkan pelari; Rose memberi perisai 14 detik, Finger Heart memberi magnet 14 detik, hadiah besar memberi turbo (skor dua kali lipat). Rintangan lompat dan geser dihindari autopilot; semua jalur tertutup tanpa perisai berarti tabrakan dan larian berakhir. Satu larian 45 detik lalu kartu hasil 6 detik dan larian baru. State ada di server (`src/core/lari-kilat.js`), latar kota paralaks dan pelari digambar dengan canvas 2D, SFX dan musik dari `assets/sfx` dan `assets/music`. Konfigurasi di `content/lari.json`.
+Endless runner 3 jalur di `themes/lari-kilat/`. Komentar penonton menjatuhkan koin bernama yang otomatis dikumpulkan pelari; Rose memberi perisai 14 detik, Finger Heart memberi magnet 14 detik, hadiah besar memberi turbo (skor dua kali lipat). Rintangan lompat dan geser dihindari autopilot; semua jalur tertutup tanpa perisai berarti tabrakan dan larian berakhir. Satu match = 3 larian 45 detik (masing-masing di biome Kota Senja, Jembatan Neon, Hujan Meteor, dengan tint langit dan hujan meteor di biome ketiga), kartu hasil 6 detik, lalu papan peringkat 10 detik dan match baru. State ada di server (`src/core/lari-kilat.js`), latar kota paralaks dan pelari digambar dengan canvas 2D, SFX dan musik dari `assets/sfx` dan `assets/music`. Konfigurasi di `content/lari.json`.
 
 ### Arena Neon
 
-Arena lingkaran neon di `themes/arena-neon/`. Inti di tengah punya 100 tenaga dan dijaga empat penjaga yang mengorbit sambil menembak. Komentar menjadi musuh poligon neon dari tepi, gift Rose/Finger Heart/hadiah besar menjadi bos dengan HP dan hadiah poin lebih besar. Musuh atau bos yang mencapai inti mengurangi tenaganya; inti habis mengakhiri gelombang. Gelombang 40 detik, istirahat 5 detik. State ada di server (`src/core/arena-neon.js`), efek slow motion, getaran, dan partikel ada di overlay. Konfigurasi di `content/neon.json`.
+Arena lingkaran neon di `themes/arena-neon/`. Inti di tengah punya 100 tenaga dan dijaga empat penjaga yang mengorbit sambil menembak. Komentar menjadi musuh poligon neon dari tepi dengan varian: musuh `split` pecah menjadi dua mini saat tumbang, musuh `armor` hanya bisa ditembak saat penjaga sejajar sudutnya. Gift Rose/Finger Heart/hadiah besar menjadi bos dengan HP dan hadiah poin lebih besar; gift juga mempercepat orbit dan tembakan penjaga 12 detik (`guardBoostMs`). Satu match = 5 gelombang; gelombang final memanggil bos inti, lalu papan peringkat 10 detik dan match baru. State ada di server (`src/core/arena-neon.js`, mesin bersama `src/core/arena-engine.js`), efek slow motion, getaran, dan partikel ada di overlay. Konfigurasi di `content/neon.json`.
+
+### Progresi lintas match, telemetri, dan keamanan panel
+
+- **Progresi** (`src/core/progression.js`): total poin dan peringkat sepanjang masa tiap penonton disimpan di `data/progression-<theme>.json` (debounce 800 ms, ditulis ulang tiap ganti theme). Poin hanya dari kenaikan di papan peringkat, jadi gratis, aman, dan selamat saat server restart. Papan peringkat sepanjang masa tampil di panel host (`public/sdk/host-stats.js`).
+- **Telemetri ringan** (`src/core/telemetry.js`): jumlah event, interaksi per menit, penonton aktif, match selesai, gelombang tertinggi, gift, dan komentar dikirim di `state.telemetry` dan ditampilkan di panel statistik host. Semua di memori, tanpa data pribadi di luar nama yang memang tampil di overlay.
+- **Keamanan WebSocket**: handshake menolak Origin asing dan hanya `localhost`/alamat yang memang didengarkan (kecuali `allowLan`); perintah panel host (`role: control`) hanya diterima dari Origin yang sama dan, bila `controlToken` atau env `KIT_CONTROL_TOKEN` diisi, wajib membawa `token` yang cocok.
+- **Warm-up**: autopilot sudah berjalan saat overlay dibuka, tetapi suara pengumuman game ditahan sampai koneksi LIVE tersambung, ada event/tes penonton, atau host menekan tombol game. Dengan begitu ruangan kosong tidak dibanjiri TTS berulang. Komentar angka hanya dianggap suara di game Vote; di game arena angka biasa tetap muncul.
+- **Runtime overlay bersama** (`public/sdk/game-runtime.js`): penskalaan panggung dengan DPR berbatas, `?safe`, host, peringkat, partikel, dan SFX dipakai bersama Serbu, Lari, dan Arena; `public/sdk/game-overlay.css` menyatukan gayanya.
 
 ### Suara, SFX, dan host hidup
 
@@ -242,6 +250,7 @@ Buka situs lewat http(s), lalu pakai tombol **Pasang aplikasi** bila browser men
 - `provider: "connector"` memakai konektor langsung. Konektor memakai pencarian room publik TikTok dan melewati rute Euler untuk room-id/status live karena rute itu kini butuh paket berbayar; katalog gift diperluas juga dimatikan, sedangkan nama gift umum dipetakan dari id. Setelah tersambung, room id terakhir diingat di memori sehingga sambung ulang tidak selalu memanggil pencarian room yang mudah kena batas laju. Bila koneksi putus, server mencoba lagi dengan jeda bertahap (2 sampai 30 detik) dan melewati percobaan yang menggantung setelah `connectTimeoutSeconds` (bawaan 45 detik). Bila koneksi langsung kena batas laju, isi `signApiKey` (key gratis Euler Stream) atau variabel lingkungan `EULER_API_KEY`; tanpa key pun tetap jalan.
 - Saat akun belum live, status koneksi menampilkan pesan ramah `@username belum live` dan server mencoba menyambung ulang otomatis.
 - `allowLan: true` hanya untuk jaringan lokal tepercaya.
+- `controlToken` (atau env `KIT_CONTROL_TOKEN`) mengunci panel host di jaringan: panel di browser perlu mengirim token yang sama. Di `127.0.0.1` boleh kosong.
 
 ## Tes
 
@@ -253,6 +262,10 @@ pnpm test
 - `test/meme-battle-server.test.js`: server autopilot dijalankan, panel host `/`, redirect `/control/` → `/`, `/overlay` → theme, event vote/Rose/Finger Heart lewat pipeline, dan overlay baru yang memuat state dari server.
 - `test/tts.test.js`: hanya suara `id-ID-*` yang diizinkan, `voice.prosody` diteruskan ke sintesis dan masuk kunci cache.
 - `test/core.test.js` dan `test/engine.test.js`: normalisasi, aturan, sesi/CSV berbahasa Indonesia, pemetaan nama gift konektor, dan filter chat.
+- `test/arena-neon.test.js`, `test/serbu-komentar.test.js`, `test/lari-kilat.test.js`, `test/balance.test.js`: aturan tiap game arena, arc match (bos final, ranking, biome, varian musuh, boost penjaga), antrean gift, pause/resume, dan keseimbangan.
+- `test/progression.test.js`: progresi lintas match/restart, simpan tertunda, dan telemetri jendela geser.
+- `test/soak.test.js`: simulasi virtual 2 jam (jamak) untuk keempat game dengan RNG berseed, memeriksa umpan/peringkat/antrean tetap terbatas dan match terus berputar.
+- `test/game-overlays.test.js`: keempat overlay memakai VoiceFX, HostLife, Kit.audio, pengaturan live, `?safe`, pause saat tab tersembunyi, DPR berbatas, dan runtime bersama.
 
 ## Troubleshooting
 

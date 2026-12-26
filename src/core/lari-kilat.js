@@ -162,7 +162,11 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
     if (!blocked(from)) return from;
     const order = [...Array(cfg.lanes).keys()].sort((a, b) => Math.abs(a - from) - Math.abs(b - from) || a - b);
     for (const l of order) if (!blocked(l)) return l;
-    return 0; // spawns never fill every lane with solid blocks
+    // Every lane has a block: steer to the one furthest from crossing the runner's line.
+    return order.sort((a, b) => {
+      const yOf = (l) => Math.max(0, ...st.obstacles.filter((o) => o.lane === l && o.kind === 'block').map((o) => o.y));
+      return yOf(a) - yOf(b);
+    })[0];
   }
 
   function tick() {
@@ -183,15 +187,16 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
       st.spawnAcc = 0;
       const chance = cfg.obstacleChance * 0.6;
       const safe = Math.min(cfg.lanes - 1, Math.floor(rng() * cfg.lanes));
+      // Count every in-flight block, including ones spawned in this tick, so no lane is ever walled off.
+      const blocked = new Set(st.obstacles.filter((o) => o.kind === 'block').map((o) => o.lane));
       for (let l = 0; l < cfg.lanes; l++) {
         if (l === safe) continue;
         if (rng() >= chance) continue;
         const roll = rng();
         const kind = roll < 0.4 ? 'block' : roll < 0.7 ? 'low' : 'high';
         if (kind === 'block') {
-          const blocked = new Set(st.obstacles.filter((o) => o.kind === 'block' && o.y > 0.1).map((o) => o.lane));
+          if (blocked.has(l) || blocked.size >= cfg.lanes - 1) continue;
           blocked.add(l);
-          if (blocked.size >= cfg.lanes) continue;
         }
         st.obstacles.push({ id: `ob${++seq}`, lane: l, kind, y: 0 });
       }
@@ -203,8 +208,9 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
     for (const o of [...st.obstacles]) o.y += speed * dt;
 
     // Approaching low/high obstacles trigger a jump/slide just before contact.
+    // Include obstacles that cross y = 1 during this move; otherwise they skip the trigger and become an unfair crash.
     for (const o of st.obstacles) {
-      if (o.lane !== st.lane || o.seen || o.y < 0.8 || o.y >= 1) continue;
+      if (o.lane !== st.lane || o.seen || o.y < 0.8) continue;
       if (o.kind === 'low') { o.seen = true; st.jumpMs = 600; st.totals.jumps += 1; }
       else if (o.kind === 'high') { o.seen = true; st.slideMs = 600; st.totals.slides += 1; }
     }

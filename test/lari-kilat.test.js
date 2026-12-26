@@ -101,6 +101,37 @@ test('lari: obstacles are dodged when a lane is free and spawns always leave a s
   assert.equal(next.runNo, 2);
 });
 
+test('lari: dense obstacle traffic never traps the runner (no unfair crash) across seeds and spawn rates', () => {
+  for (const seed of [1, 2, 7, 21]) {
+    for (const spawnMs of [500, 900]) {
+      let t = 0, timers = [], seq = 0, s = seed;
+      const rng = () => { s = (s * 48271) % 2147483647; return s / 2147483647; };
+      const g = createLariKilat({
+        config: { spawnMs, obstacleChance: 1 }, rng, now: () => t,
+        setTimer: (fn, ms) => { const id = ++seq; timers.push({ id, at: t + ms, fn }); return id; },
+        clearTimer: (id) => { timers = timers.filter((x) => x.id !== id); },
+      });
+      g.start();
+      let crashes = 0, prev = 'run';
+      for (let n = 0; n < 12000; n++) {
+        const target = t + 100;
+        for (;;) {
+          timers.sort((a, b) => a.at - b.at);
+          const x = timers[0];
+          if (!x || x.at > target) break;
+          timers.shift(); t = x.at; x.fn();
+        }
+        t = target;
+        const st = g.state();
+        if (st.phase === 'result' && prev === 'run' && st.lastResult?.reason === 'tabrak') crashes += 1;
+        prev = st.phase;
+      }
+      assert.equal(crashes, 0, `seed ${seed} spawnMs ${spawnMs} had ${crashes} unfair crashes`);
+      g.destroy();
+    }
+  }
+});
+
 test('lari: a shield lets the runner smash a block without ending the run', () => {
   // Spawn: safe lane 0, lane 1 rolls a block, lane 2 misses. The shielded runner stays in lane 1 and smashes it.
   const seq = [0.1, 0.1, 0.2, 0.9];

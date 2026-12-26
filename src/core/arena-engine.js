@@ -279,7 +279,10 @@ export function createArenaEngine(spec, { config, now = Date.now, setTimer = set
   }
 
   function spawnGift({ user, gift = {}, total: rawTotal, count: rawCount }) {
-    if (st.phase !== 'wave') return false;
+    if (st.phase !== 'wave') {
+      st.pendingGifts.push({ user, gift, total: rawTotal, count: rawCount });
+      return false;
+    }
     const boss = matchBoss(gift);
     const total = Math.max(1, Number(rawTotal) || Number(gift.unitCoins) || 1);
     const big = total >= cfg.bigGiftCoins || (Number(rawCount) || 0) >= 5;
@@ -290,7 +293,12 @@ export function createArenaEngine(spec, { config, now = Date.now, setTimer = set
       damage: Math.round((Number(boss.leak) || 16) + (big ? 10 : 0)),
       score: Math.round((Number(boss.score) || 45) * (big ? 2 : 1)),
     });
-    if (!e) return false;
+    if (!e) {
+      // Arena is at maxEnemies: keep the donor's gift for the next wave instead of dropping it.
+      st.pendingGifts.push({ user, gift, total: rawTotal, count: rawCount });
+      feed(`${user.name} kirim ${gift.name || 'hadiah'}: arena penuh, masuk antrean gelombang berikutnya!`, 'gift');
+      return false;
+    }
     st.totals.gifts += 1;
     addPlayer(user, 0, 'gifts');
     feed(`${user.name} kirim ${gift.name || 'hadiah'}: ${big ? 'bos besar' : 'bos'} masuk!`, 'gift');

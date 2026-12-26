@@ -240,3 +240,18 @@ test('arena: gifts boost guard fire and orbit and expose guardBoostMs', () => {
   assert.ok(g.state().guardBoostMs > 0);
   g.destroy();
 });
+
+test('arena: a gift sent while the arena is full is queued, not dropped', () => {
+  const h = harness({ config: { maxEnemies: 1, waveMs: 30000, restMs: 1000 } }); const g = h.game;
+  g.start();
+  assert.equal(chat(g, 'u1', 'Halo semua'), true);
+  assert.equal(chat(g, 'u2', 'Seru banget'), false, 'arena full');
+  assert.equal(gift(g, 'u3', 'Rose', '5655'), false, 'gift queued while full');
+  assert.ok(g.state().feed.some((f) => f.text.includes('antrean gelombang berikutnya')));
+  h.clock.advance(30500); // wave ends at 30s, rest until 31s
+  assert.equal(g.state().phase, 'rest');
+  h.clock.advance(700); // next wave starts at 31s and flushes queued gifts
+  const s = g.state();
+  assert.equal(s.phase, 'wave');
+  assert.ok(s.enemies.some((e) => e.kind === 'gift' && e.label === 'Bos Rose'), 'queued gift arrives next wave');
+});

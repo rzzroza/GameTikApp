@@ -15,7 +15,7 @@
 //   { "spotlight": true }  { "camera": "person", "zoom": 1.6 }  { "sound": "chuong" }  { "aura": 1 }  { "boost": 1.3 }
 //   { "fx3d": "fireworks" | "confetti" | "beam" | "ring" }   3D effect (2D scenes switch to the matching 2D effect)
 //   { "stage": "party", "duration": 6000 } | { "stage": "calm" } | { "stage": "strobe" }   3D stage: moving lights, lasers (ignored by 2D scenes)
-//   { "say": "Cảm ơn {ten}!" }          speech bubble above the head
+//   { "say": "Terima kasih {ten}!" }       gelembung ucapan di atas kepala
 //   { "crowd": [ ...steps... ] }        the whole crowd does it
 //   { "npc": "su-tru-tri", "steps": [ ...steps... ] }
 //   { "js": "tenHam" }                  call a custom function: Kit.action('tenHam', (person, ev, ctx) => { ... })
@@ -27,7 +27,7 @@
   const custom = {};
   K.events = {
     on(name, fn) { (handlers[name] ||= []).push(fn); return K.events; },
-    emit(name, ...args) { for (const fn of handlers[name] || []) try { fn(...args); } catch (e) { console.error(`[Kit] lỗi trong "${name}"`, e); } },
+    emit(name, ...args) { for (const fn of handlers[name] || []) try { fn(...args); } catch (e) { console.error(`[Kit] kesalahan dalam "${name}"`, e); } },
   };
   K.on = K.events.on;
   K.action = (name, fn) => { custom[name] = fn; };
@@ -76,7 +76,7 @@
     else if (step.toast) K.hud.toast(fill(step.toast, ev));
     else if (step.crowd) for (const q of [...K.scene.people(), ...(K.scene.extras?.() || [])]) { if (q.task || q.tasks.length) continue; K.scene.P.wait(q, Math.random() * (step.stagger ?? 400)); run(step.crowd, q, ev); }
     else if (step.npc) { const n = K.scene.npc(step.npc); if (n) run(step.steps || [], n, ev); }
-    else if (step.js) { const fn = custom[step.js]; if (fn) fn(person, ev, { theme, settings }); else console.warn(`[Kit] chưa có Kit.action('${step.js}')`); }
+    else if (step.js) { const fn = custom[step.js]; if (fn) fn(person, ev, { theme, settings }); else console.warn(`[Kit] belum ada Kit.action('${step.js}')`); }
   }
 
   // A 2D scene hitting an fx3d step: use the closest 2D effect so one theme works in both modes
@@ -115,9 +115,9 @@
   const DEFAULT_BIG = [{ camera: 'person', zoom: 1.6, duration: 3500 }, { spotlight: true }, { fx: 'flash', strength: 0.35 }, { boost: 1.3, duration: 4000 }];
   const DEFAULT_REACTIONS = {
     like: [{ fx: 'emit', preset: 'heart', at: 'head', count: 'likes' }],
-    follow: [{ say: '➕ Đã theo dõi' }, { fx: 'emit', preset: 'spark', at: 'head', count: 12 }],
-    share: [{ say: '🔗 Đã chia sẻ' }, { fx: 'emit', preset: 'spark', at: 'head', count: 12 }],
-    title: [{ aura: 1 }, { fx: 'emit', preset: 'star', at: 'head', count: 16 }, { toast: '{ten} lên danh hiệu mới!' }],
+    follow: [{ say: 'Mulai mengikuti' }, { fx: 'emit', preset: 'spark', at: 'head', count: 12 }],
+    share: [{ say: 'Membagikan siaran' }, { fx: 'emit', preset: 'spark', at: 'head', count: 12 }],
+    title: [{ aura: 1 }, { fx: 'emit', preset: 'star', at: 'head', count: 16 }, { toast: '{ten} naik ke gelar baru!' }],
     goal: [{ fx: 'rays', at: 'focus' }, { fx: 'rain', preset: 'confetti', count: 80 }],
   };
   const reaction = (name) => theme.reactions?.[name] ?? DEFAULT_REACTIONS[name] ?? [];
@@ -156,7 +156,7 @@
         break;
       }
       case 'follow': case 'share': case 'title': { const p = S.ensure(ev.user); run(reaction(kind), p, ev); break; }
-      case 'goal': run(reaction('goal'), null, ev); K.hud.toast(`${ev.label}: ${Number(ev.value).toLocaleString('vi-VN')} 🎉`); break;
+      case 'goal': run(reaction('goal'), null, ev); K.hud.toast(`${ev.label}: ${Number(ev.value).toLocaleString('id-ID')}`); break;
       case 'periodic': {
         K.hud.periodic(ev);
         const a = ev.action && (theme.actions || []).find((x) => x.id === ev.action);
@@ -185,12 +185,12 @@
     const el = document.createElement('div');
     el.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:99';
     el.innerHTML = [
-      box(0, 0, 1080, z.top, 'Tên kênh · người xem · top quà'),
-      box(0, z.top, z.side, z.chatTop - z.top, 'Bị cắt'),
-      box(1080 - z.side, z.top, z.side, z.heartsTop - z.top, 'Bị cắt'),
-      box(0, z.chatTop, z.chatRight, z.bottom - z.chatTop, 'Khung bình luận'),
-      box(z.heartsLeft, z.heartsTop, 1080 - z.heartsLeft, z.bottom - z.heartsTop, 'Tim bay'),
-      box(0, z.bottom, 1080, 1920 - z.bottom, 'Ô bình luận · nút quà'),
+      box(0, 0, 1080, z.top, 'Nama channel · penonton · top gift'),
+      box(0, z.top, z.side, z.chatTop - z.top, 'Terpotong'),
+      box(1080 - z.side, z.top, z.side, z.heartsTop - z.top, 'Terpotong'),
+      box(0, z.chatTop, z.chatRight, z.bottom - z.chatTop, 'Kotak komentar'),
+      box(z.heartsLeft, z.heartsTop, 1080 - z.heartsLeft, z.bottom - z.heartsTop, 'Hati melayang'),
+      box(0, z.bottom, 1080, 1920 - z.bottom, 'Kolom komentar · tombol gift'),
     ].join('');
     stage.appendChild(el);
   }
@@ -211,7 +211,7 @@
       // scene.json "renderer": "3d": use the Three.js scene (sdk/scene3d.js), same interface as the 2D scene
       if (theme.scene?.renderer === '3d') {
         if (K.scene3d) K.scene = K.scene3d;
-        else console.error('[Kit] scene.json "renderer": "3d" cần nạp /sdk/scene3d.js trong index.html (xem themes/template-3d)');
+        else console.error('[Kit] scene.json "renderer": "3d" perlu memuat /sdk/scene3d.js di index.html (lihat themes/template-3d)');
       }
       K.scene.init({ canvas, theme, settings });
       K.hud.init({ stage, theme });
@@ -254,7 +254,7 @@
   // Opening the page while the server is restarting can leave it stuck on a blank screen: reload if the scene has not been built
   setTimeout(function watchdog() {
     if (started && document.querySelector('#stage canvas')) return;
-    console.warn('[Kit] chưa dựng được cảnh, tải lại trang');
+    console.warn('[Kit] scene belum siap, memuat ulang halaman');
     location.reload();
   }, 12000);
 })();

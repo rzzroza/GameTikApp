@@ -1,18 +1,16 @@
-# Put the theme's assets here
+# Taruh aset tema di sini
 
-**English** | [Tiếng Việt](README.vi.md)
+Tidak ada gambar, musik, atau suara bawaan. Jika aset belum ada, mesin menggambar bentuk pengganti. Lihat `docs/ASSETS-GUIDE.md` untuk panduan membuat aset.
 
-The blank template ships no images, music or sounds. Without assets the engine draws placeholder shapes. Whether the theme looks good depends on the assets you prepare: see the kit's `docs/ASSETS-GUIDE.md` for where to find them or how to generate them with AI.
-
-| Where | Used for | Declared in |
+| Lokasi | Dipakai untuk | Didaftarkan di |
 |---|---|---|
-| `background.jpg` (or `.png`, `.webp`) | 1080×1920 background | `scene.json` → `background` |
-| `background.mp4` / `.webm` | looping video background (optional, nicer than a still) | `scene.json` → `backgroundVideo` |
-| `chars/*.png` | multi-pose character sheet, transparent background | `theme.json` → `characters` |
-| `chars/*.gif` / `*.webm` | ready-animated characters (dancing, walking...) | `theme.json` → `characters[].idleAnim` |
-| `fx/*.png` / `*.gif` / `*.webm` / `*.json` (Lottie) | effect images | step `{ "fx": "sprite", "image": ... }` or a particle's `image` |
-| `sfx/<name>.mp3` | sound effects, called by name | step `{ "sound": "<name>" }`; `sfx/like.mp3` plays on likes automatically |
-| `music/*.mp3` | background music, looped as a playlist | loaded automatically |
-| `ui/panel.png` | HUD panel frame | `theme.json` → `hud.panelImage` |
+| `background.jpg` (atau `.png`, `.webp`) | latar 1080×1920 | `scene.json` → `background` |
+| `background.mp4` / `.webm` | video latar berulang (opsional) | `scene.json` → `backgroundVideo` |
+| `chars/*.png` | sprite karakter beberapa pose, latar transparan | `theme.json` → `characters` |
+| `chars/*.gif` / `*.webm` | karakter animasi siap pakai | `theme.json` → `characters[].idleAnim` |
+| `fx/*.png` / `*.gif` / `*.webm` / `*.json` (Lottie) | aset efek | langkah `{ "fx": "sprite", "image": ... }` atau `image` partikel |
+| `sfx/<nama>.mp3` | efek suara, dipanggil dengan nama | langkah `{ "sound": "<nama>" }`; `sfx/like.mp3` otomatis saat suka |
+| `music/*.mp3` | musik latar, diputar berulang dari daftar | dimuat otomatis |
+| `ui/panel.png` | bingkai panel antarmuka | `theme.json` → `hud.panelImage` |
 
-Record the source and license of each asset in the theme's `CREDITS.md`.
+Catat sumber dan lisensi setiap aset di `CREDITS.md` tema.

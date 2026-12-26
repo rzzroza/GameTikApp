@@ -3,7 +3,7 @@
   "port": 3939,
   "theme": "meme-battle",
   "provider": "connector",
-  "tiktokUsername": "",
+  "tiktokUsername": "akunliverinee",
   "autoConnect": true,
   "tikfinityUrl": "ws://127.0.0.1:21213/",
   "signApiKey": "",

@@ -8,7 +8,7 @@
 //   Live.on('command',  (e) => {})   chat command that matched a rule: e.action
 //   Live.on('follow' | 'share' | 'title' | 'goal' | 'streamEnd', (e) => {})
 //   Live.on('state',    (s) => {})   s.viewers, s.totals, s.top, s.goals
-//   Live.on('reset',    () => {})    "Phiên mới" (New session) pressed in the control panel
+//   Live.on('reset',    () => {})    tombol "Sesi baru" di panel host ditekan
 //   Live.on('settings', (v) => {})   the theme's own settings (declared under "settings" in theme.json) changed
 //   Live.on('*',        (e) => {})   every event
 //
@@ -28,7 +28,7 @@
     connected: false,
     on(kind, fn) { (handlers[kind] ||= []).push(fn); return Live; },
     emit(kind, data) {
-      for (const fn of handlers[kind] || []) try { fn(data); } catch (e) { console.error(`[Live] lỗi trong handler "${kind}"`, e); }
+      for (const fn of handlers[kind] || []) try { fn(data); } catch (e) { console.error(`[Live] kesalahan di handler "${kind}"`, e); }
       if (kind !== 'state' && kind !== 'ready') for (const fn of handlers['*'] || []) try { fn(data); } catch (e) { console.error(e); }
     },
   };
@@ -72,7 +72,7 @@
     if (new URLSearchParams(location.search).has('quiet')) return;
     if (!bannerEl) {
       bannerEl = document.createElement('div');
-      bannerEl.textContent = 'Mất kết nối server, đang nối lại…';
+      bannerEl.textContent = 'Koneksi ke server terputus, menyambung ulang…';
       bannerEl.style.cssText = 'position:fixed;top:8px;left:8px;z-index:99999;padding:4px 10px;border-radius:6px;background:rgba(170,30,30,.9);color:#fff;font:14px system-ui;display:none';
       document.addEventListener('DOMContentLoaded', () => document.body.appendChild(bannerEl));
       if (document.body) document.body.appendChild(bannerEl);
@@ -80,7 +80,7 @@
     bannerEl.style.display = show ? 'block' : 'none';
   }
 
-  // ---------- Co khung ----------
+  // ---------- Skala panggung ----------
   Live.stage = function (el, w, h) {
     const W = w || Live.theme?.width || el.offsetWidth || 1080;
     const H = h || Live.theme?.height || el.offsetHeight || 1920;

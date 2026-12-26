@@ -1,17 +1,15 @@
-# Put the 3D theme's assets here
+# Taruh aset tema 3D di sini
 
-**English** | [Tiếng Việt](README.vi.md)
+Tidak ada model bawaan. Jika model belum ada, mesin menggambar karakter pengganti di lantai datar. Lihat bagian "Scene 3D" di `docs/THEME.md`.
 
-The blank 3D template ships no models. Without them the engine draws placeholder people on a flat floor. See "3D scenes" in the kit's `docs/THEME.md`.
-
-| Where | Used for | Declared in |
+| Lokasi | Dipakai untuk | Didaftarkan di |
 |---|---|---|
-| `3d/*.glb` (or `.gltf`) | rigged characters with animation clips (Idle, Walk, Wave…) | `theme.json` → `characters[].model`, `clips` |
-| `3d/stage.glb` | the place: stage, room, bar, garden… | `scene.json` → `world` |
-| `bg.jpg` | flat backdrop behind the 3D scene (optional) | `scene.json` → `background` |
-| `video/*.mp4` | looped on the stage screen, played in order (like a DJ screen) | `scene.json` → `stage.screens[].folder` |
-| `sfx/<name>.mp3`, `music/*.mp3` | sound effects, background music | same as 2D |
+| `3d/*.glb` (atau `.gltf`) | karakter ber-rig dengan klip gerak (Idle, Walk, Wave…) | `theme.json` → `characters[].model`, `clips` |
+| `3d/stage.glb` | ruang: panggung, kamar, kafe, taman… | `scene.json` → `world` |
+| `bg.jpg` | latar datar di belakang scene 3D (opsional) | `scene.json` → `background` |
+| `video/*.mp4` | diputar berulang di layar panggung, satu per satu (seperti layar DJ) | `scene.json` → `stage.screens[].folder` |
+| `sfx/<nama>.mp3`, `music/*.mp3` | efek suara, musik latar | seperti versi 2D |
 
-Free CC0 sources: Quaternius (animated characters), Kenney and KayKit (props, rooms, characters), Poly Pizza. Mixamo has free animations for your own rigged characters. Keep characters light (under ~5k triangles, 1–2 materials) so 100+ people stay smooth.
+Sumber gratis CC0: Quaternius (karakter beranimasi), Kenney dan KayKit (properti, ruangan, karakter), Poly Pizza. Mixamo menyediakan gerakan gratis untuk karakter ber-rig milikmu. Jaga karakter tetap ringan (di bawah sekitar 5.000 segitiga).
 
-Record the source and license of each asset in the theme's `CREDITS.md`.
+Catat sumber dan lisensi setiap aset di `CREDITS.md` tema.

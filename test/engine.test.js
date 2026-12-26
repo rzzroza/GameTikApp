@@ -50,7 +50,7 @@ test('voice: fills templates, tidies punctuation, speakable names', () => {
   assert.equal(fill('Cảm ơn {ten} đã tặng {qua}{lan}!', { ten: 'An', qua: 'Rose', lan: '' }), 'Cảm ơn An đã tặng Rose!');
   assert.equal(fill('{a} . {b}', { a: 'x', b: '' }), 'x.');
   assert.equal(spokenName('oanh_luu.99'), 'oanh luu 99');
-  assert.equal(spokenName('🔥🔥'), 'bạn');
+  assert.equal(spokenName('🔥🔥'), 'teman');
 });
 
 test('voice: inserts what the person just chatted, respects the coin threshold, big gifts use their own template', () => {
@@ -81,10 +81,20 @@ test('draws: one result per person per day, asking again sets the again flag, vo
   assert.equal(line, `Lan được quẻ ${first.so}: a, b`);
 });
 
+test('voice: host profiles pick female/male voices and duo routes comments to female', async () => {
+  const { voiceFor } = await import('../src/core/voice.js');
+  const cfg = { voice: 'id-ID-GadisNeural', prosody: { pitch: '+0%' }, voices: { female: { voice: 'id-ID-GadisNeural', prosody: { pitch: '+6%' } }, male: { voice: 'id-ID-ArdiNeural', prosody: { pitch: '-2%' } } } };
+  assert.equal(voiceFor(cfg, 'female', 'game').voice, 'id-ID-GadisNeural');
+  assert.equal(voiceFor(cfg, 'male', 'chat').voice, 'id-ID-ArdiNeural');
+  assert.equal(voiceFor(cfg, 'duo', 'chat').voice, 'id-ID-GadisNeural');
+  assert.equal(voiceFor(cfg, 'duo', 'game').voice, 'id-ID-ArdiNeural');
+  assert.deepEqual(voiceFor({}, 'male', 'game'), { voice: undefined, prosody: {} });
+});
+
 test('chat read-out: drops profanity, links, emoji; game commands are not read twice; has a cooldown', async () => {
   const { readableChat } = await import('../src/core/voice.js');
   assert.equal(readableChat('Chúc cả nhà vui vẻ'), 'Chúc cả nhà vui vẻ');
-  assert.equal(readableChat('đm vl'), '');
+  assert.equal(readableChat('anjing'), '');
   assert.equal(readableChat('vào http://abc.com'), '');
   assert.equal(readableChat('😍😍😍'), '');
   const v = createVoice();
@@ -92,4 +102,17 @@ test('chat read-out: drops profanity, links, emoji; game commands are not read t
   assert.equal(v.line(cfg, { kind: 'chat', user: { id: 'a', name: 'Lan' }, text: 'Chúc cả nhà vui vẻ' }), 'Lan nhắn: Chúc cả nhà vui vẻ.');
   assert.equal(v.line(cfg, { kind: 'chat', user: { id: 'b', name: 'Hoa' }, text: 'Hay quá' }), '');
   assert.equal(v.line({ ...cfg, cooldown: {} }, { kind: 'chat', user: { id: 'c', name: 'Tú' }, text: 'xin xăm', command: 'xam' }), '');
+});
+
+test('voice: numbers are read as Indonesian words and prosody varies slightly per line', async () => {
+  const { speakNumbers, naturalProsody } = await import('../src/core/voice.js');
+  assert.equal(speakNumbers('Ronde 2, sisa 20 detik, 1 poin, 240 orang, 1.000'), 'Ronde dua, sisa dua puluh detik, satu poin, dua ratus empat puluh orang, 1.000');
+  const p1 = naturalProsody({ pitch: '+3%', rate: 0.98 }, 'Halo semuanya');
+  const p2 = naturalProsody({ pitch: '+3%', rate: 0.98 }, 'Sampai jumpa lagi teman-teman di ronde berikutnya');
+  assert.match(p1.pitch, /^[+-]\d+%$/);
+  assert.ok(Math.abs(parseInt(p1.pitch, 10) - 3) <= 2);
+  assert.ok(p1.rate >= 0.95 && p1.rate <= 1.03);
+  assert.deepEqual(naturalProsody({}, 'halo'), {});
+  assert.deepEqual(naturalProsody({ pitch: '+3%', rate: 0.98 }, 'Halo semuanya'), p1);
+  assert.notDeepEqual(p1, p2);
 });

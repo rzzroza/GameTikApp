@@ -1,15 +1,15 @@
 {
-  "name": "Khung trống 3D",
-  "description": "Khung theme 3D trống của TikTok Live Kit: thay cảnh, nhân vật (GLB), hiệu ứng, chữ bằng của bạn.",
+  "name": "Template 3D",
+  "description": "Template tema 3D TikTok Live Kit: ganti latar, karakter (GLB), efek, dan teks sesuai gayamu.",
   "width": 1080,
   "height": 1920,
   "actions": [
     {
       "id": "small",
-      "label": "Quà nhỏ",
-      "icon": "✨",
-      "card": "1 XU",
-      "description": "Người tặng sáng lên, lấp lánh, gật đầu",
+      "label": "Gift kecil",
+      "icon": "",
+      "card": "1 KOIN",
+      "description": "Pengirim bersinar, berkilau, dan mengangguk",
       "steps": [
         {
           "aura": 1
@@ -39,10 +39,10 @@
     },
     {
       "id": "medium",
-      "label": "Quà vừa",
-      "icon": "🎉",
-      "card": "10 XU",
-      "description": "Lên sân khấu, cổ vũ, pháo giấy, rồi về chỗ",
+      "label": "Gift sedang",
+      "icon": "",
+      "card": "10 KOIN",
+      "description": "Naik panggung, bersorak, confetti, lalu kembali ke tempat",
       "steps": [
         {
           "walk": "stage"
@@ -77,10 +77,10 @@
     },
     {
       "id": "big",
-      "label": "Quà lớn",
-      "icon": "🌟",
-      "card": "100+ XU",
-      "description": "Pháo hoa, pháo lạnh, mưa pháo giấy, cả phòng cổ vũ",
+      "label": "Gift besar",
+      "icon": "",
+      "card": "100+ KOIN",
+      "description": "Kembang api, lampu sorot, hujan confetti, semua penonton bersorak",
       "steps": [
         {
           "sound": "big"
@@ -109,9 +109,9 @@
     },
     {
       "id": "wave",
-      "label": "Vẫy tay",
-      "icon": "👋",
-      "description": "Dùng cho lệnh chat",
+      "label": "Melambai",
+      "icon": "",
+      "description": "Untuk perintah chat",
       "steps": [
         {
           "play": "cheer"
@@ -120,9 +120,9 @@
     },
     {
       "id": "draw",
-      "label": "Rút thăm",
-      "icon": "🎴",
-      "description": "Dùng cho lệnh chat rút thăm: lá thăm hiện giữa màn, giọng đọc nội dung",
+      "label": "Undian",
+      "icon": "",
+      "description": "Untuk perintah chat undian: hasil muncul di tengah layar dan dibacakan",
       "steps": [
         {
           "play": "nod"
@@ -140,24 +140,24 @@
     "joinMode": "all",
     "joinKeywords": [
       "hi",
-      "xin chao"
+      "halo"
     ],
     "bigGiftCoins": 100,
     "giftTiers": [
       {
         "minCoins": 1,
         "action": "small",
-        "label": "Quà nhỏ"
+        "label": "Gift kecil"
       },
       {
         "minCoins": 10,
         "action": "medium",
-        "label": "Quà vừa"
+        "label": "Gift sedang"
       },
       {
         "minCoins": 100,
         "action": "big",
-        "label": "Quà lớn"
+        "label": "Gift besar"
       }
     ],
     "giftOverrides": [],
@@ -166,41 +166,41 @@
         "keywords": [
           "hi",
           "hello",
-          "chào"
+          "halo"
         ],
         "match": "exact",
         "action": "wave",
-        "label": "Vẫy tay",
+        "label": "Melambai",
         "cooldownMs": 5000
       },
       {
         "keywords": [
-          "rút thăm",
-          "rut tham"
+          "undian",
+          "undian"
         ],
         "match": "contains",
         "action": "draw",
-        "label": "Rút thăm",
+        "label": "Undian",
         "cooldownMs": 3000,
-        "draw": "loi-chuc"
+        "draw": "undian"
       }
     ]
   },
   "draws": {
-    "loi-chuc": {
+    "undian": {
       "perDay": true,
       "items": [
         {
-          "title": "Lá số 1 · Đại cát",
-          "text": "Hôm nay làm gì cũng thuận."
+          "title": "Undian 1 · Hoki besar",
+          "text": "Hari ini semua urusan lancar."
         },
         {
-          "title": "Lá số 2 · Trung cát",
-          "text": "Kiên nhẫn một chút, tin vui sắp tới."
+          "title": "Undian 2 · Hoki sedang",
+          "text": "Sabar sedikit, kabar baik segera datang."
         },
         {
-          "title": "Lá số 3 · Tiểu cát",
-          "text": "Gặp người tốt, nhớ nói lời cảm ơn."
+          "title": "Undian 3 · Hoki kecil",
+          "text": "Bertemu orang baik, jangan lupa berterima kasih."
         }
       ]
     }
@@ -210,7 +210,7 @@
   "npcs": [
     {
       "id": "host",
-      "name": "Chủ phòng",
+      "name": "Host",
       "at": "stage",
       "pose": "stand",
       "reactions": {
@@ -226,11 +226,11 @@
   "titles": [
     {
       "minCoins": 0,
-      "label": "Khách"
+      "label": "Penonton"
     },
     {
       "minCoins": 50,
-      "label": "Fan cứng"
+      "label": "Fan setia"
     },
     {
       "minCoins": 500,
@@ -241,37 +241,37 @@
     {
       "id": "likes",
       "metric": "likes",
-      "label": "Mục tiêu tim",
+      "label": "Target suka",
       "every": 1000
     }
   ],
   "voice": {
     "enabled": true,
-    "voice": "vi-VN-HoaiMyNeural",
+    "voice": "id-ID-GadisNeural",
     "giftMinCoins": 1,
     "gift": [
-      "Cảm ơn {ten} đã tặng {qua}{lan}!"
+      "Terima kasih {ten} sudah mengirim {qua}{lan}!"
     ],
     "bigGift": [
-      "Wow! Cảm ơn {ten} đã tặng {qua}{lan}. {loi}"
+      "Wah! Terima kasih {ten} sudah mengirim {qua}{lan}. {loi}"
     ],
     "join": [
-      "Chào {ten}!"
+      "Halo {ten}!"
     ],
     "chat": [
-      "{ten} nhắn: {chat}."
+      "{ten} berkata: {chat}."
     ],
     "follow": [
-      "Cảm ơn {ten} đã theo dõi kênh."
+      "Terima kasih {ten} sudah mengikuti channel."
     ],
     "title": [
-      "Chúc mừng {ten} lên {danh_hieu}!"
+      "Selamat {ten} naik ke {danh_hieu}!"
     ],
     "goal": [
-      "Cả phòng đã đạt {gia_tri} {muc_tieu}!"
+      "Semua penonton mencapai {gia_tri} {muc_tieu}!"
     ],
     "draw": [
-      "{ten} rút được {title}. {text}"
+      "{ten} mendapat {title}. {text}"
     ],
     "cooldown": {
       "join": 15000,
@@ -285,41 +285,41 @@
   "periodic": {
     "everyMinutes": 4,
     "quietSeconds": 20,
-    "title": "✦ THÔNG BÁO ✦",
+    "title": "INFO",
     "items": [
-      "Bình luận để vào phòng, tặng quà để được vinh danh trên màn hình."
+      "Komentar untuk masuk, kirim gift supaya namamu tampil di layar."
     ]
   },
   "prompts": {
     "everySeconds": 90,
     "quietSeconds": 25,
     "items": [
-      "Gõ «rút thăm» để xem lá thăm hôm nay nhé.",
-      "Thả tim để cả phòng đạt mục tiêu!"
+      "Ketik \"undian\" untuk melihat hasil undian hari ini.",
+      "Tekan suka supaya target tercapai!"
     ]
   },
   "hud": {
     "title": {
-      "text": "TÊN KÊNH CỦA BẠN",
-      "sub": "Dòng phụ: khẩu hiệu, chủ đề"
+      "text": "NAMA CHANNEL KAMU",
+      "sub": "Baris kedua: slogan atau tema"
     },
     "counters": true,
     "giftCard": {
-      "verb": "đã tặng",
-      "unit": "xu"
+      "verb": "mengirim",
+      "unit": "koin"
     },
     "tiers": true,
     "board": {
-      "title": "BẢNG VÀNG",
+      "title": "PERINGKAT",
       "size": 3
     },
     "ticker": {
-      "title": "Vừa tặng",
+      "title": "Gift terbaru",
       "size": 5
     },
     "goal": true,
     "guide": {
-      "title": "Cách tham gia"
+      "title": "Cara ikut"
     }
   },
   "colors": {

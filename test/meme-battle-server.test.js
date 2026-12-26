@@ -84,17 +84,51 @@ test('server: autopilot meme-battle via WebSocket, host panel at /, overlay stat
     assert.equal(init2.game.usedGifts.shuffle, true);
     assert.equal(init2.game.cards.length, 4);
 
-    const host = await fetch(`http://127.0.0.1:${port}/`);
+    const root = await fetch(`http://127.0.0.1:${port}/`, { redirect: 'manual' });
+    assert.equal(root.status, 302);
+    assert.equal(root.headers.get('location'), '/games');
+    const games = await fetch(`http://127.0.0.1:${port}/games`);
+    assert.equal(games.status, 200);
+    assert.match(await games.text(), /PILIH/);
+    const themes = await (await fetch(`http://127.0.0.1:${port}/api/themes`)).json();
+    assert.ok(themes.themes.some((t) => t.id === 'meme-battle' && t.active));
+    assert.ok(themes.themes.some((t) => t.id === 'serbu-komentar' && !t.active));
+    const host = await fetch(`http://127.0.0.1:${port}/panel`);
     assert.equal(host.status, 200);
     const html = await host.text();
-    assert.match(html, /Meme Battle/i);
+    assert.match(html, /Vote Kebiasaan/i);
     assert.match(html, /lang="id"/);
     const ctrl = await fetch(`http://127.0.0.1:${port}/control/`, { redirect: 'manual' });
     assert.ok([301, 302, 303, 307, 308].includes(ctrl.status));
-    assert.equal(ctrl.headers.get('location'), '/');
+    assert.equal(ctrl.headers.get('location'), '/panel');
     const ov = await fetch(`http://127.0.0.1:${port}/overlay`, { redirect: 'manual' });
     assert.equal(ov.status, 302);
     assert.match(ov.headers.get('location'), /^\/themes\/meme-battle\//);
+
+    // switching the live game through the dashboard endpoint and back
+    const pick = await fetch(`http://127.0.0.1:${port}/api/theme`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'serbu-komentar' }) });
+    assert.equal(pick.status, 200);
+    const ovNew = await fetch(`http://127.0.0.1:${port}/overlay`, { redirect: 'manual' });
+    assert.match(ovNew.headers.get('location'), /^\/themes\/serbu-komentar\//);
+    // game 2 over the same WebSocket: its own arena state, panel host, and test route
+    const arena = await connect(port, 'overlay');
+    const aInit = await arena.next((m) => m.type === 'init');
+    assert.equal(aInit.game.kind, 'serbu');
+    assert.ok(['wave', 'rest'].includes(aInit.game.phase));
+    const aHost = await fetch(`http://127.0.0.1:${port}/panel`);
+    assert.match(await aHost.text(), /Serbu Komentar/i);
+    control.send({ type: 'gameControl', action: 'newMatch' });
+    await arena.next((m) => m.type === 'game' && m.state.kind === 'serbu' && m.state.wave === 1);
+    control.send({ type: 'gameTest', kind: 'comments' });
+    const aChat = await arena.next((m) => m.type === 'game' && m.state.kind === 'serbu' && m.state.enemies.length > 0);
+    assert.ok(aChat.state.enemies.every((e) => e.kind === 'chat'));
+    control.send({ type: 'gameTest', kind: 'rose' });
+    const aGift = await arena.next((m) => m.type === 'game' && m.state.kind === 'serbu' && m.state.enemies.some((e) => e.kind === 'gift'));
+    assert.ok(aGift.state.enemies.some((e) => e.label === 'Bos Rose'));
+    arena.ws.close();
+
+    const back = await fetch(`http://127.0.0.1:${port}/api/theme`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'meme-battle' }) });
+    assert.equal(back.status, 200);
 
     overlay.ws.close(); overlay2.ws.close(); control.ws.close();
   } finally {

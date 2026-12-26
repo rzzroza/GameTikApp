@@ -5,7 +5,7 @@
 //   Kit.fx.emitter('khoi', 'smoke', { x, y, every: 70 }) continuous emission (stop with Kit.fx.stop('khoi'))
 //   Kit.fx.rain('petal', { count: 40, duration: 4000 })  falls from the top across the whole screen
 //   Kit.fx.halo(x, y, { radius, image })   Kit.fx.rays({ x, y })   Kit.fx.pillar(x, y)
-//   Kit.fx.text(x, y, '+1 công đức')       Kit.fx.spotlight(person)   Kit.fx.fireworks({ bursts: 5 })
+//   Kit.fx.text(x, y, '+1 poin')           Kit.fx.spotlight(person)   Kit.fx.fireworks({ bursts: 5 })
 //   Kit.fx.sprite('assets/fx/halo.png', { x, y, w, h, duration, blend: 'screen' })
 //   Kit.fx.fly('lotus', from, to, { count: 6 })   Kit.fx.flash()   Kit.fx.shake()
 //   Kit.fx.beat.bpm = 128; Kit.fx.beat.pulse(t) → 0..1 following the music beat
@@ -236,7 +236,7 @@
     },
     text(ctx, it, k) {
       ctx.globalAlpha = 1 - Math.pow(k, 2);
-      ctx.font = `800 ${it.size}px "Be Vietnam Pro", system-ui, sans-serif`;
+      ctx.font = `800 ${it.size}px "Plus Jakarta Sans", system-ui, sans-serif`;
       ctx.textAlign = 'center'; ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.fillStyle = it.color;
       const y = it.y - k * 90;
       ctx.strokeText(it.str, it.x, y); ctx.fillText(it.str, it.x, y);

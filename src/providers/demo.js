@@ -1,7 +1,7 @@
 // Fake viewers for testing a theme before going live (Test Lab). Goes through the same pipeline as a real live.
 
-const NAMES = ['Thảo My', 'Hoàng Dương', 'oanh luu', 'Phúc', 'Thị Lê', 'Li.am', 'Pnthinh', 'Minh Tâm', 'An Nhiên', 'Bảo Ngọc', 'Gia Huy', 'Thanh Tú', 'Kim Chi', 'Đức Anh', 'Hải Yến', 'Quang Vinh', 'Ngọc Hân', 'Trúc Lâm', 'Diệu Linh', 'Văn Khải'];
-const CHATS = ['Xin chào mọi người', 'Hay quá', '❤️❤️❤️', 'Chúc kênh nhiều sức khoẻ', 'Lên nào', 'Đỉnh quá', 'Cho xin 1 tim', 'Có ai không'];
+const NAMES = ['Siti Rahma', 'Budi Santoso', 'Dewi Lestari', 'Rizky Pratama', 'Ayu Pertiwi', 'Fajar Nugroho', 'Putri Maharani', 'Andi Saputra', 'Nadia Salsabila', 'Dimas Prasetyo', 'Intan Permata', 'Bagus Firmansyah', 'Citra Kirana', 'Yoga Aditya', 'Tari Wulandari', 'Eko Prasetyo', 'Larasati', 'Wahyu Hidayat', 'Mega Puspita', 'Fikri Ramadhan'];
+const CHATS = ['Halo semua', 'Seru banget', 'Ayo vote dong', 'Semangat terus', 'Kocak parah', 'Pilih nomor satu', 'Mantap jiwa', 'Pada ke mana nih'];
 const GIFTS = [
   { id: '5655', name: 'Rose', unitCoins: 1 },
   { id: '5487', name: 'Finger Heart', unitCoins: 5 },
@@ -35,8 +35,8 @@ export function createDemo({ onEvent, extraChats = [] }) {
     share: () => ({ kind: 'share', user: someone() }),
     // gift: a specific gift (from the catalog of gifts seen) to test rules by ID / name
     gift: (coins, count = 1, gift) => {
-      const g = gift?.id ? { id: String(gift.id), name: String(gift.name || 'Quà'), unitCoins: Number(gift.coins) || Number(coins) || 1, image: String(gift.image || '') }
-        : GIFTS.find((x) => x.unitCoins === Number(coins)) || { id: 'demo-' + coins, name: `Quà ${coins} xu`, unitCoins: Number(coins) || 1 };
+      const g = gift?.id ? { id: String(gift.id), name: String(gift.name || 'Hadiah'), unitCoins: Number(gift.coins) || Number(coins) || 1, image: String(gift.image || '') }
+        : GIFTS.find((x) => x.unitCoins === Number(coins)) || { id: 'demo-' + coins, name: `Hadiah ${coins} koin`, unitCoins: Number(coins) || 1 };
       return { kind: 'gift', user: someone(), gift: { image: '', ...g, streakable: false, repeatCount: Number(count) || 1, repeatEnd: true, groupId: '' } };
     },
   };

@@ -21,7 +21,7 @@
 //   "animations": { "bow": { "clip": "Bow", "ms": 1600 } } sets the duration of one run.
 // Without a model, a placeholder (body + head) is drawn that bows, bobs and jumps on its own.
 // Prebuilt stage (moving lights, lasers, video screens) and 3D effects: scene.json "stage", steps "stage" / "fx3d" (see sdk/stage3d.js).
-// Green screen for keying in OBS: the "Nền xanh" (Green screen) setting in the control panel or ?chroma; hides the floor, prebuilt scene and fog.
+// Layar hijau untuk chroma key di OBS: pengaturan "Latar hijau" di panel host atau ?chroma; menyembunyikan lantai, scene, dan kabut.
 
 (function () {
   const K = window.Kit;
@@ -56,7 +56,7 @@
     gl.width = W; gl.height = H;
     gl.style.cssText = canvas.style.cssText;
     canvas.parentNode.insertBefore(gl, canvas);
-    setup(gl).catch((e) => console.error('[Kit.scene3d] không dựng được cảnh 3D', e));
+    setup(gl).catch((e) => console.error('[Kit.scene3d] gagal membuat scene 3D', e));
   }
 
   async function setup(gl) {
@@ -104,7 +104,7 @@
         g.scene.scale.setScalar(cfg.worldScale ?? 1);
         g.scene.traverse((o) => { if (o.isMesh) { o.receiveShadow = Boolean(sun.shadows); o.castShadow = Boolean(sun.shadows); } });
         worldObj = g.scene; scene3.add(g.scene); applyChroma();
-      }, undefined, () => console.warn(`[Kit.scene3d] chưa thấy ${cfg.world}`));
+      }, undefined, () => console.warn(`[Kit.scene3d] belum menemukan ${cfg.world}`));
     } else {
       const w = fl.x[1] - fl.x[0] + 16, d = fl.z[1] - fl.z[0] + 24;
       const m = new T.Mesh(new T.PlaneGeometry(w, d), new T.MeshStandardMaterial({ color: fl.color || '#2a2633', roughness: 0.9 }));
@@ -132,12 +132,12 @@
 
     // characters: load each model once; every person is a clone
     chars = (theme.characters || []).map((ch) => ({ ...ch, ready: false }));
-    if (!chars.length) chars = [{ id: 'default', label: 'Người', placeholder: true }];
+    if (!chars.length) chars = [{ id: 'default', label: 'Penonton', placeholder: true }];
     for (const ch of chars) if (ch.model) loaderGLTF.load(ch.model, (g) => {
       const box = new T.Box3().setFromObject(g.scene);
       ch.unit = (ch.height ?? 1.7) / Math.max(0.01, box.max.y - box.min.y);
       ch.gltf = g; ch.ready = true;
-    }, undefined, () => console.warn(`[Kit.scene3d] chưa thấy ${ch.model}, dùng người giữ chỗ`));
+    }, undefined, () => console.warn(`[Kit.scene3d] belum menemukan ${ch.model}, memakai karakter pengganti`));
 
     seats = (cfg.seats || []).map((s) => ({ ...v3(s), taken: null, vip: true }));
     buildSlots();
@@ -254,7 +254,7 @@
 
   function makePerson(user, extra = {}) {
     const p = {
-      id: user.id, name: user.name || 'Khách', avatar: user.avatar ? Live.img(user.avatar) : null,
+      id: user.id, name: user.name || 'Penonton', avatar: user.avatar ? Live.img(user.avatar) : null,
       char: pickChar(user.id, user.character), tint: (hash(user.id + 't') % 17) - 8,
       wx: 0, wz: 30, x: W / 2, y: H + 80, heading: Math.PI, pose: 'idle', anim: null, tasks: [], task: null, bubble: null, aura: 0, boost: 1, boostUntil: 0,
       lastActive: now() - 15000, joinedAt: now(), rank: user.rank || 0, title: user.title || '', coins: user.coins || 0, ...extra,
@@ -405,7 +405,7 @@
         if (task.onEach && n !== task.last) { task.last = n; if (n < task.times) task.onEach(p, n); }
         if (k >= task.times) { p.anim = null; p.task = null; }
       } else if (task.type === 'wait') { if (t - task.start >= task.ms) p.task = null; }
-      else if (task.type === 'do') { p.task = null; try { task.fn(p); } catch (e) { console.error('[Kit.scene3d] lỗi trong bước "do"', e); } }
+      else if (task.type === 'do') { p.task = null; try { task.fn(p); } catch (e) { console.error('[Kit.scene3d] kesalahan di langkah "do"', e); } }
     } else if (p.slot && !p.leaving && Math.hypot(p.wx - p.slot.x, p.wz - p.slot.z) > 0.05) {
       p.tasks.push({ type: 'walk', pts: (q) => route(q, q.slot) }, { type: 'pose', pose: 'idle' });
     }

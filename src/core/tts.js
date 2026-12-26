@@ -25,7 +25,7 @@ export function createTTS({ dir, cacheDir, onReady, onError, maxQueue = 12, keep
   let busy = false;
   let speaking = false; // working on a real line (background pre-synthesis doesn't count)
   let seq = 0;
-  const cacheFile = (text, voice) => cacheDir && path.join(cacheDir, crypto.createHash('sha1').update(`${voice}|${text}`).digest('hex').slice(0, 20) + '.mp3');
+  const cacheFile = (text, voice, prosody) => cacheDir && path.join(cacheDir, crypto.createHash('sha1').update(`${voice}|${text}${prosody?.pitch ? '|' + prosody.pitch : ''}${prosody?.rate != null ? '|' + prosody.rate : ''}`).digest('hex').slice(0, 20) + '.mp3');
   const pickVoice = (v) => (VOICES.includes(v) ? v : VOICES[0]);
   function publish(audio, ext, text, meta) {
     const file = `tts-${Date.now()}-${++seq}.${ext}`;
@@ -38,30 +38,32 @@ export function createTTS({ dir, cacheDir, onReady, onError, maxQueue = 12, keep
   function say(text, opts = {}) {
     const t = String(text || '').trim().slice(0, 400);
     if (!t) return false;
-    const cf = opts.cache && cacheFile(t, pickVoice(opts.voice));
+    const cf = opts.cache && cacheFile(t, pickVoice(opts.voice), opts.prosody);
     if (cf && fs.existsSync(cf)) { publish(fs.readFileSync(cf), 'mp3', t, opts.meta); return true; } // already pre-synthesized: play now
     if (opts.low && (speaking || queue.length)) return false; // minor lines (greetings, chat read-outs) don't cut in while lines are waiting; background pre-synthesis doesn't count
-    if (queue.length >= maxQueue) { onError?.('Hàng đợi giọng đọc đầy, bỏ qua 1 câu'); return false; }
+    if (queue.length >= maxQueue) { onError?.('Antrean suara penuh, satu baris dilewati'); return false; }
     if (opts.priority) { const i = queue.findIndex((q) => !q.opts.priority); queue.splice(i < 0 ? queue.length : i, 0, { text: t, opts }); }
     else queue.push({ text: t, opts });
     pump();
     return true;
   }
 
-  async function synth(text, voice, timeoutMs) {
+  async function synth(text, voice, timeoutMs, prosody = {}) {
     const tts = new MsEdgeTTS();
     try {
       await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-      // The service currently only accepts the default rate / pitch (changing them closes the connection, tested 11/2026), so keep the defaults.
-      const { audioStream } = tts.toStream(escXml(text));
+      const options = {};
+      if (prosody.pitch) options.pitch = String(prosody.pitch);
+      if (prosody.rate != null) options.rate = prosody.rate;
+      const { audioStream } = tts.toStream(escXml(text), options);
       const chunks = [];
       await new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error('quá thời gian')), timeoutMs);
+        const timer = setTimeout(() => reject(new Error('waktu habis')), timeoutMs);
         audioStream.on('data', (c) => chunks.push(c));
         audioStream.on('end', () => { clearTimeout(timer); resolve(); });
         audioStream.on('error', (e) => { clearTimeout(timer); reject(e); });
       });
-      if (!chunks.length) throw new Error('không nhận được âm thanh');
+      if (!chunks.length) throw new Error('tidak ada audio yang diterima');
       return Buffer.concat(chunks);
     } finally { try { tts.close(); } catch {} }
   }
@@ -85,7 +87,7 @@ export function createTTS({ dir, cacheDir, onReady, onError, maxQueue = 12, keep
       // PowerShell 7 (pwsh) also sees OneCore voices such as Microsoft An; Windows PowerShell 5 only sees the old SAPI voices
       execFile(PWSH, ['-NoProfile', '-NonInteractive', '-Command', ps], { timeout: 20000, windowsHide: true }, (err) => {
         try { fs.unlinkSync(`${base}.txt`); } catch {}
-        if (err) return reject(err.code === 3 ? new Error('máy không có giọng tiếng Indonesia') : err);
+        if (err) return reject(err.code === 3 ? new Error('perangkat tidak memiliki suara bahasa Indonesia') : err);
         try { const buf = fs.readFileSync(`${base}.wav`); fs.unlinkSync(`${base}.wav`); resolve(buf); } catch (e) { reject(e); }
       });
     });
@@ -98,31 +100,32 @@ export function createTTS({ dir, cacheDir, onReady, onError, maxQueue = 12, keep
     const { text, opts } = queue.length ? queue.shift() : warmQ.shift();
     speaking = !opts.warm;
     const voice = pickVoice(opts.voice);
+    const prosody = opts.prosody || {};
     let audio = null, ext = 'mp3', lastErr = null;
     for (let tryNo = 0; tryNo < 3 && !audio; tryNo++) {
       if (tryNo) await new Promise((r) => setTimeout(r, 800 * tryNo));
-      try { audio = await (synthesize || synth)(text, voice, 12000); } catch (err) { lastErr = err; }
+      try { audio = await (synthesize || synth)(text, voice, 12000, prosody); } catch (err) { lastErr = err; }
     }
     if (!audio && opts.fallback === 'local' && process.platform === 'win32') {
       try { audio = await localSynth(text); ext = 'wav'; } catch (err) { lastErr = err; }
     }
-    if (audio && opts.cache && ext === 'mp3') { try { fs.writeFileSync(cacheFile(text, voice), audio); } catch {} }
+    if (audio && opts.cache && ext === 'mp3') { try { fs.writeFileSync(cacheFile(text, voice, prosody), audio); } catch {} }
     if (audio && !opts.warm) publish(audio, ext, text, opts.meta);
-    else if (!audio && !opts.warm) onError?.(`Giọng đọc lỗi: ${lastErr?.message || lastErr}`);
+    else if (!audio && !opts.warm) onError?.(`Suara gagal: ${lastErr?.message || lastErr}`);
     busy = false;
     speaking = false;
     setTimeout(pump, opts.warm && !queue.length ? 1200 : 300); // space out pre-synthesis so the service doesn't block; if a real line is waiting, do it now
   }
 
   /** Pre-synthesize lines (not yet cached) in the background so they play instantly when needed. */
-  function warm(texts, voice) {
+  function warm(texts, voice, prosody) {
     if (!cacheDir) return 0;
     const v = pickVoice(voice);
     let n = 0;
     for (const raw of texts) {
       const t = String(raw || '').trim().slice(0, 400);
-      if (!t || fs.existsSync(cacheFile(t, v)) || warmQ.some((w) => w.text === t)) continue;
-      warmQ.push({ text: t, opts: { voice: v, cache: true, warm: true } });
+      if (!t || fs.existsSync(cacheFile(t, v, prosody)) || warmQ.some((w) => w.text === t)) continue;
+      warmQ.push({ text: t, opts: { voice: v, cache: true, warm: true, prosody } });
       n++;
     }
     pump();

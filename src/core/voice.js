@@ -1,14 +1,14 @@
 // Theme voice lines: pick a template per event and fill in {ten}, {qua}, {lan}, {xu}, {loi}...
 // {loi} = that person's own latest comment (a prayer, a wish); falls back to a backup phrase if there is none.
 
-const lowerFirst = (s) => (s ? s[0].toLocaleLowerCase('vi') + s.slice(1) : s);
+const lowerFirst = (s) => (s ? s[0].toLocaleLowerCase('id') + s.slice(1) : s);
 const pick = (list) => (Array.isArray(list) && list.length ? list[Math.floor(Math.random() * list.length)] : '');
 
 /** Name made easy to read aloud: strip odd characters, underscores, dots, @. */
-export const spokenName = (s) => String(s || '').replace(/[_@.]+/g, ' ').replace(/[^\p{L}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'bạn';
+export const spokenName = (s) => String(s || '').replace(/[_@.]+/g, ' ').replace(/[^\p{L}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'teman';
 
 // Comments read aloud on live: skip links, profanity, and messages that are only emoji / numbers
-const BLOCK = ['đm', 'dm', 'đmm', 'dmm', 'đcm', 'dcm', 'đéo', 'deo', 'địt', 'dit', 'lồn', 'lon', 'cặc', 'cac', 'buồi', 'đĩ', 'vcl', 'vl', 'vkl', 'clm', 'cmm', 'fuck', 'shit', 'đụ', 'du ma', 'đù má'];
+const BLOCK = ['anjing', 'anjir', 'bangsat', 'bajingan', 'kampret', 'keparat', 'kontol', 'memek', 'ngentot', 'entot', 'jembut', 'peler', 'titit', 'puki', 'goblok', 'tolol', 'bego', 'idiot', 'fuck', 'shit', 'bitch', 'asshole'];
 const plainWords = (s) => ` ${String(s).normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `;
 export function readableChat(text, extraBlock = []) {
   const t = String(text || '').replace(/\s+/g, ' ').trim();
@@ -18,6 +18,48 @@ export function readableChat(text, extraBlock = []) {
   const w = plainWords(t);
   if ([...BLOCK, ...extraBlock].some((b) => w.includes(` ${String(b).toLowerCase()} `))) return '';
   return t.replace(/[^\p{L}\p{N}\s.,!?'"-]/gu, '').trim();
+}
+
+export const VOICE_PROFILES = ['female', 'male'];
+
+const ANGKA = ['nol', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
+function numberWordsId(n) {
+  if (n < 12) return ANGKA[n];
+  if (n < 20) return `${ANGKA[n - 10]} belas`;
+  if (n < 100) { const t = Math.floor(n / 10), s = n % 10; return `${ANGKA[t]} puluh${s ? ` ${ANGKA[s]}` : ''}`; }
+  if (n < 200) return `seratus${n % 100 ? ` ${numberWordsId(n % 100)}` : ''}`;
+  if (n < 1000) { const r = Math.floor(n / 100), s = n % 100; return `${ANGKA[r]} ratus${s ? ` ${numberWordsId(s)}` : ''}`; }
+  if (n < 2000) return `seribu${n % 1000 ? ` ${numberWordsId(n % 1000)}` : ''}`;
+  if (n < 1000000) { const rb = Math.floor(n / 1000), s = n % 1000; return `${numberWordsId(rb)} ribu${s ? ` ${numberWordsId(s)}` : ''}`; }
+  return String(n);
+}
+/** Read digits aloud as Indonesian words (Ronde 2 -> Ronde dua, 20 detik -> dua puluh detik). */
+export const speakNumbers = (text) => String(text || '').replace(/(\d{1,3}(?:[.,]\d{3})+)|(\d+)/g, (m, grouped) => {
+  if (grouped) return m; // thousand separators stay as written
+  const n = Number(m);
+  return Number.isSafeInteger(n) && n < 1000000 ? numberWordsId(n) : m;
+});
+
+/** Small deterministic pitch/rate variation per line so repeated phrases sound less robotic; same text keeps the cache key stable. */
+export function naturalProsody(prosody = {}, text = '') {
+  if (!prosody || (!prosody.pitch && prosody.rate == null)) return prosody;
+  let h = 0;
+  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) >>> 0;
+  const delta = (h % 5) - 2;
+  const out = { ...prosody };
+  if (/^[+-]?\d+%$/.test(String(prosody.pitch || ''))) {
+    const p = parseInt(prosody.pitch, 10) + delta;
+    out.pitch = `${p >= 0 ? '+' : ''}${p}%`;
+  }
+  if (prosody.rate != null) out.rate = Number((Number(prosody.rate) + delta * 0.008).toFixed(2));
+  return out;
+}
+
+/** Pick the TTS voice profile for a line. Kept for themes using the single "duo" switch. */
+export function voiceFor(voiceCfg = {}, profile = 'female', about = '') {
+  const key = profile === 'duo' ? (about === 'chat' ? 'female' : 'male') : profile;
+  const p = voiceCfg.voices?.[key] || {};
+  return { voice: p.voice || voiceCfg.voice, prosody: p.prosody || voiceCfg.prosody || {} };
 }
 
 export function createVoice() {
@@ -54,8 +96,8 @@ export function createVoice() {
     const loi = said && Date.now() - said.at < 120000 ? said.text : pick(voiceCfg.fallbackWords);
     return fill(template, {
       ten: spokenName(u.name),
-      qua: ev.gift?.name || ev.label || 'quà',
-      lan: ev.count > 1 ? `, ${ev.count} lần` : '',
+      qua: ev.gift?.name || ev.label || 'hadiah',
+      lan: ev.count > 1 ? `, ${ev.count} kali` : '',
       xu: ev.total ?? '',
       hanh_dong: lowerFirst(ev.label || ''),
       danh_hieu: ev.title || u.title || '',

@@ -29,7 +29,7 @@ const clean = (s, max) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ')
 export function normUser(data = {}) {
   const u = data.user || data.userData || data.author || data;
   const uniqueId = text(u.uniqueId, u.unique_id, u.displayId, u.username, data.uniqueId);
-  const id = text(u.userId, u.user_id, u.id, data.userId, uniqueId, u.nickname) || 'an-danh';
+  const id = text(u.userId, u.user_id, u.id, data.userId, uniqueId, u.nickname) || 'tanpa-nama';
   // Prefer JPEG/PNG images: some embedded browsers (older OBS) can't decode TikTok's WebP
   const pics = [
     u.profilePictureUrl, u.profilePictureUrls, u.profilePicture?.urls, u.profilePicture?.urlList,
@@ -39,7 +39,7 @@ export function normUser(data = {}) {
   return {
     id: clean(id, 128),
     uniqueId: clean(uniqueId || id, 64),
-    name: clean(text(u.nickname, u.displayName, uniqueId), 60) || 'Ẩn danh',
+    name: clean(text(u.nickname, u.displayName, uniqueId), 60) || 'Tanpa Nama',
     avatar: pics.find((p) => /\.(jpe?g|png)(?:[?~]|$)/i.test(p)) || pics[0] || '',
   };
 }
@@ -51,7 +51,7 @@ function normGift(data) {
   const type = Number(d.giftType ?? d.type ?? data.giftType ?? ext.type);
   return {
     id: text(data.giftId, data.gift_id, d.id, d.giftId),
-    name: clean(text(d.giftName, d.name, data.giftName, ext.name), 60) || 'Quà',
+    name: clean(text(d.giftName, d.name, data.giftName, ext.name), 60) || 'Hadiah',
     image: firstUrl(data.giftPictureUrl, d.giftImage?.giftPictureUrl, d.giftImage?.urlList, d.giftImage?.mUrls, d.image?.urlList, d.image?.mUrls, ext.image?.url_list),
     unitCoins: Math.max(0, Number(d.diamondCount ?? d.diamond_count ?? ext.diamond_count ?? data.diamondCount) || 0) || 1,
     streakable: type === 1,
@@ -94,5 +94,5 @@ export function normalizeTikFinity(raw) {
     .filter(Boolean);
 }
 
-/** Strip diacritics, đ→d, lowercase: for matching gift names and Vietnamese chat commands. */
+/** Hapus diakritik dan ejaan khusus, lowercase: untuk mencocokkan nama gift dan perintah chat. */
 export const plain = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'd').toLowerCase().replace(/\s+/g, ' ').trim();

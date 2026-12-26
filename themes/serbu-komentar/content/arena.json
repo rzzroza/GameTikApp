@@ -1,0 +1,20 @@
+{
+  "waveMs": 45000,
+  "restMs": 6000,
+  "fireMs": 300,
+  "spawnMs": 1300,
+  "tickMs": 100,
+  "maxEnemies": 26,
+  "shieldMax": 100,
+  "defenseY": 0.8,
+  "baseEnemyHp": 3,
+  "baseSpeed": 0.075,
+  "maxSpeed": 0.14,
+  "bigGiftCoins": 100,
+  "autoComments": ["Halo semua", "Seru banget", "Mantap jiwa", "Kocak parah", "Ayo semangat", "Tembak bosnya", "GG banget", "Lanjut terus", "Keren abis", "Perisai aman"],
+  "boss": {
+    "rose": { "ids": ["5655"], "names": ["rose", "mawar"], "label": "Bos Rose", "hp": 10, "leak": 18, "score": 60, "color": "#FF5B45" },
+    "heart": { "ids": ["5487"], "names": ["finger heart", "fingerheart", "jari hati"], "label": "Bos Finger Heart", "hp": 14, "leak": 20, "score": 80, "color": "#2BB3A3" },
+    "other": { "label": "Bos Hadiah", "hp": 9, "leak": 15, "score": 45, "color": "#FFD166" }
+  }
+}

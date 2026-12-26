@@ -3,7 +3,7 @@
 //
 // Characters are declared in theme.json "characters": each character template is a sprite sheet (png split into equal horizontal frames)
 // or an animated image (gif / webm). Without an image the engine draws a placeholder figure.
-//   { "id": "ba", "label": "Bà", "keywords": ["bà"], "sheet": "assets/chars/ba.png", "frames": 5,
+//   { "id": "host", "label": "Host", "keywords": ["host"], "sheet": "assets/chars/host.png", "frames": 5,
 //     "poses": { "idle": 0, "bowHalf": 1, "bowFull": 2, "stand": 3, "offer": 4 }, "walk": [3], "weight": 1 }
 //   Directional walk frames (optional): "walkUp": [...] walking up/in (back visible), "walkDown": [...] walking down/out (face visible),
 //   "walkSide": [...] walking sideways (draw the character facing right; the engine flips it when walking left). Any missing direction uses "walk".
@@ -58,7 +58,7 @@
       sheetD: c.sheet ? K.assets.sheet(c.sheet, c.frames || 1) : null,
       animD: c.idleAnim ? K.assets.get(c.idleAnim) : null,
     }));
-    if (!chars.length) chars = [{ id: 'default', label: 'Người', placeholder: true }];
+    if (!chars.length) chars = [{ id: 'default', label: 'Penonton', placeholder: true }];
     const sc = theme.scene || {};
     bgImage = sc.background ? K.assets.get(sc.background) : null;
     bgVideo = sc.backgroundVideo ? K.assets.get(sc.backgroundVideo) : null;
@@ -164,7 +164,7 @@
 
   function makePerson(user, extra = {}) {
     return {
-      id: user.id, name: user.name || 'Khách', avatar: user.avatar ? Live.img(user.avatar) : null,
+      id: user.id, name: user.name || 'Penonton', avatar: user.avatar ? Live.img(user.avatar) : null,
       char: pickChar(user.id, user.character), flip: hash(user.id + 'f') % 2 === 1, tint: (hash(user.id + 't') % 17) - 8,
       x: W / 2, y: H + 80, pose: 'idle', anim: null, tasks: [], task: null, bubble: null, aura: 0, boost: 1, boostUntil: 0,
       lastActive: now() - 15000, joinedAt: now(), rank: user.rank || 0, title: user.title || '', coins: user.coins || 0, ...extra,
@@ -269,7 +269,7 @@
         if (task.onEach && n !== task.last) { task.last = n; if (n < task.times) task.onEach(p, n); }
         if (k >= task.times) { p.anim = null; p.task = null; }
       } else if (task.type === 'wait') { if (t - task.start >= task.ms) p.task = null; }
-      else if (task.type === 'do') { p.task = null; try { task.fn(p); } catch (e) { console.error('[Kit.scene] lỗi trong bước "do"', e); } }
+      else if (task.type === 'do') { p.task = null; try { task.fn(p); } catch (e) { console.error('[Kit.scene] kesalahan di langkah "do"', e); } }
     } else {
       p.walking = false;
       // idle but not at its spot (spots were reshuffled while walking): walk back to it
@@ -383,7 +383,7 @@
     // At most maxTags tags (scene.json "maxTags", not counting the top 3), and tags never overlap.
     function tagRect(p) {
       const hd = head(p);
-      ctx.font = '700 27px "Be Vietnam Pro", system-ui, sans-serif';
+      ctx.font = '700 27px "Plus Jakarta Sans", system-ui, sans-serif';
       const w = ctx.measureText(p.name.slice(0, 14)).width + 62;
       const top = hd.y - 40 - (p.bubble ? 96 : 0);
       return { x: hd.x - w / 2 - 4, y: top - 4, w: Math.max(w, p.bubble ? 320 : 0) + 8, h: hd.y - top + 8 };
@@ -420,8 +420,8 @@
       if (!p.showTag) { if (p.npc && p.bubble) drawBubble(hd.x, hd.y - 2, p.bubble.text); return; }
       if (p.bubble) drawBubble(hd.x, hd.y - 44, p.bubble.text);
       ctx.save();
-      ctx.font = '700 27px "Be Vietnam Pro", system-ui, sans-serif';
-      const medal = ['', '🥇 ', '🥈 ', '🥉 '][p.rank] || '';
+      ctx.font = '700 27px "Plus Jakarta Sans", system-ui, sans-serif';
+      const medal = p.rank ? `${p.rank}. ` : '';
       const name = medal + (p.name.length > 14 ? p.name.slice(0, 13) + '…' : p.name);
       const w = ctx.measureText(name).width + (p.npc ? 24 : 56), h = 40;
       const x = Math.max(4, Math.min(W - w - 4, hd.x - w / 2)), y = hd.y - h;
@@ -441,7 +441,7 @@
 
     function drawBubble(cx, bottom, text) {
       ctx.save();
-      ctx.font = '600 28px "Be Vietnam Pro", system-ui, sans-serif';
+      ctx.font = '600 28px "Plus Jakarta Sans", system-ui, sans-serif';
       const words = String(text).split(/\s+/), lines = [];
       let line = '';
       for (const w of words) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > 290 && line) { lines.push(line); line = w; } else line = t; }
@@ -492,7 +492,7 @@
     }
   }
 
-  /** Switch character when a chat matches a character template's keyword (1–3 words, e.g. "bà", "cao tăng"). */
+  /** Ganti karakter saat chat cocok dengan kata kunci karakter (1-3 kata, misalnya "host", "penonton"). */
   function skinFromChat(user, text) {
     const w = String(text || '').toLowerCase().normalize('NFC').replace(/[^\p{L}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
     if (!w || w.split(' ').length > 3) return false;
@@ -540,7 +540,7 @@
       ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 2;
       for (let x = -800; x <= W + 800; x += 90) { ctx.beginPath(); ctx.moveTo(W / 2 + (x - W / 2) * 0.05, S.horizonY); ctx.lineTo(x, H); ctx.stroke(); }
       ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = '600 30px system-ui'; ctx.textAlign = 'center';
-      ctx.fillText(theme.scene?.background ? `Chưa thấy ảnh nền: ${theme.scene.background}` : 'Thả ảnh nền vào assets/ và khai báo trong scene.json', W / 2, S.floor.top - 110);
+      ctx.fillText(theme.scene?.background ? `Latar belum ditemukan: ${theme.scene.background}` : 'Taruh gambar latar di assets/ dan daftarkan di scene.json', W / 2, S.floor.top - 110);
     }
     for (const [x, y, r] of theme.scene?.glows || []) {
       const f = 0.75 + 0.25 * Math.sin(t / 110 + x) * Math.sin(t / 47 + y);

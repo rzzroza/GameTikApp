@@ -22,21 +22,21 @@ export function listThemes(dirs) {
 
 // Kit settings added to every theme (if a theme declares the same id, the theme's version is used)
 const STANDARD_SETTINGS = [
-  { id: 'voiceEnabled', label: 'Giọng đọc xướng tên', type: 'toggle', default: true },
-  { id: 'voiceVolume', label: 'Âm lượng giọng đọc', type: 'range', min: 0, max: 100, default: 90 },
-  { id: 'musicVolume', label: 'Âm lượng nhạc nền (assets/music)', type: 'range', min: 0, max: 100, default: 30 },
-  { id: 'sfxVolume', label: 'Âm lượng tiếng hiệu ứng (assets/sfx)', type: 'range', min: 0, max: 100, default: 60 },
-  { id: 'ambientFx', label: 'Hiệu ứng môi trường (khói, hạt rơi, tia sáng)', type: 'toggle', default: true },
-  { id: 'cameraFx', label: 'Camera zoom vào người tặng quà lớn', type: 'toggle', default: true },
-  { id: 'chroma', label: 'Nền xanh để ghép trong OBS (chroma key)', type: 'toggle', default: false },
-  { id: 'periodicEnabled', label: 'Nội dung định kỳ khi chat vắng', type: 'toggle', default: true },
+  { id: 'voiceEnabled', label: 'Suara pembaca nama', type: 'toggle', default: true },
+  { id: 'voiceVolume', label: 'Volume suara pembaca', type: 'range', min: 0, max: 100, default: 90 },
+  { id: 'musicVolume', label: 'Volume musik latar (assets/music)', type: 'range', min: 0, max: 100, default: 30 },
+  { id: 'sfxVolume', label: 'Volume efek suara (assets/sfx)', type: 'range', min: 0, max: 100, default: 60 },
+  { id: 'ambientFx', label: 'Efek lingkungan (asap, partikel jatuh, sinar)', type: 'toggle', default: true },
+  { id: 'cameraFx', label: 'Zoom kamera ke pengirim gift besar', type: 'toggle', default: true },
+  { id: 'chroma', label: 'Latar hijau untuk chroma key OBS', type: 'toggle', default: false },
+  { id: 'periodicEnabled', label: 'Konten berkala saat chat sepi', type: 'toggle', default: true },
 ];
 
 export function loadTheme(dirs, id) {
   const all = listThemes(dirs);
   const found = all.find((t) => t.id === id) || all[0];
-  if (!found) throw new Error(`Không có theme nào trong ${[].concat(dirs).join(', ')}`);
-  if (found.id !== id) console.warn(`[theme] không thấy "${id}", dùng "${found.id}"`);
+  if (!found) throw new Error(`Tidak ada tema di ${[].concat(dirs).join(', ')}`);
+  if (found.id !== id) console.warn(`[theme] "${id}" tidak ditemukan, memakai "${found.id}"`);
   const pick = found.id, dir = found.dir;
   const t = readJson(path.join(dir, 'theme.json'), {});
   const own = Array.isArray(t.settings) ? t.settings : [];
@@ -46,7 +46,7 @@ export function loadTheme(dirs, id) {
     name: t.name || pick,
     width: t.width || 1080,
     height: t.height || 1920,
-    actions: Array.isArray(t.actions) && t.actions.length ? t.actions : [{ id: 'default', label: 'Mặc định' }],
+    actions: Array.isArray(t.actions) && t.actions.length ? t.actions : [{ id: 'default', label: 'Default' }],
     titles: t.titles || [],
     goals: t.goals || [],
     rules: t.rules || {},
@@ -54,7 +54,6 @@ export function loadTheme(dirs, id) {
     settings: [...own, ...STANDARD_SETTINGS.filter((s) => !own.some((o) => o.id === s.id))],
     voice: t.voice || {},
     periodic: t.periodic || {},
-    prompts: t.prompts || {},
     prompts: t.prompts || {},
     draws: t.draws || {},
     // overlay-only fields, passed through unchanged by the server

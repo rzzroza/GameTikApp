@@ -4,7 +4,7 @@
   --ink: #eef3f8; --ink-2: #a9b4c2; --ink-3: #7f8b9a; --label: #9fb0c4;
   --ember: #e2542a; --ember-ink: #ff8a5c; --robot: #2b49a3; --blue: #5aa8ff; --ok: #2fb36b;
   --line: rgba(255,255,255,.08); --line-2: rgba(255,255,255,.12); --soft: rgba(255,255,255,.06);
-  --font: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
   --ease: cubic-bezier(.2,.7,.2,1);
   color-scheme: dark;
@@ -82,7 +82,7 @@ button.primary { background: var(--ember); border-color: var(--ember); color: #f
 button.primary:hover { background: var(--ember-ink); border-color: var(--ember-ink); }
 button.danger { color: var(--ember-ink); }
 button.ghost { background: transparent; }
-button.sm { min-height: 34px; padding: 0 10px; font-size: 13px; border-radius: 10px; }
+button.sm { min-height: 44px; padding: 0 10px; font-size: 13px; border-radius: 10px; }
 button.on { border-color: var(--ember); color: var(--ember-ink); background: rgba(226,84,42,.12); }
 
 /* ---------- Status, stats ---------- */
@@ -108,7 +108,8 @@ td.act { white-space: nowrap; width: 1%; }
 .gifts { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; margin: 8px 0; }
 .gift { flex-direction: column; gap: 2px; min-height: 0; padding: 10px 6px; border-radius: 14px; font-weight: 500; font-size: 12.5px; text-align: center; background: rgba(7,11,18,.6); border-color: var(--line); }
 .gift:hover { border-color: var(--ember); }
-.gift img, .gift .noimg { width: 40px; height: 40px; object-fit: contain; font-size: 26px; line-height: 40px; }
+.gift img { width: 40px; height: 40px; object-fit: contain; }
+.gift .noimg { width: 48px; height: 40px; display: grid; place-items: center; font: 600 12px var(--font); color: var(--ink-3); border: 1px dashed var(--line-2); border-radius: 8px; }
 .gift span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .gift small { font: 500 11px var(--mono); color: var(--ink-3); }
 .gift.used { border-color: rgba(47,179,107,.6); }

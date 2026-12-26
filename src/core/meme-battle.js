@@ -19,6 +19,24 @@ export const DEFAULT_CONFIG = {
   },
 };
 
+const ROUND_LINES = [
+  (n) => `Ronde ${n} dimulai! Siapkan pilihan paling lucumu ya!`,
+  (n) => `Ayo masuk ronde ${n}! Baca situasinya baik-baik, lalu pilih kartu favoritmu!`,
+  (n) => `Ronde ${n}, mulai! Jangan bingung, pilih yang paling bikin ketawa aja!`,
+];
+const NEXT_ROUND_LINES = [
+  (n) => `Ronde ${n} dimulai! Masih semangat kan? Ayo vote lagi!`,
+  (n) => `Naik ke ronde ${n}! Situasinya makin seru, jangan sampai kelewatan!`,
+];
+const NEW_MATCH_LINES = [
+  () => 'Match baru dimulai! Ronde satu, ayo tunjukkan pilihan paling kocak!',
+  () => 'Match seru berikutnya dimulai! Ronde satu, siap-siap vote ya!',
+];
+const RANK_LINES = [
+  (name, pts) => `Peringkat match sudah keluar! Juara pertama ${name} dengan ${pts} poin. Selamat ya!`,
+  (name, pts) => `Match selesai! Juara kita ${name}, kumpulin ${pts} poin. Keren banget!`,
+];
+
 function normalizeConfig(base, override = {}) {
   const out = { ...base, ...override };
   out.rounds = Math.max(1, Number(override.rounds ?? override.roundsPerMatch ?? base.rounds) || 3);
@@ -42,12 +60,23 @@ export function createMemeBattle({ situations, cards, config, now = Date.now, se
   const needCards = cfg.cardsPerRound;
   const maxCards = needCards + cfg.extraCards;
   const usedKeys = Object.keys(cfg.gifts);
+  const levels = [...new Set(situations.map((s) => s.level).filter((x) => Number.isFinite(x)))].sort((a, b) => a - b);
 
   let timer = null;
   let st = fresh();
   const points = new Map(); // userId -> { id, name, points }
   const currentVotes = new Map(); // userId -> { cardId, user }
   let cardBag = [];
+  const situationBags = new Map(); // level key -> remaining situations
+  let lastSituationId = null;
+  let usedOptionIds = new Set();
+
+  const pick = (list) => list[typeof rng === 'function' ? Math.floor(rng() * list.length) % list.length : 0];
+  function shuffle(list) {
+    const out = [...list];
+    if (typeof rng === 'function') for (let j = out.length - 1; j > 0; j--) { const k = Math.floor(rng() * (j + 1)); [out[j], out[k]] = [out[k], out[j]]; }
+    return out;
+  }
 
   function fresh() {
     return {
@@ -57,26 +86,51 @@ export function createMemeBattle({ situations, cards, config, now = Date.now, se
   }
 
   function pickSituation() {
-    const pool = situations.filter((s) => s.id !== st.situation?.id);
-    return { ...(rng ? pool[Math.floor(rng() * pool.length) % pool.length] : pool[0]) || situations[0] };
+    const level = levels.length ? levels[(st.round - 1) % levels.length] : null;
+    const key = String(level ?? 'all');
+    const matches = situations.filter((s) => level == null || s.level === level);
+    const usable = matches.filter((s) => !Array.isArray(s.options) || s.options.length >= needCards);
+    const pool = usable.length ? usable : (matches.length ? matches : situations);
+    let bag = situationBags.get(key);
+    if (!bag || !bag.length) {
+      bag = shuffle(pool);
+      if (bag.length > 1 && bag[0].id === lastSituationId) [bag[0], bag[1]] = [bag[1], bag[0]];
+      situationBags.set(key, bag);
+    }
+    const chosen = bag.shift();
+    lastSituationId = chosen.id;
+    return { ...chosen };
   }
 
-  function dealCards(n, exclude = []) {
+  function dealGeneric(n, exclude = []) {
     const out = [];
     const used = new Set(exclude);
     while (out.length < n) {
       cardBag = cardBag.filter((c) => !used.has(c.id));
-      if (!cardBag.length) {
-        const pool = cards.filter((c) => !used.has(c.id)).map((c) => ({ ...c }));
-        for (let j = pool.length - 1; j > 0; j--) {
-          const k = Math.floor((rng ? rng() : 0.5) * (j + 1));
-          [pool[j], pool[k]] = [pool[k], pool[j]];
-        }
-        cardBag = pool;
-      }
+      if (!cardBag.length) cardBag = shuffle(cards.filter((c) => !used.has(c.id)).map((c) => ({ ...c })));
       const card = cardBag.shift();
+      if (!card) break;
       used.add(card.id);
       out.push({ ...card });
+    }
+    return out;
+  }
+
+  function dealCards(n, exclude = []) {
+    const options = Array.isArray(st.situation?.options) && st.situation.options.length >= needCards ? st.situation.options : null;
+    if (!options) return dealGeneric(n, exclude);
+    const blocked = new Set([...exclude, ...usedOptionIds]);
+    const out = [];
+    const pool = shuffle(options.filter((o) => !blocked.has(o.id)).map((o) => ({ ...o })));
+    while (out.length < n && pool.length) {
+      const card = pool.shift();
+      usedOptionIds.add(card.id);
+      out.push({ id: card.id, text: card.text });
+    }
+    if (out.length < n) {
+      // Custom content with too few options falls back to the generic card pool rather than duplicating a card.
+      const ids = new Set([...exclude, ...out.map((c) => c.id)]);
+      out.push(...dealGeneric(n - out.length, [...ids]));
     }
     return out;
   }
@@ -99,7 +153,7 @@ export function createMemeBattle({ situations, cards, config, now = Date.now, se
   function state() {
     return {
       phase: st.phase, matchNo: st.matchNo, match: st.matchNo, round: st.round, rounds: cfg.rounds,
-      situation: st.situation ? { ...st.situation } : null,
+      situation: st.situation ? { id: st.situation.id, text: st.situation.text, level: st.situation.level } : null,
       cards: st.cards.map((c, i) => ({ ...c, votes: st.counts[i] || 0 })),
       counts: [...st.counts],
       totalVotes: st.counts.reduce((a, b) => a + b, 0),
@@ -122,6 +176,7 @@ export function createMemeBattle({ situations, cards, config, now = Date.now, se
     st.roundNo++;
     st.situation = pickSituation();
     cardBag = [];
+    usedOptionIds = new Set();
     st.cards = dealCards(needCards);
     st.counts = st.cards.map(() => 0);
     st.usedGifts = Object.fromEntries(usedKeys.map((k) => [k, false]));
@@ -168,23 +223,35 @@ export function createMemeBattle({ situations, cards, config, now = Date.now, se
   }
 
   function resultLine(r) {
-    if (r.noVotes) return `Ronde ${r.round} selesai. Tidak ada yang vote, tidak ada poin.`;
-    const names = r.cards.filter((c) => c.winner).map((c) => c.text).join(' dan ');
-    return r.tied ? `Seri! ${names} menang.` : `Kartu nomor ${r.counts.indexOf(Math.max(...r.counts)) + 1} menang! ${names}.`;
+    if (r.noVotes) return pick([
+      `Ronde ${r.round} selesai. Belum ada yang vote, nggak apa-apa, kita ramaiin lagi ya!`,
+      `Ronde ${r.round} selesai tanpa suara. Tenang, ronde berikutnya pasti lebih seru!`,
+    ]);
+    const winners = r.cards.map((c, i) => ({ ...c, no: i + 1 })).filter((c) => c.winner);
+    if (r.tied) {
+      const names = winners.map((c) => `nomor ${c.no}, ${c.text}`).join('; dan ');
+      return pick([`Seri! Kartu ${names} sama-sama menang. Semua yang vote dapat satu poin!`, `Wah seri! Kartu ${names} sama kuat. Pemilihnya dapat satu poin semua!`]);
+    }
+    const w = winners[0];
+    return pick([
+      `Kartu nomor ${w.no} menang! ${w.text}. Selamat buat yang vote benar, dapat satu poin!`,
+      `Yeay, kartu nomor ${w.no} juara! ${w.text}. Yang milih ini dapat satu poin!`,
+    ]);
   }
 
   function afterResult() {
     disarm();
     if (st.round < cfg.rounds) {
-      startPrep(st.round + 1);
-      speak(`Ronde ${st.round + 1} dimulai!`, { about: 'round' });
+      const next = st.round + 1;
+      startPrep(next);
+      speak(pick(NEXT_ROUND_LINES)(next), { about: 'round' });
       return;
     }
     st.phase = 'ranking';
     st.phaseEndsAt = now() + cfg.rankingMs;
     const top = ranking();
     arm(cfg.rankingMs, () => newMatch(true));
-    speak(top.length ? `Peringkat selesai. Juara: ${top[0].name}, ${top[0].points} poin.` : 'Peringkat selesai. Belum ada poin.', { about: 'ranking' });
+    speak(top.length ? pick(RANK_LINES)(top[0].name, top[0].points) : 'Peringkat selesai! Belum ada poin di match ini, ayo coba lagi ya!', { about: 'ranking' });
     notify();
   }
 
@@ -193,11 +260,12 @@ export function createMemeBattle({ situations, cards, config, now = Date.now, se
     points.clear();
     currentVotes.clear();
     cardBag = [];
+    usedOptionIds = new Set();
     const prevMatch = st.matchNo;
     st = fresh();
     st.matchNo = auto ? prevMatch + 1 : prevMatch;
     startPrep(1);
-    speak('Ronde 1 dimulai!', { about: 'round' });
+    speak(pick(NEW_MATCH_LINES)(), { about: 'round' });
   }
 
   function giftEffect(gift) {
@@ -236,7 +304,10 @@ export function createMemeBattle({ situations, cards, config, now = Date.now, se
       currentVotes.clear();
       st.usedGifts.shuffle = true;
       startVote();
-      speak(`${cfg.gifts.shuffle.label || 'Rose'} dari ${user.name}. Semua kartu diganti, vote diulang!`, { about: 'gift' });
+      speak(pick([
+        `${cfg.gifts.shuffle.label || 'Rose'} dari ${user.name}. Semua kartu diganti dan vote diulang. Ayo pilih lagi ya!`,
+        `Wah, ${cfg.gifts.shuffle.label || 'Rose'} dari ${user.name}! Kartu baru sudah datang, vote mulai dari awal lagi!`,
+      ]), { about: 'giftEffect' });
       return true;
     }
     if (effect === 'extraCard') {
@@ -245,7 +316,10 @@ export function createMemeBattle({ situations, cards, config, now = Date.now, se
       st.cards.push(extra);
       st.counts.push(0);
       st.usedGifts.extraCard = true;
-      speak(`${cfg.gifts.extraCard.label || 'Finger Heart'} dari ${user.name}. Kartu kelima masuk!`, { about: 'gift' });
+      speak(pick([
+        `${cfg.gifts.extraCard.label || 'Finger Heart'} dari ${user.name}. Kartu kelima masuk! Vote tetap lanjut ya!`,
+        `Makasih ${user.name}! ${cfg.gifts.extraCard.label || 'Finger Heart'} membuka kartu kelima. Jangan lupa pilih nomor lima!`,
+      ]), { about: 'giftEffect' });
       notify();
       return true;
     }
@@ -256,7 +330,7 @@ export function createMemeBattle({ situations, cards, config, now = Date.now, se
     if (st.phase !== 'idle') return;
     disarm();
     startPrep(1);
-    speak('Ronde 1 dimulai!', { about: 'round' });
+    speak(pick(ROUND_LINES)(1), { about: 'round' });
   }
 
   function skipPhase() {

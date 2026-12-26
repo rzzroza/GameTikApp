@@ -7,6 +7,7 @@ import { createStreaks } from '../src/core/streaks.js';
 import { sanitizeRules, resolveGift, resolveChat, isJoinKeyword } from '../src/core/rules.js';
 import { createSession } from '../src/core/session.js';
 import { createEngine } from '../src/core/engine.js';
+import { giftNameFor, rememberRoom, cachedRoom, forgetRoom } from '../src/providers/connector.js';
 
 const tmp = (name) => path.join(os.tmpdir(), `tlk-test-${process.pid}-${name}.json`);
 
@@ -146,4 +147,25 @@ test('engine: chat commands have a cooldown', () => {
   const h = harness({ ...RULES, joinMode: 'all', chatCommands: [{ keywords: ['chuc'], match: 'exact', action: 'wish', label: '', cooldownMs: 60000 }] });
   for (let i = 0; i < 3; i++) h.engine.ingest({ kind: 'chat', user: user('a'), text: 'chúc' });
   assert.equal(h.out.filter((e) => e.kind === 'command').length, 1);
+});
+
+
+test('session CSV header is Indonesian', () => {
+  const session = createSession({ file: tmp(`csv-${Math.random().toString(36).slice(2)}`) });
+  session.bump({ id: 'u1', name: 'Siti' }, { coins: 3 });
+  assert.ok(session.csv().startsWith('\ufeffPeringkat,ID,Nama,Koin,Gift,Suka,Komentar,Gelar\n'));
+});
+
+test('connector: known TikTok gift ids map to readable names when extended gift info is off', () => {
+  assert.equal(giftNameFor(5655), 'Rose');
+  assert.equal(giftNameFor('5487'), 'Finger Heart');
+  assert.equal(giftNameFor('999999'), '');
+});
+
+test('connector: last room id is remembered per account and can be forgotten', () => {
+  rememberRoom('akunliverinee', '7723290961124281096');
+  assert.equal(cachedRoom('akunliverinee'), '7723290961124281096');
+  assert.equal(cachedRoom('lain'), '');
+  forgetRoom('akunliverinee');
+  assert.equal(cachedRoom('akunliverinee'), '');
 });

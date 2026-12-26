@@ -1,13 +1,13 @@
 // Kit.hud: built-in overlay UI. Turn parts on / off and change their text in theme.json "hud", change colors in "colors".
 //   "hud": {
-//     "title":   { "text": "Tên kênh", "sub": "Dòng phụ" },      title at the top
-//     "counters": true,                                         people in the scene, viewers, likes, session clock
-//     "giftCard": { "verb": "đã tặng", "unit": "xu" },          large shout-out card when a gift arrives
-//     "tiers": true,                                            gift tier tiles (taken from actions that have "card")
-//     "board":  { "title": "BẢNG VÀNG", "size": 3 },            leaderboard
-//     "ticker": { "title": "Vừa tặng", "size": 5 },             list of recently received gifts
-//     "goal": true,                                             goal bar
-//     "guide":  { "title": "Cách tham gia" },                   how-to-join panel generated from the rules
+//     "title":   { "text": "Nama channel", "sub": "Baris kedua" },   judul di bagian atas
+//     "counters": true,                                             orang di panggung, penonton, suka, jam sesi
+//     "giftCard": { "verb": "mengirim", "unit": "koin" },           kartu ucapan besar saat gift masuk
+//     "tiers": true,                                                kotak tier gift (dari aksi yang punya "card")
+//     "board":  { "title": "PERINGKAT", "size": 3 },                papan peringkat
+//     "ticker": { "title": "Gift terbaru", "size": 5 },             daftar gift terakhir
+//     "goal": true,                                                 bar target
+//     "guide":  { "title": "Cara ikut" },                           panel cara ikut dari aturan
 //     "safeTop": 150                                            space left free at the top for the TikTok UI
 //   }
 // Draws (theme.json "draws") are shown in the center panel: the draw's "title" and "text" fields.
@@ -17,13 +17,13 @@
   const K = window.Kit;
   const $ = (sel, root = document) => root.querySelector(sel);
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const fmt = (n) => Number(n || 0).toLocaleString('vi-VN');
+  const fmt = (n) => Number(n || 0).toLocaleString('id-ID');
   let cfg = {}, theme = {}, root = null, startedAt = Date.now();
   const lastWords = new Map();
   const tickerItems = [];
 
   const STYLE = `
-  .kit-hud { position:absolute; inset:0; pointer-events:none; font-family: var(--kit-font, 'Be Vietnam Pro', system-ui, sans-serif); color: var(--kit-text,#fdf3dc); }
+  .kit-hud { position:absolute; inset:0; pointer-events:none; font-family: var(--kit-font, 'Plus Jakarta Sans', system-ui, sans-serif); color: var(--kit-text,#fdf3dc); }
   .kit-panel { background: var(--kit-panel, linear-gradient(180deg, rgba(40,18,6,.86), rgba(20,8,2,.9))); border: 2px solid var(--kit-border, rgba(214,168,82,.75)); border-radius: 18px; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
   .kit-panel.img { background: var(--kit-panel-img) center/100% 100% no-repeat; border: 0; box-shadow:none; }
   .kit-title { position:absolute; left:50%; transform:translateX(-50%); padding:12px 40px; text-align:center; white-space:nowrap; }
@@ -79,14 +79,14 @@
     const top = cfg.safeTop ?? 150;
     let y = top;
     if (cfg.title) { root.insertAdjacentHTML('beforeend', `<div class="kit-title kit-panel" style="top:${y}px"><h1>${esc(cfg.title.text || theme.name)}</h1>${cfg.title.sub ? `<p>${esc(cfg.title.sub)}</p>` : ''}</div>`); y += cfg.title.sub ? 118 : 92; }
-    if (cfg.counters) { root.insertAdjacentHTML('beforeend', `<div class="kit-counters" style="top:${y}px"><div data-c="people">👥 0</div><div data-c="viewers">👀 0</div><div data-c="likes">❤️ 0</div><div data-c="clock">⏱ 00:00</div></div>`); y += 58; }
+    if (cfg.counters) { root.insertAdjacentHTML('beforeend', `<div class="kit-counters" style="top:${y}px"><div data-c="people">Orang 0</div><div data-c="viewers">Tonton 0</div><div data-c="likes">Suka 0</div><div data-c="clock">Waktu 00:00</div></div>`); y += 58; }
     const cardY = cfg.giftCard?.top ?? y + 6;  // a theme sets "giftCard": { "top": 1480 } so the card does not cover the main subject (statue, stage)
     if (cfg.giftCard !== false) root.insertAdjacentHTML('beforeend', `<div class="kit-card kit-panel" style="top:${cardY}px"><div class="who"></div><div class="what"></div><div class="quote"></div></div>`);
     const sideY = cfg.sideTop ?? y + 196;
-    if (cfg.guide) root.insertAdjacentHTML('beforeend', `<div class="kit-side kit-panel kit-guide" style="left:24px;top:${sideY}px"><h3>${esc(cfg.guide.title || 'Cách tham gia')}</h3><ul></ul></div>`);
+    if (cfg.guide) root.insertAdjacentHTML('beforeend', `<div class="kit-side kit-panel kit-guide" style="left:24px;top:${sideY}px"><h3>${esc(cfg.guide.title || 'Cara ikut')}</h3><ul></ul></div>`);
     let rightY = sideY;
-    if (cfg.board) { root.insertAdjacentHTML('beforeend', `<div class="kit-side kit-panel kit-board" style="right:24px;top:${rightY}px"><h3>${esc(cfg.board.title || 'BẢNG VÀNG')}</h3><ol></ol></div>`); rightY += 70 + (cfg.board.size || 3) * 34; }
-    if (cfg.ticker) root.insertAdjacentHTML('beforeend', `<div class="kit-side kit-panel kit-ticker" style="right:24px;top:${rightY + 12}px"><h3>${esc(cfg.ticker.title || 'Vừa tặng')}</h3><ul></ul></div>`);
+    if (cfg.board) { root.insertAdjacentHTML('beforeend', `<div class="kit-side kit-panel kit-board" style="right:24px;top:${rightY}px"><h3>${esc(cfg.board.title || 'PERINGKAT')}</h3><ol></ol></div>`); rightY += 70 + (cfg.board.size || 3) * 34; }
+    if (cfg.ticker) root.insertAdjacentHTML('beforeend', `<div class="kit-side kit-panel kit-ticker" style="right:24px;top:${rightY + 12}px"><h3>${esc(cfg.ticker.title || 'Gift terbaru')}</h3><ul></ul></div>`);
     root.insertAdjacentHTML('beforeend', `<div class="kit-toast" style="top:${sideY - 20}px"></div>`);
     root.insertAdjacentHTML('beforeend', `<div class="kit-periodic kit-panel" style="top:${cfg.periodicTop ?? cardY}px"><h4></h4><p></p></div>`);
     const bottom = 30;
@@ -94,12 +94,12 @@
       const tiers = (theme.actions || []).filter((a) => a.card).slice(0, 4);
       if (tiers.length) {
         root.insertAdjacentHTML('beforeend', `<div class="kit-tiers" style="bottom:${bottom}px;grid-template-columns:repeat(${tiers.length},1fr)">${tiers.map((a) =>
-          `<div class="kit-tier kit-panel" data-action="${esc(a.id)}"><div class="ico">${/\.(png|webp|gif|jpe?g|svg)$/i.test(a.icon || '') ? `<img src="${esc(a.icon)}">` : esc(a.icon || '✨')}</div><div class="coin">${esc(a.card)}</div><div class="lbl">${esc(a.label)}</div></div>`).join('')}</div>`);
+          `<div class="kit-tier kit-panel" data-action="${esc(a.id)}"><div class="ico">${/\.(png|webp|gif|jpe?g|svg)$/i.test(a.icon || '') ? `<img src="${esc(a.icon)}">` : esc(a.icon || '')}</div><div class="coin">${esc(a.card)}</div><div class="lbl">${esc(a.label)}</div></div>`).join('')}</div>`);
       }
     }
     if (cfg.goal !== false && (theme.goals || []).length) root.insertAdjacentHTML('beforeend', `<div class="kit-goal" style="bottom:${bottom + 132}px"><div class="lb"><span class="gl"></span><span class="gv"></span></div><div class="bar"><div class="fill"></div></div></div>`);
     if (cfg.panelImage) { root.style.setProperty('--kit-panel-img', `url("${cfg.panelImage}")`); root.querySelectorAll('.kit-panel').forEach((el) => el.classList.add('img')); }
-    root.insertAdjacentHTML('beforeend', `<div class="kit-unmute kit-panel">🔔 Bấm để bật âm thanh</div>`);
+    root.insertAdjacentHTML('beforeend', `<div class="kit-unmute kit-panel">Suara mati. Ketuk untuk menyalakan</div>`);
     const un = $('.kit-unmute', root);
     un.onclick = () => { Live.audio()?.resume(); un.style.display = 'none'; K.audio.init(); };
     setTimeout(() => { const a = Live.audio(); if (a && a.state === 'suspended') un.style.display = 'block'; }, 1500);
@@ -115,7 +115,7 @@
     const el = root && $('[data-c="clock"]', root);
     if (!el) return;
     const s = Math.floor((Date.now() - startedAt) / 1000);
-    el.textContent = `⏱ ${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    el.textContent = `Waktu ${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   }
 
   // ---------- Shout-out card ----------
@@ -134,9 +134,9 @@
     cardBusy = true;
     const g = cfg.giftCard || {};
     const said = lastWords.get(ev.user?.id);
-    $('.who', el).textContent = ev.user?.name || 'Khách';
-    $('.what', el).textContent = `${g.verb || 'đã tặng'} ${ev.gift?.name || ev.label}${ev.count > 1 ? ` ×${ev.count}` : ''}${ev.total ? ` · ${g.unit || 'xu'} ${fmt(ev.total)}` : ''}`;
-    $('.quote', el).textContent = said && Date.now() - said.at < 120000 ? `“${said.text}”` : ev.label ? `✦ ${ev.label} ✦` : '';
+    $('.who', el).textContent = ev.user?.name || 'Penonton';
+    $('.what', el).textContent = `${g.verb || 'mengirim'} ${ev.gift?.name || ev.label}${ev.count > 1 ? ` ×${ev.count}` : ''}${ev.total ? ` · ${g.unit || 'koin'} ${fmt(ev.total)}` : ''}`;
+    $('.quote', el).textContent = said && Date.now() - said.at < 120000 ? `“${said.text}”` : ev.label ? `· ${ev.label} ·` : '';
     el.classList.toggle('big', Boolean(ev.big));
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
     const tier = root.querySelector(`.kit-tier[data-action="${CSS.escape(ev.action || '')}"]`);
@@ -156,15 +156,15 @@
   function state(s, peopleCount) {
     if (!root) return;
     const set = (k, v) => { const el = $(`[data-c="${k}"]`, root); if (el) el.textContent = v; };
-    set('people', `👥 ${fmt(peopleCount)}`);
-    set('viewers', `👀 ${fmt(s.viewers)}`);
-    set('likes', `❤️ ${fmt(s.totals?.likes)}`);
+    set('people', `Orang ${fmt(peopleCount)}`);
+    set('viewers', `Tonton ${fmt(s.viewers)}`);
+    set('likes', `Suka ${fmt(s.totals?.likes)}`);
     const ol = $('.kit-board ol', root);
     if (ol) {
       const n = cfg.board.size || 3;
       ol.innerHTML = Array.from({ length: n }, (_, i) => {
         const d = (s.top || [])[i];
-        return d ? `<li><span class="n">${i + 1}</span><span class="nm">${esc(d.name)}</span><span class="c">${fmt(d.coins)}</span></li>` : `<li class="empty"><span class="n">${i + 1}</span><span class="nm">—</span></li>`;
+        return d ? `<li><span class="n">${i + 1}</span><span class="nm">${esc(d.name)}</span><span class="c">${fmt(d.coins)}</span></li>` : `<li class="empty"><span class="n">${i + 1}</span><span class="nm">-</span></li>`;
       }).join('');
     }
     const g = (s.goals || [])[0], ge = $('.kit-goal', root);
@@ -176,16 +176,16 @@
     const ul = root && $('.kit-guide ul', root);
     if (!ul || !data?.rules) return;
     const r = data.rules, lines = [];
-    lines.push(r.joinMode === 'keyword' && r.joinKeywords?.length ? `💬 Chat "${r.joinKeywords[0]}" để vào` : '💬 Bình luận hoặc thả tim để vào');
+    lines.push(r.joinMode === 'keyword' && r.joinKeywords?.length ? `Ketik "${r.joinKeywords[0]}" untuk masuk` : 'Komentar atau suka untuk masuk');
     for (const o of r.giftOverrides || []) {
       const g = (data.gifts || []).find((x) => x.id === o.giftId);
       const name = g?.name || o.names?.[0];
-      if (name) lines.push(`🎁 ${name}: ${o.label || o.action}`);
+      if (name) lines.push(`Gift ${name}: ${o.label || o.action}`);
     }
-    for (const t of r.giftTiers || []) lines.push(`🎁 Quà từ ${t.minCoins} xu: ${t.label || t.action}`);
-    for (const c of r.chatCommands || []) lines.push(`💬 Chat "${c.keywords[0]}": ${c.label || c.action}`);
+    for (const t of r.giftTiers || []) lines.push(`Gift mulai ${t.minCoins} koin: ${t.label || t.action}`);
+    for (const c of r.chatCommands || []) lines.push(`Ketik "${c.keywords[0]}": ${c.label || c.action}`);
     const kws = (chars || []).map((c) => c.keywords?.[0]).filter(Boolean);
-    if (kws.length > 1) lines.push(`🎭 Gõ ${kws.slice(0, 6).map((k) => `"${k}"`).join(' · ')} để đổi nhân vật`);
+    if (kws.length > 1) lines.push(`Ketik ${kws.slice(0, 6).map((k) => `"${k}"`).join(' · ')} untuk ganti karakter`);
     ul.innerHTML = lines.slice(0, cfg.guide.max || 7).map((l) => `<li>${esc(l)}</li>`).join('');
   }
 
@@ -209,8 +209,8 @@
 
   function draw(ev) {
     const d = ev.draw || {};
-    const text = [d.title, ...[].concat(d.text || [])].filter(Boolean).join(' · ') || `Số ${d.n}`;
-    periodic({ title: `${ev.user?.name || ''} · ${ev.label || 'Bốc thăm'}`, text });
+    const text = [d.title, ...[].concat(d.text || [])].filter(Boolean).join(' · ') || `Nomor ${d.n}`;
+    periodic({ title: `${ev.user?.name || ''} · ${ev.label || 'Undian'}`, text });
   }
 
   function remember(userId, text) { const t = String(text || '').trim(); if (t.length >= 6) lastWords.set(userId, { text: t.slice(0, 90), at: Date.now() }); }

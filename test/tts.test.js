@@ -48,5 +48,29 @@ test('tts: only Indonesian voices are allowed', async () => {
 test('voice lines for meme-battle TTS are Indonesian and present in theme.json', async () => {
   const theme = JSON.parse((await import('node:fs')).readFileSync(new URL('../themes/meme-battle/theme.json', import.meta.url), 'utf8'));
   assert.equal(theme.voice.voice, 'id-ID-GadisNeural');
+  assert.equal(theme.voice.voices.female.voice, 'id-ID-GadisNeural');
+  assert.equal(theme.voice.voices.male.voice, 'id-ID-ArdiNeural');
+  assert.ok(theme.voice.chat.length >= 4 && theme.voice.gift.length >= 2);
+  assert.ok(theme.settings.some((s) => s.id === 'gameHostVoice'));
+  assert.ok(theme.settings.some((s) => s.id === 'commentHostVoice'));
   assert.ok(!/vi-VN/.test(JSON.stringify(theme)));
+});
+
+
+test('tts: prosody is forwarded to synthesis and part of the cache key', async () => {
+  const calls = [];
+  const synthesize = async (text, voice, ms, prosody) => { calls.push({ text, voice, prosody }); return Buffer.from('mp3'); };
+  const tts = createTTS({ dir: tmpDir('prosody-out'), cacheDir: tmpDir('prosody-cache'), synthesize });
+  const p1 = { pitch: '+18%', rate: 0.96 };
+  assert.equal(tts.say('Halo semua', { priority: true, cache: true, prosody: p1 }), true);
+  await wait(400);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].prosody, p1);
+  assert.equal(tts.say('Halo semua', { priority: true, cache: true, prosody: p1 }), true); // cached: no new synthesis
+  await wait(400);
+  assert.equal(calls.length, 1);
+  assert.equal(tts.say('Halo semua', { priority: true, cache: true, prosody: { pitch: '+8%', rate: 1 } }), true);
+  await wait(400);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[1].prosody, { pitch: '+8%', rate: 1 });
 });

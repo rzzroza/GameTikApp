@@ -52,7 +52,7 @@
     sfxList = (await listDir('sfx')).filter((f) => /\.(mp3|ogg|wav|m4a)$/i.test(f));
     for (const f of sfxList) {
       try { buffers.set(f.replace(/\.[^.]+$/, '').toLowerCase(), await ctx.decodeAudioData(await (await fetch('assets/sfx/' + encodeURIComponent(f))).arrayBuffer())); }
-      catch (e) { console.warn('[Kit.audio] không đọc được', f, e); }
+      catch (e) { console.warn('[Kit.audio] gagal membaca', f, e); }
     }
   }
 

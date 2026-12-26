@@ -43,11 +43,18 @@ export function createManager({ config, onEvent, onStatus, lastEventAt }) {
     const my = ++attempt;
     const errors = [];
     for (const name of order(wanted.provider)) {
-      if (name === 'connector' && !wanted.username) { errors.push('connector: chưa nhập tên kênh'); continue; }
+      if (name === 'connector' && !wanted.username) { errors.push('konektor: nama akun TikTok belum diisi'); continue; }
       set(failures ? 'reconnecting' : 'connecting', '', name);
       const p = build(name, my);
+      // Connector start can hang on a stuck HTTP lookup; treat it as failed so the retry loop keeps moving.
+      const limit = Number(config.connectTimeoutSeconds) || 45;
+      let timer;
       try {
-        const info = await p.start();
+        const info = await Promise.race([
+          p.start(),
+          new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('waktu habis menyambung')), limit * 1000); }),
+        ]);
+        clearTimeout(timer);
         if (my !== attempt) { await p.stop(); return; }
         active = p;
         failures = 0;
@@ -55,6 +62,7 @@ export function createManager({ config, onEvent, onStatus, lastEventAt }) {
         set('connected', [wanted.username && '@' + wanted.username, info].filter(Boolean).join(' · '), name);
         return;
       } catch (err) {
+        clearTimeout(timer);
         await p.stop();
         if (my !== attempt) return;
         errors.push(`${name}: ${err.message}`);
@@ -67,7 +75,7 @@ export function createManager({ config, onEvent, onStatus, lastEventAt }) {
     if (!wanted) return;
     const delay = Math.min(30000, 2000 * 2 ** Math.min(failures, 4));
     failures += 1;
-    set('reconnecting', `${reason} · thử lại sau ${Math.round(delay / 1000)}s`);
+    set('reconnecting', `${reason} · mencoba lagi dalam ${Math.round(delay / 1000)} detik`);
     clearTimeout(retryTimer);
     retryTimer = setTimeout(() => { if (wanted) tryConnect(); }, delay);
   }
@@ -82,11 +90,18 @@ export function createManager({ config, onEvent, onStatus, lastEventAt }) {
     if (!keep) set('idle', '', null);
   }
 
-  // Silence watchdog: the direct source sometimes "hangs" without reporting a disconnect
+  // Silence watchdog: the direct source sometimes "hangs" without reporting a disconnect.
+  // For the connector use actual socket traffic when available, since a quiet room is not a dead one.
   const watchdog = setInterval(() => {
     if (!active || status.state !== 'connected' || active.name !== 'connector') return;
-    const quietMs = Date.now() - Math.max(lastEventAt(), connectedAt);
-    if (quietMs > (config.watchdogSeconds || 180) * 1000) { console.warn('[live] im lặng quá lâu, nối lại'); active.stop(); active = null; retry('Không nhận được sự kiện'); }
+    const seenAt = Math.max(active.lastActivity?.() || 0, lastEventAt(), connectedAt);
+    if (Date.now() - seenAt > (config.watchdogSeconds || 180) * 1000) {
+      console.warn('[live] terlalu lama tanpa aktivitas, menyambung ulang');
+      const old = active;
+      active = null;
+      old.stop();
+      retry('Tidak menerima data dari TikTok');
+    }
   }, 15000);
   watchdog.unref();
 

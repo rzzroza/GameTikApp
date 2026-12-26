@@ -1,6 +1,6 @@
 // Draws for chat commands (fortune sticks, card pulls, divination...). Declared by the theme in theme.json:
-//   "draws": { "loi-chuc": { "perDay": true, "items": [ { "title": "...", "text": "..." } ] } }
-// then point a chat command at it: "chatCommands": [{ "keywords": ["rút thăm"], "action": "draw", "draw": "loi-chuc" }].
+//   "draws": { "undian": { "perDay": true, "items": [ { "title": "...", "text": "..." } ] } }
+// then point a chat command at it: "chatCommands": [{ "keywords": ["undian"], "action": "draw", "draw": "undian" }].
 // perDay (default): one fixed result per person per day; asking again returns the same one (with the again flag).
 
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };

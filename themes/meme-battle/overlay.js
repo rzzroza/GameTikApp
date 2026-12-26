@@ -1,4 +1,5 @@
-// Meme Battle overlay: renders game state pushed by the server (autopilot) on a 1080x1920 stage.
+// Vote Kebiasaan sehari-hari overlay: renders game state pushed by the server (autopilot).
+// Portrait phones use a 1080x1920 stage; desktop and landscape phones use 1920x1080.
 (function () {
   const $ = (id) => document.getElementById(id);
   const stage = $('stage');
@@ -11,20 +12,224 @@
     ranking: 'Match baru dimulai otomatis.',
     idle: 'Game autopilot berjalan sendiri.'
   };
+  const GAME_LINES = {
+    idle: 'Halo! Baca situasinya lalu ketik nomor favoritmu.',
+    prep: 'Siap-siap, baca situasinya baik-baik ya!',
+    vote: 'Ketik nomor pilihanmu di komentar!',
+    urgent: 'Lima detik lagi, cepat pilih nomormu!',
+    win: 'Wah, kartu pemenang sudah keluar!',
+    tie: 'Seri! Semua pemilih kartu teratas dapat poin.',
+    sad: 'Belum ada yang vote ronde ini.',
+    ranking: 'Peringkat match sudah keluar!',
+    rose: 'Kartu baru datang, vote diulang ya!',
+    heart: 'Kartu kelima muncul, pilih nomor lima ya!'
+  };
+  const COMMENT_IDLE = 'Tulis komentar, nanti kubacakan ya.';
+
   let game = null;
   let offset = 0; // serverNow - Date.now()
   let cardsKey = '';
   let rankingKey = '';
   let prevVotes = {};
-  let prevGifts = {};
+  let prevGifts = null;
   let prevPhase = '';
   let hintTimer = null;
-  let bannerTimer = null;
+  let hostTimer = null;
+  let commentTimer = null;
+  let hostKey = '';
+  let hostPhaseKey = '';
+  let hostPhase = { state: 'idle', text: GAME_LINES.idle };
+  let urgentKey = '';
+  let urgentText = '';
+  let voteEndsKey = null;
+  let hostPinnedUntil = 0;
+  let urgentShown = false;
+  let lastComment = '';
+  let commentUntil = 0;
+  let commentKey = '';
+  let commentPinned = false;
 
-  // Fit the 1080x1920 stage into any screen (mobile portrait fills it; desktop letterboxes 9:16 in the middle).
-  Live.stage(stage, 1080, 1920);
+  // Fit the stage to the screen and switch between portrait (1080x1920) and landscape (1920x1080).
+  function applyStage() {
+    const landscape = innerWidth > innerHeight;
+    const W = landscape ? 1920 : 1080;
+    const H = landscape ? 1080 : 1920;
+    stage.dataset.layout = landscape ? 'landscape' : 'portrait';
+    const s = Math.min(innerWidth / W, innerHeight / H);
+    Object.assign(stage.style, {
+      width: W + 'px', height: H + 'px', transformOrigin: '0 0',
+      left: (innerWidth - W * s) / 2 + 'px', top: (innerHeight - H * s) / 2 + 'px',
+      transform: `scale(${s})`,
+    });
+  }
+  applyStage();
+
+  // ?safe: mark the areas TikTok's LIVE UI covers, matching the shared SDK's measurements.
+  if (new URLSearchParams(location.search).has('safe')) {
+    const zones = [
+      [0, 0, 1080, 240, 'Nama channel · penonton · top gift'],
+      [0, 240, 100, 1010, 'Terpotong'],
+      [980, 240, 100, 1060, 'Terpotong'],
+      [0, 1250, 720, 510, 'Kotak komentar'],
+      [950, 1300, 130, 460, 'Hati melayang'],
+      [0, 1760, 1080, 160, 'Kolom komentar · tombol gift'],
+    ];
+    const layer = document.createElement('div');
+    layer.className = 'safe-zones';
+    layer.setAttribute('aria-hidden', 'true');
+    for (const [x, y, w, h, label] of zones) {
+      const box = document.createElement('div');
+      box.className = 'safe-zone';
+      box.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+      box.textContent = label;
+      layer.append(box);
+    }
+    stage.append(layer);
+  }
 
   function playerName(name) { return String(name || 'Penonton').slice(0, 40); }
+
+  function setHost(state, text) {
+    const key = `${state}|${text}`;
+    if (key === hostKey) return;
+    const prev = hostKey;
+    hostKey = key;
+    stage.dataset.host = state;
+    $('hostGameBubble').textContent = text;
+    if (prev) hostReact(state);
+  }
+
+  function setCommentHost(state, text) {
+    const key = `${state}|${text}`;
+    if (key === commentKey) return;
+    const prev = commentKey;
+    commentKey = key;
+    stage.dataset.comment = state;
+    $('hostCommentBubble').textContent = text;
+    if (prev) commentReact(state);
+  }
+
+  // Short anime-style reaction layered on the CSS loop: quick lean back, nod, or head tilt per game moment.
+  function hostReact(state) {
+    if (reduceMotion.matches) return;
+    const head = $('hostHeadReact');
+    const bubble = $('hostGameBubble');
+    if (!head?.animate) return;
+    const moves = {
+      prep: [{ transform: 'rotate(0)' }, { transform: 'rotate(-9deg) translateY(-4px)' }, { transform: 'rotate(5deg)' }, { transform: 'rotate(0)' }],
+      vote: [{ transform: 'rotate(0)' }, { transform: 'rotate(-7deg) translateY(6px)' }, { transform: 'rotate(6deg) translateY(-2px)' }, { transform: 'rotate(0)' }],
+      urgent: [{ transform: 'rotate(0)' }, { transform: 'translateX(-7px) rotate(-6deg)' }, { transform: 'translateX(7px) rotate(6deg)' }, { transform: 'rotate(0)' }],
+      win: [{ transform: 'rotate(0)' }, { transform: 'translateY(-10px) rotate(-12deg) scale(1.06)' }, { transform: 'translateY(2px) rotate(8deg)' }, { transform: 'rotate(0)' }],
+      tie: [{ transform: 'rotate(0)' }, { transform: 'rotate(-14deg)' }, { transform: 'rotate(14deg)' }, { transform: 'rotate(0)' }],
+      sad: [{ transform: 'rotate(0)' }, { transform: 'translateY(8px) rotate(-8deg) scale(.97)' }],
+      ranking: [{ transform: 'rotate(0)' }, { transform: 'translateY(-8px) rotate(9deg)' }, { transform: 'translateY(-4px) rotate(-6deg)' }, { transform: 'rotate(0)' }],
+      rose: [{ transform: 'rotate(0)' }, { transform: 'rotate(-18deg) translateY(-6px)' }, { transform: 'rotate(12deg)' }, { transform: 'rotate(0)' }],
+      heart: [{ transform: 'rotate(0)' }, { transform: 'translateY(-12px) rotate(10deg) scale(1.05)' }, { transform: 'rotate(-6deg)' }, { transform: 'rotate(0)' }],
+    };
+    const frames = moves[state];
+    if (!frames) return;
+    const duration = state === 'sad' ? 620 : 900;
+    head.animate(frames, { duration, easing: 'cubic-bezier(.2,.85,.25,1.1)', iterations: 1 });
+    if (bubble?.animate) {
+      bubble.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05) rotate(-1deg)' }, { transform: 'rotate(1deg)' }, { transform: 'scale(1)' }], { duration: 360, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
+    }
+  }
+
+  function commentReact(state) {
+    if (reduceMotion.matches) return;
+    const fig = $('hostCommentReact');
+    const bubble = $('hostCommentBubble');
+    if (!fig?.animate) return;
+    const moves = {
+      talk: [{ transform: 'rotate(0)' }, { transform: 'rotate(-8deg) translateY(-5px)' }, { transform: 'rotate(6deg)' }, { transform: 'rotate(0)' }],
+      gift: [{ transform: 'scale(1)' }, { transform: 'translateY(-14px) scale(1.08) rotate(-6deg)' }, { transform: 'translateY(-2px) rotate(5deg)' }, { transform: 'scale(1)' }],
+      rose: [{ transform: 'rotate(0)' }, { transform: 'rotate(-16deg) translateY(-8px) scale(1.05)' }, { transform: 'rotate(10deg)' }, { transform: 'rotate(0)' }],
+      heart: [{ transform: 'scale(1)' }, { transform: 'translateY(-14px) scale(1.1)' }, { transform: 'rotate(-4deg)' }, { transform: 'scale(1)' }],
+    };
+    const frames = moves[state];
+    if (!frames) return;
+    fig.animate(frames, { duration: 800, easing: 'cubic-bezier(.2,.85,.25,1.1)', iterations: 1 });
+    if (bubble?.animate) {
+      bubble.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05) rotate(1deg)' }, { transform: 'rotate(-1deg)' }, { transform: 'scale(1)' }], { duration: 360, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
+    }
+  }
+
+  function hostForPhase(phase) {
+    if (phase === 'ranking') return { state: 'ranking', text: GAME_LINES.ranking };
+    if (phase === 'result') {
+      const r = game.lastResult || {};
+      if (r.noVotes) return { state: 'sad', text: GAME_LINES.sad };
+      if (r.tied) return { state: 'tie', text: GAME_LINES.tie };
+      return { state: 'win', text: GAME_LINES.win };
+    }
+    if (phase === 'prep') return { state: 'prep', text: GAME_LINES.prep };
+    if (phase === 'vote') return { state: 'vote', text: GAME_LINES.vote };
+    return { state: 'idle', text: GAME_LINES.idle };
+  }
+
+  function phaseHost() {
+    const result = game.lastResult || {};
+    const key = `${game.matchNo}|${game.round}|${game.phase}|${game.phase === 'vote' ? game.phaseEndsAt : ''}|${game.phase === 'result' ? `${result.noVotes ? 'n' : ''}${result.tied ? 't' : 'w'}` : ''}`;
+    if (key !== hostPhaseKey) {
+      hostPhaseKey = key;
+      hostPhase = hostForPhase(game.phase);
+    }
+    return hostPhase;
+  }
+
+  function urgentTextFor() {
+    const key = `${game.matchNo}|${game.round}|${game.phaseEndsAt}`;
+    if (key !== urgentKey) {
+      urgentKey = key;
+      urgentText = GAME_LINES.urgent;
+    }
+    return urgentText;
+  }
+
+  function pinHost(duration = 3200) {
+    hostPinnedUntil = Date.now() + duration;
+    clearTimeout(hostTimer);
+    hostTimer = setTimeout(() => { hostPinnedUntil = 0; if (game) render(); }, duration);
+  }
+
+  function pinComment(duration = 4200) {
+    commentPinned = true;
+    clearTimeout(commentTimer);
+    commentTimer = setTimeout(() => {
+      commentPinned = false;
+      if (game) setCommentHost('idle', COMMENT_IDLE);
+    }, duration);
+  }
+
+  // Viewer comments the host can show: skip votes, links, numbers only, and overly long lines.
+  function commentText(text) {
+    const t = String(text || '').replace(/\s+/g, ' ').trim();
+    if (t.length < 2 || t.length > 70) return '';
+    if (/^[1-9]$/.test(t) || /https?:|www\./i.test(t) || !/\p{L}{2,}/u.test(t)) return '';
+    return t;
+  }
+  function showComment(ev) {
+    const text = commentText(ev?.text);
+    if (!text) return;
+    const name = playerName(ev?.user?.name);
+    lastComment = `${name}: ${text}`;
+    commentUntil = Date.now() + 4500;
+    setCommentHost('talk', lastComment);
+    pinComment(4600);
+  }
+
+  function showGiftReaction(ev) {
+    const name = playerName(ev?.user?.name);
+    const giftName = String(ev?.gift?.name || ev?.label || 'hadiah');
+    const id = String(ev?.gift?.id || '');
+    const lower = giftName.toLowerCase();
+    const kind = id === '5655' || /rose|mawar/.test(lower) ? 'rose'
+      : id === '5487' || /finger|jari hati/.test(lower) ? 'heart' : 'gift';
+    setCommentHost(kind, `Terima kasih, ${name}! ${giftName} sudah masuk.`);
+    pinComment(4200);
+    setHost(kind, kind === 'rose' ? GAME_LINES.rose : kind === 'heart' ? GAME_LINES.heart : 'Makasih sudah kirim hadiah!');
+    pinHost(3200);
+  }
 
   function showGiftNote(text) {
     const note = $('giftBanner');
@@ -56,10 +261,9 @@
         el.className = 'card' + (animate ? ' pop' : '');
         el.style.setProperty('--d', `${i * 0.07}s`);
         const num = document.createElement('div'); num.className = 'num'; num.textContent = String(i + 1);
-        const emoji = document.createElement('div'); emoji.className = 'emoji'; emoji.textContent = c.emoji || '🃏';
-        const text = document.createElement('div'); text.className = 'text'; text.textContent = c.text || '';
+        const text = document.createElement('div'); text.className = 'text' + ((c.text || '').length > 34 ? ' long' : ''); text.textContent = c.text || '';
         const votes = document.createElement('div'); votes.className = 'votes';
-        el.append(num, emoji, text, votes);
+        el.append(num, text, votes);
         wrap.append(el);
       });
     }
@@ -117,6 +321,7 @@
     const isVote = phase === 'vote';
     const isResult = phase === 'result';
     const isRanking = phase === 'ranking';
+    const nowMs = Date.now() + offset;
 
     stage.dataset.phase = phase;
     $('roundTag').textContent = `Ronde ${Math.min(game.round, game.rounds)} dari ${game.rounds} · Match ${game.matchNo}`;
@@ -139,6 +344,7 @@
       const r = game.lastResult || {};
       const wins = (r.cards || []).filter((c) => c.winner);
       $('resultTitle').textContent = r.noVotes ? 'Tidak ada yang vote' : r.tied ? `Seri! ${wins.length} kartu dapat suara terbanyak` : `Menang: ${wins[0]?.text || ''}`;
+      $('resultTitle').classList.toggle('long', !r.noVotes && !r.tied && (wins[0]?.text || '').length > 28);
       $('resultSub').textContent = r.noVotes ? 'Ronde lanjut tanpa poin.' : `${r.tied ? 'Semua pemilih kartu seri' : 'Pemilih kartu pemenang'} dapat +1 poin${r.awarded?.length ? `, ${r.awarded.length} orang` : ''}.`;
     }
     if (isRanking) renderRanking();
@@ -158,14 +364,36 @@
       if (!reduceMotion.matches) { void panel.offsetWidth; panel.classList.add('enter'); }
     }
 
-    // Gift announcements from usedGifts transitions
+    if (isVote) {
+      const ends = Number(game.phaseEndsAt || 0);
+      if (ends !== voteEndsKey) {
+        voteEndsKey = ends;
+        urgentShown = false;
+      }
+      if (ends && ends - nowMs <= 5000) urgentShown = true;
+    } else {
+      voteEndsKey = null;
+      urgentShown = false;
+    }
+
+    // Gift announcements from usedGifts transitions, then the phase/urgent host line.
     const used = game.usedGifts || {};
+    if (!prevGifts) prevGifts = { ...used };
+    let giftShown = false;
     for (const [k, g] of Object.entries(game.gifts || {})) {
       if (used[k] && !prevGifts[k]) {
-        showGiftNote(k === 'shuffle' ? `${g.label}: semua kartu diganti, vote diulang dari 20 detik` : `${g.label}: kartu ke-5 masuk`);
+        showGiftNote(k === 'shuffle' ? `${g.label}: semua kartu diganti, vote diulang dari ${Math.round((game.timings?.voteMs || 20000) / 1000)} detik` : `${g.label}: kartu ke-5 masuk`);
+        setHost(k === 'shuffle' ? 'rose' : 'heart', k === 'shuffle' ? GAME_LINES.rose : GAME_LINES.heart);
+        pinHost();
+        giftShown = true;
       }
     }
     prevGifts = { ...used };
+    if (!giftShown && Date.now() >= hostPinnedUntil) {
+      const host = phaseHost();
+      if (isVote && urgentShown) setHost('urgent', urgentTextFor());
+      else setHost(host.state, host.text || GAME_LINES.idle);
+    }
     prevPhase = phase;
   }
 
@@ -176,7 +404,16 @@
       const secs = Math.ceil(msLeft / 1000);
       const t = $('timer');
       t.textContent = String(secs);
-      t.classList.toggle('urgent', msLeft <= 5000);
+      const urgent = msLeft <= 5000;
+      t.classList.toggle('urgent', urgent);
+      if (urgent && !urgentShown) {
+        urgentShown = true;
+        if (Date.now() >= hostPinnedUntil) {
+          clearTimeout(hostTimer);
+          hostPinnedUntil = 0;
+          setHost('urgent', urgentTextFor());
+        }
+      }
       const total = Math.max(1, Number(game.timings?.voteMs) || 20000);
       $('progressFill').style.width = `${Math.min(100, (msLeft / total) * 100)}%`;
     } else if (game.phase === 'prep' || game.phase === 'result' || game.phase === 'ranking') {
@@ -202,24 +439,36 @@
   const audio = new Audio();
   audio.preload = 'auto';
   let soundOn = false;
-  const pendingTts = [];
 
   function unlockSound() {
     if (Live.muted) return;
     try {
       audio.src = 'data:audio/wav;base64,UklGRhwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAAABmZmYAAAAA';
-      audio.play().then(() => { soundOn = true; while (pendingTts.length) playTts(pendingTts.shift()); }).catch(() => {});
+      audio.play().then(() => { soundOn = true; playNextTts(); }).catch(() => {});
     } catch {}
   }
-  function playTts(url) {
-    if (!url || Live.muted) return;
+  // Server TTS lines are serialized here: a new line waits for the current one instead of cutting it off.
+  const ttsQueue = [];
+  let ttsPlaying = false;
+  function playNextTts() {
+    if (ttsPlaying || !ttsQueue.length) return;
+    const url = ttsQueue.shift();
+    ttsPlaying = true;
     const vol = Math.max(0, Math.min(1, Number(Live.settings?.voiceVolume ?? 90) / 100));
     try {
       audio.volume = vol;
       audio.src = url;
       const p = audio.play();
-      if (p?.catch) p.catch(() => { if (pendingTts.length < 3) pendingTts.push(url); });
-    } catch {}
+      if (p?.catch) p.catch(() => { ttsPlaying = false; });
+    } catch { ttsPlaying = false; }
+  }
+  audio.addEventListener('ended', () => { ttsPlaying = false; playNextTts(); });
+  audio.addEventListener('error', () => { ttsPlaying = false; playNextTts(); });
+  function playTts(url) {
+    if (!url || Live.muted) return;
+    if (ttsQueue.length >= 4) return; // busy live: drop extra lines rather than pile up
+    ttsQueue.push(url);
+    playNextTts();
   }
 
   Live.on('ready', (msg) => {
@@ -228,8 +477,10 @@
   });
   Live.on('game', (next) => setGame(next));
 
-  // Server TTS events play through the unlocked audio element above.
+  // Layar TTS dari server diputar lewat elemen audio di atas; komentar dan gift tampil di Host Komentar.
   Live.on('tts', (ev) => { if (ev?.url) playTts(ev.url); });
+  Live.on('chat', (ev) => { if (Live.settings?.hostComment !== false) showComment(ev); });
+  Live.on('gift', (ev) => { if (ev?.kind === 'gift') showGiftReaction(ev); });
 
   // ---------- Start button: fullscreen + unlock audio + keep screen awake ----------
   const btn = $('startBtn');
@@ -258,6 +509,6 @@
   });
 
   // Re-fit and refresh when the tab/phone rotates or resizes
-  window.addEventListener('resize', () => Live.stage(stage, 1080, 1920));
-  window.addEventListener('orientationchange', () => setTimeout(() => Live.stage(stage, 1080, 1920), 200));
+  window.addEventListener('resize', applyStage);
+  window.addEventListener('orientationchange', () => setTimeout(applyStage, 200));
 })();

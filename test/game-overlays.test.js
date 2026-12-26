@@ -21,4 +21,32 @@ for (const id of IDS) {
     assert.match(html, /id="voiceFx"/);
     assert.match(html, /id="voiceSoftness"/);
   });
+  test(`${id}: overlay has ?safe zones, canvas label, hidden-tab pause and capped DPR`, () => {
+    const js = fs.readFileSync(path.join(ROOT, 'themes', id, 'overlay.js'), 'utf8');
+    const html = fs.readFileSync(path.join(ROOT, 'themes', id, 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(ROOT, 'themes', id, 'overlay.css'), 'utf8');
+    assert.ok(js.includes("has('safe')"), `${id} missing ?safe`);
+    assert.match(css, /\.safe-zone\b/);
+    assert.ok(js.includes('document.hidden') && js.includes('cancelAnimationFrame'), `${id} loop pauses when hidden`);
+    assert.ok(js.includes('2.6e6'), `${id} DPR is capped by pixel budget`);
+    assert.match(js, /Math\.min\(2, window\.devicePixelRatio/);
+    if (id !== 'meme-battle') assert.match(html, /<canvas id="arena"[^>]*aria-label=/);
+    for (const m of css.matchAll(/font-size:\s*(\d+)px/g)) assert.ok(Number(m[1]) >= 20, `${id} overlay.css font-size ${m[1]}px below 20px`);
+  });
+  test(`${id}: host panel has pause control and feed/statistics`, () => {
+    const html = fs.readFileSync(path.join(ROOT, 'themes', id, 'host.html'), 'utf8');
+    assert.match(html, /id="pause"/);
+    assert.match(html, /id="feed"/);
+  });
 }
+
+test('host-life: pauses when hidden, caps DPR and skips the face patch on a mismatched host image', () => {
+  const sdk = fs.readFileSync(path.join(ROOT, 'public/sdk/host-life.js'), 'utf8');
+  assert.ok(sdk.includes('document.hidden') && sdk.includes('cancelAnimationFrame'));
+  assert.ok(sdk.includes('9e5'));
+  assert.ok(sdk.includes('aspect') && sdk.includes('naturalWidth') && sdk.includes('MutationObserver'));
+});
+test('arena overlay canvas fonts stay at 20px or more', () => {
+  const js = fs.readFileSync(path.join(ROOT, 'themes/arena-neon/overlay.js'), 'utf8');
+  for (const m of js.matchAll(/\b(?:display|body)\((\d+),\s*(\d+),/g)) assert.ok(Number(m[2]) >= 20, `arena-neon font ${m[2]}px below 20px`);
+});

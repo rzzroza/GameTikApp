@@ -1340,7 +1340,8 @@
       if (bar) { bar.style.width = '0%'; bar.classList.remove('urgent'); }
       return;
     }
-    const left = game.phaseEndsAt ? Math.max(0, game.phaseEndsAt - (Date.now() + offset)) : 0;
+    const nowMs = game.paused ? Number(game.now) : Date.now() + offset;
+    const left = game.phaseEndsAt ? Math.max(0, game.phaseEndsAt - nowMs) : 0;
     const secs = Math.ceil(left / 1000);
     $('timer').textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
     $('timerChip').classList.toggle('urgent', game.phase === 'wave' && left <= 5000);

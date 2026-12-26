@@ -167,3 +167,21 @@ test('serbu: busy chat cuts automatic comments and viewer comments are worth mor
   assert.ok(autos.size < 6, `auto comments should be reduced during busy chat, got ${autos.size}`);
   g.destroy();
 });
+
+test('serbu: pause freezes the clock and input until resume', () => {
+  const h = harness(); const g = h.game;
+  g.start();
+  assert.equal(g.pause(), true);
+  const before = g.state();
+  h.clock.advance(20000);
+  const frozen = g.state();
+  assert.equal(frozen.paused, true);
+  assert.equal(frozen.phase, before.phase);
+  assert.equal(frozen.now, before.now);
+  assert.equal(chat(g, 'u1', 'Halo semua'), false);
+  assert.equal(g.resume(), true);
+  const resumed = g.state();
+  assert.equal(resumed.paused, false);
+  assert.equal(resumed.phase, before.phase);
+  assert.equal(resumed.phaseEndsAt - resumed.now, before.phaseEndsAt - before.now);
+});

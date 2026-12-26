@@ -367,3 +367,17 @@ test('content is Indonesian plain text with no emoji or Vietnamese-specific char
   }
   for (const card of c.cards) assert.ok(!bad.test(card.text), card.text);
 });
+
+test('meme-battle: pause freezes the vote clock and resumes with the same time left', () => {
+  const h = harness(); const g = h.game; toVote(h, g);
+  h.clock.advance(5000);
+  assert.equal(g.pause(), true);
+  const before = g.state();
+  h.clock.advance(15000);
+  assert.equal(g.state().phase, 'vote');
+  assert.equal(g.state().now, before.now);
+  assert.equal(say(g, 'x', '1'), false);
+  assert.equal(g.resume(), true);
+  h.clock.advance(14999); assert.equal(g.state().phase, 'vote');
+  h.clock.advance(1); assert.equal(g.state().phase, 'result');
+});

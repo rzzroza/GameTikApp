@@ -527,8 +527,9 @@
 
   function tick() {
     if (!game || document.hidden) return;
+    const nowMs = game.paused ? Number(game.now) : Date.now() + offset;
     if (game.phase === 'vote' && game.phaseEndsAt) {
-      const msLeft = Math.max(0, game.phaseEndsAt - (Date.now() + offset));
+      const msLeft = Math.max(0, game.phaseEndsAt - nowMs);
       const secs = Math.ceil(msLeft / 1000);
       const t = $('timer');
       t.textContent = String(secs);
@@ -551,7 +552,7 @@
       $('progressFill').style.width = `${pct}%`;
       t.style.setProperty('--p', pct.toFixed(1));
     } else if (game.phase === 'prep' || game.phase === 'result' || game.phase === 'ranking') {
-      const msLeft = game.phaseEndsAt ? Math.max(0, game.phaseEndsAt - (Date.now() + offset)) : 0;
+      const msLeft = game.phaseEndsAt ? Math.max(0, game.phaseEndsAt - nowMs) : 0;
       const t = game.timings || {};
       const dur = { prep: t.prepMs || 3000, result: t.resultMs || 5000, ranking: t.rankingMs || 12000 }[game.phase] || 1;
       $('progressFill').style.width = `${Math.max(0, Math.min(100, (msLeft / dur) * 100))}%`;

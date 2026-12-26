@@ -76,6 +76,17 @@
   .score-row .pts { font-weight: 800; white-space: nowrap; }
   .empty { color: var(--ink-soft); font-weight: 700; font-size: 15px; }
 
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+  .stat { background: var(--paper); border: 2px solid var(--ink); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+  .stat b { display: block; font-family: var(--display); font-size: 24px; font-weight: 800; line-height: 1; }
+  .stat span { font-size: 12px; font-weight: 800; color: var(--ink-soft); }
+  .feed { display: grid; gap: 6px; }
+  .feed-row { display: flex; gap: 8px; align-items: baseline; background: var(--paper); border: 1px solid var(--ink); border-radius: 8px; padding: 7px 10px; font-size: 14px; font-weight: 700; }
+  .feed-row .tag { flex: none; font-size: 11px; font-weight: 800; border: 2px solid var(--ink); border-radius: 5px; padding: 1px 6px; background: var(--paper-2); }
+  .feed-row.vote .tag { background: #2BB3A3; }
+  .feed-row.duplicate .tag, .feed-row.invalid .tag { background: #FFD166; }
+  .feed-row .txt { min-width: 0; overflow-wrap: anywhere; }
+
   .field { display: grid; gap: 6px; flex: 1 1 200px; min-width: 0; }
   .field label { font-size: 14px; font-weight: 800; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
@@ -126,11 +137,20 @@
           </div>
           <div class="clock" id="clock" hidden><b id="clockNum">20</b><span>detik</span></div>
         </div>
+        <div class="stats">
+          <div class="stat"><b id="statPoints">0</b><span>Total poin</span></div>
+          <div class="stat"><b id="statVotes">0</b><span>Suara ronde</span></div>
+          <div class="stat"><b id="statVoters">0</b><span>Pemilih</span></div>
+        </div>
         <div class="cards" id="cards"></div>
       </section>
       <section aria-labelledby="rankTitle">
         <h2 id="rankTitle">Peringkat match ini</h2>
         <div class="score" id="score"><div class="empty">Belum ada poin</div></div>
+      </section>
+      <section aria-labelledby="feedTitle">
+        <h2 id="feedTitle">Umpan ronde</h2>
+        <div class="feed" id="feed"><div class="empty">Belum ada kejadian</div></div>
       </section>
     </div>
 
@@ -265,6 +285,7 @@
         <div class="row">
           <button class="btn dark" id="newMatch" type="button">Match baru</button>
           <button class="btn" id="skip" type="button">Lewati fase</button>
+          <button class="btn" id="pause" type="button">Jeda</button>
           <a class="btn" id="overlayLink" href="/overlay" target="_blank" rel="noopener">Buka overlay</a>
         </div>
         <div class="row" style="margin-top:8px">
@@ -289,7 +310,7 @@ const $ = (id) => document.getElementById(id);
 const PHASE = { idle: 'Menunggu', prep: 'Persiapan', vote: 'Vote dibuka!', result: 'Hasil ronde', ranking: 'Peringkat match' };
 let ws, game = null, liveState = null, settings = {};
 let serverOffset = 0;
-let cardsKey = '', rankingKey = '';
+let cardsKey = '', rankingKey = '', feedKey = '';
 let connectedOnce = false;
 
 function renderSettings(values, keepFocus = false) {
@@ -381,7 +402,7 @@ function renderLive() {
 
 function secondsLeft() {
   if (!game?.phaseEndsAt) return null;
-  return Math.max(0, Math.ceil((game.phaseEndsAt - (Date.now() + serverOffset)) / 1000));
+  return Math.max(0, Math.ceil((game.phaseEndsAt - (game.paused ? Number(game.now) : Date.now() + serverOffset)) / 1000));
 }
 
 function renderTimer() {
@@ -450,6 +471,28 @@ function renderRanking() {
   }
 }
 
+
+function renderFeed() {
+  const list = game.feed || [];
+  const key = list.map((f) => `${f.at}:${f.kind}:${f.text}`).join('|');
+  if (key === feedKey) return;
+  feedKey = key;
+  const wrap = $('feed');
+  wrap.replaceChildren();
+  if (!list.length) {
+    const d = document.createElement('div'); d.className = 'empty'; d.textContent = 'Belum ada kejadian'; wrap.append(d);
+    return;
+  }
+  const TAG = { vote: 'Vote', duplicate: 'Ganda', invalid: 'Salah', info: 'Info' };
+  for (const f of list) {
+    const row = document.createElement('div');
+    row.className = `feed-row ${f.kind || 'info'}`;
+    const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = TAG[f.kind] || 'Info';
+    const txt = document.createElement('span'); txt.className = 'txt'; txt.textContent = f.text;
+    row.append(tag, txt); wrap.append(row);
+  }
+}
+
 function render(first) {
   renderLive();
   if (!game) {
@@ -462,10 +505,15 @@ function render(first) {
   renderTimer();
   renderCards();
   renderRanking();
+  renderFeed();
+  $('statPoints').textContent = String(game.totalPoints || 0);
+  $('statVotes').textContent = String(game.totalVotes || 0);
+  $('statVoters').textContent = String(game.voterCount || 0);
   const inVote = game.phase === 'vote';
   document.querySelectorAll('[data-test]').forEach((b) => { b.disabled = !inVote || Boolean(game.gifts?.[b.dataset.test]?.used); });
   $('newMatch').disabled = false;
   $('skip').disabled = false;
+  $('pause').textContent = game.paused ? 'Lanjutkan' : (game.phase === 'idle' ? 'Mulai' : 'Jeda');
   $('hint').textContent = inVote ? 'Tes masuk lewat jalur yang sama dengan penonton asli: vote, Rose, dan Finger Heart.' : 'Tes hanya aktif saat fase vote. Game terus berjalan walau panel ini ditutup.';
   const gifts = Object.values(game.gifts || {}).map((g) => `${g.label}${g.used ? ' (terpakai ronde ini)' : ''}`).join(' · ');
   if (gifts) $('hint').textContent += ` Gift: ${gifts}.`;
@@ -483,6 +531,11 @@ $('connectForm').addEventListener('submit', (e) => {
 $('disconnect').onclick = () => { send({ type: 'disconnect' }); log('Koneksi TikTok diputus.'); };
 $('newMatch').onclick = () => { send({ type: 'gameControl', action: 'newMatch' }); log('Match baru dimulai.'); };
 $('skip').onclick = () => { send({ type: 'gameControl', action: 'skip' }); log('Fase dilewati.'); };
+$('pause').onclick = () => {
+  const action = game?.phase === 'idle' ? 'start' : game?.paused ? 'resume' : 'pause';
+  send({ type: 'gameControl', action });
+  log(action === 'start' ? 'Game dimulai.' : action === 'resume' ? 'Game dilanjutkan.' : 'Game dijeda.');
+};
 document.querySelectorAll('[data-test]').forEach((b) => { b.onclick = () => { send({ type: 'gameTest', kind: b.dataset.test, n: 5 }); log(`Tes: ${b.textContent}`); }; });
 setInterval(() => { if (game) { renderTimer(); } }, 250);
 connect();

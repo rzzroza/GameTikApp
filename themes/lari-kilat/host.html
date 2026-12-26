@@ -294,6 +294,7 @@
         <div class="row">
           <button class="btn dark" id="newMatch" type="button">Larian baru</button>
           <button class="btn" id="skip" type="button">Lewati fase</button>
+          <button class="btn" id="pause" type="button">Jeda</button>
           <a class="btn" id="overlayLink" href="/overlay" target="_blank" rel="noopener">Buka overlay</a>
         </div>
         <div class="row" style="margin-top:8px">
@@ -412,7 +413,7 @@ function renderLive() {
 
 function secondsLeft() {
   if (!game?.phaseEndsAt) return null;
-  return Math.max(0, Math.ceil((game.phaseEndsAt - (Date.now() + serverOffset)) / 1000));
+  return Math.max(0, Math.ceil((game.phaseEndsAt - (game.paused ? Number(game.now) : Date.now() + serverOffset)) / 1000));
 }
 
 function renderTimer() {
@@ -504,6 +505,7 @@ function render(first) {
   document.querySelectorAll('[data-test]').forEach((b) => { b.disabled = !inRun; });
   $('newMatch').disabled = false;
   $('skip').disabled = false;
+  $('pause').textContent = game.paused ? 'Lanjutkan' : (game.phase === 'idle' ? 'Mulai' : 'Jeda');
   $('hint').textContent = inRun ? 'Tes masuk lewat jalur yang sama dengan penonton asli: komentar, Rose, Finger Heart, dan hadiah besar.' : 'Tes hanya aktif saat larian berjalan. Lintasan terus jalan walau panel ini ditutup.';
   if (first) log('Panel siap.');
 }
@@ -519,6 +521,11 @@ $('connectForm').addEventListener('submit', (e) => {
 $('disconnect').onclick = () => { send({ type: 'disconnect' }); log('Koneksi TikTok diputus.'); };
 $('newMatch').onclick = () => { send({ type: 'gameControl', action: 'newMatch' }); log('Larian baru dimulai.'); };
 $('skip').onclick = () => { send({ type: 'gameControl', action: 'skip' }); log('Fase dilewati.'); };
+$('pause').onclick = () => {
+  const action = game?.phase === 'idle' ? 'start' : game?.paused ? 'resume' : 'pause';
+  send({ type: 'gameControl', action });
+  log(action === 'start' ? 'Game dimulai.' : action === 'resume' ? 'Game dilanjutkan.' : 'Game dijeda.');
+};
 document.querySelectorAll('[data-test]').forEach((b) => { b.onclick = () => { send({ type: 'gameTest', kind: b.dataset.test, n: 5 }); log(`Tes: ${b.textContent}`); }; });
 setInterval(() => { if (game) renderTimer(); }, 250);
 connect();

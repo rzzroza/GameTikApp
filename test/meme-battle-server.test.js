@@ -1,0 +1,106 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function connect(port, role) {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+  const msgs = [];
+  const waiters = [];
+  ws.addEventListener('message', (m) => {
+    const msg = JSON.parse(m.data);
+    msgs.push(msg);
+    for (const w of [...waiters]) if (w.test(msg)) { waiters.splice(waiters.indexOf(w), 1); w.resolve(msg); }
+  });
+  await new Promise((res, rej) => { ws.addEventListener('open', res, { once: true }); ws.addEventListener('error', rej, { once: true }); });
+  ws.send(JSON.stringify({ type: 'hello', role }));
+  const next = (testFn, ms = 4000) => new Promise((resolve, reject) => {
+    const found = msgs.find(testFn);
+    if (found) return resolve(found);
+    const w = { test: testFn, resolve };
+    waiters.push(w);
+    setTimeout(() => { const i = waiters.indexOf(w); if (i >= 0) waiters.splice(i, 1); reject(new Error('timeout waiting for ws message')); }, ms);
+  });
+  return { ws, msgs, next, send: (m) => ws.send(JSON.stringify(m)) };
+}
+
+test('server: autopilot meme-battle via WebSocket, host panel at /, overlay state on reload', async () => {
+  const port = 4000 + Math.floor(Math.random() * 2000);
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mb-data-'));
+  const child = spawn(process.execPath, ['src/server.js'], {
+    cwd: ROOT, env: { ...process.env, PORT: String(port), KIT_DATA_DIR: dataDir }, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let out = '';
+  child.stdout.on('data', (d) => { out += d; });
+  child.stderr.on('data', (d) => { out += d; });
+  try {
+    let health = null;
+    for (let i = 0; i < 60 && !health; i++) {
+      await wait(100);
+      try { health = await fetch(`http://127.0.0.1:${port}/api/health`).then((r) => r.json()); } catch {}
+    }
+    assert.ok(health, `server did not start:\n${out}`);
+    assert.equal(health.theme, 'meme-battle');
+
+    const overlay = await connect(port, 'overlay');
+    const init = await overlay.next((m) => m.type === 'init');
+    assert.ok(init.game, 'init includes game state');
+    assert.equal(init.game.cards.length, 4);
+    assert.equal(init.game.rounds, 3);
+    assert.ok(['prep', 'vote', 'result'].includes(init.game.phase));
+
+    const control = await connect(port, 'control');
+    await control.next((m) => m.type === 'init');
+    control.send({ type: 'gameControl', action: 'newMatch' });
+    const prep = await overlay.next((m) => m.type === 'game' && m.state.phase === 'prep' && m.state.round === 1);
+    assert.equal(prep.state.cards.length, 4);
+    control.send({ type: 'gameControl', action: 'skip' });
+    const vote = await overlay.next((m) => m.type === 'game' && m.state.phase === 'vote');
+    assert.ok(vote.state.phaseEndsAt > vote.state.now);
+
+    control.send({ type: 'gameTest', kind: 'votes', n: 3 });
+    const voted = await overlay.next((m) => m.type === 'game' && m.state.totalVotes === 3);
+    assert.equal(voted.state.voterCount, 3);
+
+    control.send({ type: 'gameTest', kind: 'fingerHeart' });
+    const five = await overlay.next((m) => m.type === 'game' && m.state.cards.length === 5);
+    assert.equal(five.state.totalVotes, 3, 'finger heart keeps votes');
+
+    control.send({ type: 'gameTest', kind: 'rose' });
+    const reset = await overlay.next((m) => m.type === 'game' && m.state.usedGifts.shuffle === true);
+    assert.equal(reset.state.cards.length, 4);
+    assert.equal(reset.state.totalVotes, 0);
+
+    // a freshly loaded overlay rebuilds the same state from the server
+    const overlay2 = await connect(port, 'overlay');
+    const init2 = await overlay2.next((m) => m.type === 'init');
+    assert.equal(init2.game.phase, 'vote');
+    assert.equal(init2.game.usedGifts.shuffle, true);
+    assert.equal(init2.game.cards.length, 4);
+
+    const host = await fetch(`http://127.0.0.1:${port}/`);
+    assert.equal(host.status, 200);
+    const html = await host.text();
+    assert.match(html, /Meme Battle/i);
+    assert.match(html, /lang="id"/);
+    const ctrl = await fetch(`http://127.0.0.1:${port}/control/`, { redirect: 'manual' });
+    assert.ok([301, 302, 303, 307, 308].includes(ctrl.status));
+    assert.equal(ctrl.headers.get('location'), '/');
+    const ov = await fetch(`http://127.0.0.1:${port}/overlay`, { redirect: 'manual' });
+    assert.equal(ov.status, 302);
+    assert.match(ov.headers.get('location'), /^\/themes\/meme-battle\//);
+
+    overlay.ws.close(); overlay2.ws.close(); control.ws.close();
+  } finally {
+    child.kill('SIGTERM');
+    await wait(200);
+    try { child.kill('SIGKILL'); } catch {}
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});

@@ -1,10 +1,10 @@
 {
   "host": "127.0.0.1",
   "port": 3939,
-  "theme": "template",
-  "provider": "auto",
+  "theme": "meme-battle",
+  "provider": "connector",
   "tiktokUsername": "",
-  "autoConnect": false,
+  "autoConnect": true,
   "tikfinityUrl": "ws://127.0.0.1:21213/",
   "signApiKey": "",
   "maxJoinsPerSecond": 15,

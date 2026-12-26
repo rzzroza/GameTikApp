@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meme Battle — Panel Host</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b1020; --panel:#151c33; --line:#2a3558; --text:#f1f5ff; --muted:#94a3b8; --accent:#ffd166; --ok:#34d399; --warn:#fb7185; --btn:#2b3a66; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:radial-gradient(1200px 600px at 50% -10%, #1d2a52, var(--bg)); color:var(--text); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding:18px 20px 8px; text-align:center; }
+  h1 { margin:0; font-size: clamp(24px, 5vw, 36px); letter-spacing:.5px; }
+  h1 span { color: var(--accent); }
+  .sub { color:var(--muted); font-size:14px; margin-top:4px; }
+  main { max-width:1100px; margin:0 auto; padding:12px 16px 40px; display:grid; gap:14px; grid-template-columns: 1fr; }
+  @media (min-width: 900px) { main { grid-template-columns: 1.1fr .9fr; align-items:start; } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:16px; }
+  h2 { margin:0 0 10px; font-size:17px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  input { flex:1 1 180px; min-width:0; background:#0d1428; border:1px solid var(--line); color:var(--text); padding:11px 12px; border-radius:10px; font-size:16px; }
+  button, a.btn { appearance:none; border:1px solid var(--line); background:var(--btn); color:var(--text); padding:11px 14px; border-radius:10px; font-size:15px; font-weight:600; cursor:pointer; text-decoration:none; display:inline-block; }
+  button.primary { background:linear-gradient(180deg,#ffd166,#f59e0b); color:#1a1300; border-color:#b7791f; }
+  button.ghost { background:transparent; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .pill { display:inline-flex; align-items:center; gap:8px; font-size:14px; color:var(--muted); }
+  .dot { width:10px; height:10px; border-radius:50%; background:#64748b; }
+  .dot.connected { background:var(--ok); box-shadow:0 0 10px var(--ok); }
+  .dot.connecting, .dot.reconnecting { background:#fbbf24; }
+  .big { font-size: clamp(20px, 4vw, 28px); font-weight:800; color:var(--accent); }
+  .meta { color:var(--muted); font-size:14px; margin-top:4px; line-height:1.5; }
+  .cards { display:grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap:8px; margin-top:10px; }
+  .card { background:#0d1428; border:2px solid var(--line); border-radius:12px; padding:10px; text-align:center; font-size:14px; }
+  .card b { display:block; font-size:22px; margin-bottom:4px; }
+  .card .v { color:var(--accent); font-weight:800; margin-top:4px; }
+  .card.win { border-color:var(--ok); box-shadow:0 0 16px rgba(52,211,153,.35); }
+  .score { display:grid; gap:6px; margin-top:8px; }
+  .score div { display:flex; justify-content:space-between; gap:8px; background:#0d1428; padding:8px 10px; border-radius:8px; font-size:14px; }
+  .score .p { color:var(--accent); font-weight:800; }
+  #log { font:13px/1.5 ui-monospace, monospace; color:var(--muted); max-height:120px; overflow:auto; white-space:pre-wrap; }
+  footer { text-align:center; color:var(--muted); font-size:12px; padding:0 16px 24px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎭 Meme <span>Battle</span></h1>
+  <div class="sub">Game autopilot untuk TikTok LIVE · panel host Bahasa Indonesia</div>
+</header>
+<main>
+  <div>
+    <section>
+      <h2>Status game</h2>
+      <div class="big" id="phase">Menghubungkan…</div>
+      <div class="meta" id="meta"></div>
+      <div class="cards" id="cards"></div>
+    </section>
+    <section>
+      <h2>Peringkat match ini</h2>
+      <div class="score" id="score"><div><span>Belum ada poin</span></div></div>
+    </section>
+  </div>
+  <div>
+    <section>
+      <h2>Koneksi TikTok LIVE</h2>
+      <div class="row">
+        <input id="username" placeholder="Username TikTok (tanpa @)" autocomplete="off" spellcheck="false">
+        <button class="primary" id="connect">Sambung</button>
+        <button class="ghost" id="disconnect">Putus</button>
+      </div>
+      <div class="meta" style="margin-top:10px"><span class="pill"><span class="dot" id="dot"></span><span id="live">Belum tersambung</span></span></div>
+      <div class="meta">Konektor langsung, tanpa key. Isi username sekali; server menyimpan &amp; menyambung ulang otomatis.</div>
+    </section>
+    <section>
+      <h2>Kontrol &amp; tes</h2>
+      <div class="row">
+        <button id="newMatch">Match baru</button>
+        <button id="skip">Lewati fase</button>
+        <a class="btn" id="overlayLink" href="/overlay" target="_blank" rel="noopener">Buka overlay</a>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button data-test="votes">Tes 5 vote</button>
+        <button data-test="rose">Tes Rose</button>
+        <button data-test="fingerHeart">Tes Finger Heart</button>
+      </div>
+      <div class="meta" id="hint">Tes hanya berlaku saat fase vote. Rose mengganti semua kartu &amp; ulang 20 detik; Finger Heart menambah kartu ke-5.</div>
+    </section>
+    <section>
+      <h2>Aktivitas</h2>
+      <div id="log"></div>
+    </section>
+  </div>
+</main>
+<footer>Game berjalan sendiri 24 jam selama server hidup: persiapan → vote 20 dtk → hasil → 3 ronde → peringkat → match baru.</footer>
+<script>
+const $ = (id) => document.getElementById(id);
+const PHASE = { idle:'Menunggu', prep:'Persiapan…', vote:'Vote dibuka!', result:'Hasil ronde', ranking:'Peringkat match' };
+let ws, game = null, theme = null, state = null;
+let serverOffset = 0;
+function log(text) {
+  const el = $('log');
+  const line = document.createElement('div');
+  line.textContent = `${new Date().toLocaleTimeString('id-ID')} · ${text}`;
+  el.prepend(line);
+  while (el.children.length > 30) el.lastChild.remove();
+}
+function connect() {
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', role: 'control' }));
+  ws.onclose = () => { log('Koneksi ke server terputus, mencoba lagi…'); setTimeout(connect, 1500); };
+  ws.onmessage = (m) => {
+    let msg; try { msg = JSON.parse(m.data); } catch { return; }
+    if (msg.type === 'init') {
+      theme = msg.theme; state = msg.state; game = msg.game;
+      if (!msg.config?.tiktokUsername) $('username').focus();
+      else $('username').value = msg.config.tiktokUsername;
+      log(`Terhubung ke server. Theme: ${msg.theme?.name || '-'}`);
+      render();
+    } else if (msg.type === 'game') { game = msg.state; render(); }
+    else if (msg.type === 'state') { state = msg; renderLive(); }
+    else if (msg.type === 'error') log(`Gagal: ${msg.message}`);
+  };
+}
+function renderLive() {
+  const live = state?.live || {};
+  const labels = { idle:'Belum tersambung', connecting:'Menyambung…', reconnecting:'Menyambung ulang…', connected:'Tersambung' };
+  let text = labels[live.state] || live.state || 'Belum tersambung';
+  if (live.message) text += ` · ${live.message}`;
+  if (state?.demo) text += ' · simulasi';
+  $('live').textContent = text;
+  $('dot').className = 'dot ' + (live.state || 'idle');
+}
+function render() {
+  renderLive();
+  if (!game) { $('phase').textContent = 'Game tidak aktif'; $('meta').textContent = 'Pastikan theme meme-battle punya content/game.json.'; return; }
+  $('phase').textContent = `${PHASE[game.phase] || game.phase} · Ronde ${game.round}/${game.rounds}`;
+  const left = game.phaseEndsAt ? Math.max(0, Math.ceil((game.phaseEndsAt - Date.now()) / 1000)) : null;
+  const status = game.phase === 'vote' ? `Vote: ${game.totalVotes} suara dari ${game.voterCount} orang` : game.phase === 'result' ? (game.lastResult?.noVotes ? 'Tidak ada suara ronde ini.' : `Menang: ${(game.lastResult?.cards || []).filter(c => c.winner).map(c => c.text).join(' & ')}`) : game.phase === 'ranking' ? 'Match selesai — peringkat ditampilkan.' : 'Siapkan komentar penonton…';
+  $('meta').textContent = `Match #${game.matchNo}${left != null ? ` · ${left} dtk` : ''} · ${status}`;
+  $('cards').replaceChildren(...(game.cards || []).map((c, i) => {
+    const d = document.createElement('div');
+    d.className = 'card' + ((game.lastResult?.cards?.[i]?.winner && game.phase === 'result') ? ' win' : '');
+    const b = document.createElement('b'); b.textContent = c.emoji || '🃏';
+    const t = document.createElement('div'); t.textContent = `${i + 1}. ${c.text || ''}`;
+    const v = document.createElement('div'); v.className = 'v'; v.textContent = `${c.votes ?? 0} suara`;
+    d.append(b, t, v);
+    return d;
+  }));
+  const score = $('score'); score.replaceChildren();
+  const list = game.lastRanking || [];
+  if (!list.length) { const d = document.createElement('div'); d.textContent = 'Belum ada poin'; score.append(d); }
+  for (const p of list.slice(0, 10)) {
+    const d = document.createElement('div');
+    const n = document.createElement('span'); n.textContent = `#${p.rank} ${p.name}`;
+    const v = document.createElement('span'); v.className = 'p'; v.textContent = `${p.points} poin`;
+    d.append(n, v); score.append(d);
+  }
+  const inVote = game.phase === 'vote';
+  document.querySelectorAll('[data-test="rose"],[data-test="fingerHeart"]').forEach((b) => { b.disabled = !inVote || Boolean(game.gifts?.[b.dataset.test]?.used); });
+  $('hint').textContent = inVote ? 'Fase vote: tes vote, Rose, atau Finger Heart lewat jalur yang sama dengan penonton asli.' : 'Tes hanya berlaku saat fase vote. Game terus berjalan sendiri walau panel ini ditutup.';
+  const gifts = Object.values(game.gifts || {}).map(g => `${g.label}${g.used ? ' (terpakai ronde ini)' : ''}`).join(' · ');
+  if (gifts) $('hint').textContent += ` Gift: ${gifts}.`;
+}
+const send = (m) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
+$('connect').onclick = () => {
+  const username = $('username').value.trim().replace(/^@/, '');
+  if (!username) { log('Isi username TikTok dulu.'); return; }
+  send({ type: 'connect', username, provider: 'connector' });
+  log(`Menyambung ke @${username}…`);
+};
+$('disconnect').onclick = () => { send({ type: 'disconnect' }); log('Koneksi TikTok diputus.'); };
+$('newMatch').onclick = () => { send({ type: 'gameControl', action: 'newMatch' }); log('Match baru dimulai.'); };
+$('skip').onclick = () => { send({ type: 'gameControl', action: 'skip' }); log('Fase dilewati.'); };
+document.querySelectorAll('[data-test]').forEach((b) => { b.onclick = () => { send({ type: 'gameTest', kind: b.dataset.test, n: 5 }); log(`Tes ${b.textContent}`); }; });
+setInterval(() => { if (game) render(); }, 500);
+connect();
+</script>
+</body>
+</html>

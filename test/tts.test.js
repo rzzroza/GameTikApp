@@ -44,3 +44,9 @@ test('tts: only Indonesian voices are allowed', async () => {
   assert.ok(VOICES.includes('id-ID-GadisNeural'));
   assert.ok(VOICES.includes('id-ID-ArdiNeural'));
 });
+
+test('voice lines for meme-battle TTS are Indonesian and present in theme.json', async () => {
+  const theme = JSON.parse((await import('node:fs')).readFileSync(new URL('../themes/meme-battle/theme.json', import.meta.url), 'utf8'));
+  assert.equal(theme.voice.voice, 'id-ID-GadisNeural');
+  assert.ok(!/vi-VN/.test(JSON.stringify(theme)));
+});

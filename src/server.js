@@ -15,6 +15,7 @@ import { listThemes, loadTheme, settingValues } from './themes.js';
 import { createVoice, fill } from './core/voice.js';
 import { createTTS } from './core/tts.js';
 import { createDraws } from './core/draws.js';
+import { createMemeBattle, loadMemeBattleContent } from './core/meme-battle.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // A project repo (e.g. one live channel) can use this kit while keeping its themes + data elsewhere:
@@ -35,6 +36,7 @@ const HOSTS = [].concat(process.env.HOST || config.host || '127.0.0.1').flatMap(
 
 // ---------- Theme, rules, session ----------
 let theme, rules, session, engine, themeSettings;
+let game = null, gameTimer = null;
 let periodicTimer = null;
 let periodicIdx = 0;
 let promptTimer = null; let promptIdx = 0; let lastPromptAt = 0; let lastChatAt = 0;
@@ -50,7 +52,7 @@ const tts = createTTS({
 
 /** Speak a line in the theme's voice (if enabled). */
 // Draw readings, gifts, titles and goals jump the queue; greetings for joiners and chat read-outs play only when idle
-const PRIORITY = new Set(['draw', 'gift', 'title', 'goal']);
+const PRIORITY = new Set(['draw', 'gift', 'title', 'goal', 'game']);
 const LOW = new Set(['join', 'chat', 'like', 'member']);
 const CACHED = new Set(['draw', 'prompt', 'periodic']); // fixed lines: pre-synthesized, played instantly next time
 function speak(text, meta = {}) {
@@ -87,6 +89,7 @@ function emitEvent(ev) {
   // chat commands with a draw: the server draws so the overlay and the voice share one result
   if (ev.kind === 'command' && typeof ev.draw === 'string') { const d = draws.pick(theme.draws, ev.draw, ev.user?.id || ''); if (d) ev.draw = d; else delete ev.draw; }
   broadcast({ type: 'event', ev });
+  game?.ingest(ev);
   if (!ev.test) speak(voice.line(theme.voice, ev), { for: ev.user?.id || '', about: ev.draw ? 'draw' : ev.kind });
 }
 const rulesFile = (id) => path.join(DATA, `rules-${id}.json`);
@@ -114,6 +117,18 @@ function activate(themeId) {
     onChange: () => pushState(),
     maxJoinsPerSecond: config.maxJoinsPerSecond || 15,
   });
+  game?.destroy();
+  game = null;
+  try {
+    if (fs.existsSync(path.join(theme.dir, 'content', 'game.json'))) {
+      game = createMemeBattle({
+        ...loadMemeBattleContent(theme.dir),
+        onChange: () => pushGame(),
+        onSpeak: (text, meta) => { if (!meta?.silent) speak(text, { about: meta?.about || 'game' }); },
+      });
+      game.start(); // autopilot: runs without a host
+    }
+  } catch (err) { console.warn('[meme-battle] gagal memuat game:', err.message); game = null; }
   console.log(`[theme] ${theme.name} (${theme.id})`);
   schedulePeriodic();
   schedulePrompts();
@@ -196,7 +211,11 @@ const server = http.createServer((req, res) => {
   if (!hostOk(req.headers.host)) return res.writeHead(403).end('Forbidden host');
   const url = new URL(req.url, 'http://x');
   const p = decodeURIComponent(url.pathname);
-  if (p === '/') return res.writeHead(302, { Location: '/control/' }).end();
+  const hasHost = () => fs.existsSync(path.join(theme.dir, 'host.html'));
+  if (p === '/' || p === '/index.html') {
+    if (hasHost()) return serveFile(res, theme.dir, 'host.html');
+    return res.writeHead(302, { Location: '/control/' }).end();
+  }
   if (p === '/overlay' || p === '/overlay/') return res.writeHead(302, { Location: `/themes/${theme.id}/${url.search}` }).end();
   if (p === '/api/health') return json(res, { status: 'ok', app: 'tiktok-live-kit', theme: theme.id, live: manager.status.state });
   if (p === '/api/export.csv') {
@@ -215,6 +234,10 @@ const server = http.createServer((req, res) => {
   // Three.js cho theme 3D (scene.json "renderer": "3d"): /vendor/three/three.module.js, /vendor/three/addons/... (examples/jsm)
   if (p.startsWith('/vendor/three/addons/')) return serveFile(res, path.join(ROOT, 'node_modules', 'three', 'examples', 'jsm'), p.slice(21));
   if (p.startsWith('/vendor/three/')) return serveFile(res, path.join(ROOT, 'node_modules', 'three', 'build'), p.slice(14));
+  if (p === '/control' || p === '/control/') {
+    if (hasHost()) return res.writeHead(302, { Location: '/' }).end();
+    return serveFile(res, path.join(ROOT, 'public', 'control'), 'index.html');
+  }
   if (p.startsWith('/control/')) return serveFile(res, path.join(ROOT, 'public', 'control'), p.slice(9) || 'index.html');
   if (p.startsWith('/sdk/')) return serveFile(res, path.join(ROOT, 'public', 'sdk'), p.slice(5));
   if (p.startsWith('/themes/')) {
@@ -255,6 +278,10 @@ function stateMsg() {
     lastEventAgo: engine.lastEventAt ? Date.now() - engine.lastEventAt : null,
   };
 }
+function pushGame() {
+  if (gameTimer) return;
+  gameTimer = setTimeout(() => { gameTimer = null; broadcast({ type: 'game', state: game?.state() || null }); }, 80);
+}
 function pushState() {
   if (stateTimer) return;
   stateTimer = setTimeout(() => { stateTimer = null; broadcast(stateMsg()); }, 250);
@@ -269,7 +296,7 @@ const publicTheme = () => ({
 const guideData = () => ({ rules, gifts: catalog.list().map((g) => ({ id: g.id, name: g.name, coins: g.coins, image: g.image })) });
 
 function init(ws) {
-  const base = { type: 'init', theme: publicTheme(), state: stateMsg(), settings: themeSettings };
+  const base = { type: 'init', theme: publicTheme(), state: stateMsg(), settings: themeSettings, game: game?.state() || null };
   if (ws.role === 'control') send(ws, { ...base, rules, gifts: catalog.list(), presetGifts: demo.gifts.map((g) => ({ id: g.id, name: g.name, coins: g.unitCoins, image: '' })), themes: listThemes(THEME_DIRS).map(({ dir, ...t }) => t), config: { provider: config.provider || 'auto', tiktokUsername: config.tiktokUsername || '', tikfinityUrl: config.tikfinityUrl } });
   else send(ws, { ...base, players: session.active(config.snapshotPlayers || 300), guide: guideData() });
 }
@@ -299,6 +326,32 @@ const CONTROL = {
     speak(voice.line(theme.voice, { ...ev, test: false }), { for: p.id });
   },
   reset() { session.reset(); engine.reset(); broadcast({ type: 'reset' }); pushState(); },
+  gameControl(m) {
+    if (!game) return;
+    if (m.action === 'newMatch') game.newMatch();
+    else if (m.action === 'skip') game.skipPhase();
+  },
+  gameTest(m) {
+    if (!game) return;
+    const tag = Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
+    const cards = game.state().cards;
+    if (m.kind === 'votes') {
+      const n = Math.max(1, Math.min(30, Number(m.n) || 5));
+      for (let i = 0; i < n; i++) {
+        const user = { id: `tes-${tag}-${i}`, uniqueId: `tes-${tag}-${i}`, name: `Penonton Tes ${i + 1}`, avatar: '' };
+        engine.ingest({ kind: 'chat', user, text: String((i % Math.max(1, cards.length)) + 1) }, { simulated: true });
+      }
+      return;
+    }
+    if (m.kind === 'rose' || m.kind === 'fingerHeart') {
+      const isRose = m.kind === 'rose';
+      const gift = isRose
+        ? { id: '5655', name: 'Rose', unitCoins: 1, streakable: false, repeatCount: 1, repeatEnd: true, groupId: '', image: '' }
+        : { id: '5487', name: 'Finger Heart', unitCoins: 5, streakable: false, repeatCount: 1, repeatEnd: true, groupId: '', image: '' };
+      const user = { id: `tes-gift-${tag}`, uniqueId: `tes-gift-${tag}`, name: `Pengirim ${isRose ? 'Rose' : 'Finger Heart'}`, avatar: '' };
+      engine.ingest({ kind: 'gift', user, gift }, { simulated: true });
+    }
+  },
   saveRules(m) {
     rules = sanitizeRules(m.rules, theme.actions.map((a) => a.id));
     fs.mkdirSync(DATA, { recursive: true });
@@ -379,6 +432,7 @@ server.listen(PORT, HOSTS[0], () => {
   console.log(`  - Bảng điều khiển: http://localhost:${PORT}/`);
   console.log(`  - Overlay (OBS Browser source, ${theme.width}x${theme.height}): http://localhost:${PORT}/overlay\n`);
   if (config.autoConnect && (config.tiktokUsername || config.provider === 'tikfinity')) manager.connect(config.tiktokUsername, config.provider);
+  else if (config.autoConnect) console.log('  - Live TikTok: isi username di panel host (/) untuk mulai menerima komentar & gift.');
 });
 
 async function shutdown() {

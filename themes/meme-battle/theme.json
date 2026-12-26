@@ -1,0 +1,59 @@
+{
+  "name": "Meme Battle",
+  "description": "Game voting meme autopilot untuk TikTok LIVE: 1 situasi lucu + 4 kartu, vote komentar 1-4, 3 ronde per match, gift Rose dan Finger Heart bisa di-custom di content/game.json.",
+  "width": 1080,
+  "height": 1920,
+  "actions": [
+    { "id": "default", "label": "Efek kecil", "steps": [] },
+    { "id": "shuffle", "label": "Rose (ganti kartu)", "steps": [] },
+    { "id": "extraCard", "label": "Finger Heart (kartu ke-5)", "steps": [] }
+  ],
+  "rules": {
+    "joinMode": "all",
+    "joinKeywords": ["assalamualaikum", "halo", "hai"],
+    "bigGiftCoins": 100,
+    "giftTiers": [{ "minCoins": 1, "action": "default", "label": "Gift" }],
+    "giftOverrides": [
+      { "giftId": "5655", "names": ["Rose", "Mawar"], "action": "shuffle", "label": "Rose: ganti semua kartu & ulang vote" },
+      { "giftId": "5487", "names": ["Finger Heart"], "action": "extraCard", "label": "Finger Heart: tambah kartu ke-5" }
+    ],
+    "chatCommands": []
+  },
+  "characters": [],
+  "animations": {},
+  "npcs": [],
+  "titles": [],
+  "goals": [],
+  "voice": {
+    "enabled": true,
+    "voice": "id-ID-GadisNeural",
+    "giftMinCoins": 1,
+    "gift": [],
+    "bigGift": [],
+    "join": [],
+    "chat": [],
+    "follow": [],
+    "title": [],
+    "goal": [],
+    "draw": [],
+    "cooldown": { "join": 20000, "chat": 15000 },
+    "delay": {},
+    "fallbackWords": []
+  },
+  "periodic": { "everyMinutes": 4, "quietSeconds": 20, "title": "INFO", "items": [] },
+  "prompts": { "everySeconds": 90, "quietSeconds": 25, "items": [] },
+  "hud": {
+    "title": false,
+    "counters": false,
+    "giftCard": false,
+    "tiers": false,
+    "board": false,
+    "ticker": false,
+    "goal": false,
+    "guide": false
+  },
+  "colors": {},
+  "sounds": {},
+  "text": {},
+  "reactions": {}
+}

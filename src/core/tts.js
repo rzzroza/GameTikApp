@@ -1,6 +1,6 @@
-// Vietnamese text-to-speech via Microsoft Edge's read-aloud service (msedge-tts, free, needs internet).
+// Indonesian text-to-speech (theme language: id-ID only) via Microsoft Edge's read-aloud service (msedge-tts, free, needs internet).
 // The service is unofficial and flaky: retry a few times; if the theme sets voice.fallback = "local", a hard failure
-// falls back to Windows' built-in Vietnamese voice (Microsoft An, more robotic but works offline).
+// falls back to Windows' built-in Indonesian voice (robotic but works offline).
 // Bounded queue; important lines (priority) jump to the front, minor lines (low) are dropped when backed up.
 // Repeated lines (draw readings...) are cached in cacheDir: played instantly next time without waiting on the service. warm() pre-synthesizes in the background.
 
@@ -11,7 +11,7 @@ import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 
-export const VOICES = ['vi-VN-HoaiMyNeural', 'vi-VN-NamMinhNeural'];
+export const VOICES = ['id-ID-GadisNeural', 'id-ID-ArdiNeural'];
 const escXml = (s) => String(s).replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]));
 const psQuote = (s) => `'${String(s).replace(/'/g, "''")}'`;
 const PWSH = process.env.KIT_PWSH || 'pwsh';
@@ -66,7 +66,7 @@ export function createTTS({ dir, cacheDir, onReady, onError, maxQueue = 12, keep
     } finally { try { tts.close(); } catch {} }
   }
 
-  // Vietnamese voice built into Windows (System.Speech), output to a WAV file
+  // Indonesian voice built into Windows (System.Speech), output to a WAV file
   function localSynth(text) {
     return new Promise((resolve, reject) => {
       const base = path.join(os.tmpdir(), `kit-tts-${process.pid}-${++seq}`);
@@ -74,7 +74,7 @@ export function createTTS({ dir, cacheDir, onReady, onError, maxQueue = 12, keep
       const ps = [
         'Add-Type -AssemblyName System.Speech',
         '$s = New-Object System.Speech.Synthesis.SpeechSynthesizer',
-        "$v = $s.GetInstalledVoices() | Where-Object { $_.VoiceInfo.Culture.Name -eq 'vi-VN' } | Select-Object -First 1",
+        "$v = $s.GetInstalledVoices() | Where-Object { $_.VoiceInfo.Culture.Name -eq 'id-ID' } | Select-Object -First 1",
         'if (-not $v) { exit 3 }',
         '$s.SelectVoice($v.VoiceInfo.Name)',
         '$s.Rate = -1',
@@ -85,7 +85,7 @@ export function createTTS({ dir, cacheDir, onReady, onError, maxQueue = 12, keep
       // PowerShell 7 (pwsh) also sees OneCore voices such as Microsoft An; Windows PowerShell 5 only sees the old SAPI voices
       execFile(PWSH, ['-NoProfile', '-NonInteractive', '-Command', ps], { timeout: 20000, windowsHide: true }, (err) => {
         try { fs.unlinkSync(`${base}.txt`); } catch {}
-        if (err) return reject(err.code === 3 ? new Error('máy không có giọng tiếng Việt') : err);
+        if (err) return reject(err.code === 3 ? new Error('máy không có giọng tiếng Indonesia') : err);
         try { const buf = fs.readFileSync(`${base}.wav`); fs.unlinkSync(`${base}.wav`); resolve(buf); } catch (e) { reject(e); }
       });
     });

@@ -36,3 +36,11 @@ test('tts: minor lines are dropped while a real line is playing', async () => {
   assert.equal(tts.say('Chào Bình!', { low: true }), false);
   fake.release();
 });
+
+test('tts: only Indonesian voices are allowed', async () => {
+  const { VOICES } = await import('../src/core/tts.js');
+  assert.ok(VOICES.length >= 1);
+  assert.ok(VOICES.every((v) => v.startsWith('id-ID-')), `voices: ${VOICES.join(', ')}`);
+  assert.ok(VOICES.includes('id-ID-GadisNeural'));
+  assert.ok(VOICES.includes('id-ID-ArdiNeural'));
+});

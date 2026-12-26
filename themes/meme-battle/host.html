@@ -3,101 +3,172 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F4E8D7">
 <title>Meme Battle · Panel Host</title>
 <link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
-  :root { color-scheme: dark; --bg:#0b1020; --panel:#151c33; --line:#2a3558; --text:#f1f5ff; --muted:#94a3b8; --accent:#ffd166; --ok:#34d399; --warn:#fb7185; --btn:#2b3a66; }
+  :root {
+    --paper: #F4E8D7;
+    --paper-2: #FFF9EF;
+    --ink: #17131F;
+    --ink-soft: #4C4357;
+    --accent: #FF5B45;
+    --display: 'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, sans-serif;
+    --body: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
   * { box-sizing: border-box; }
-  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
-  body { margin:0; background:radial-gradient(1200px 600px at 50% -10%, #1d2a52, var(--bg)); color:var(--text); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
-  header { padding:18px 20px 8px; text-align:center; }
-  h1 { margin:0; font-size: clamp(24px, 5vw, 36px); letter-spacing:.5px; }
-  h1 span { color: var(--accent); }
-  .sub { color:var(--muted); font-size:14px; margin-top:4px; }
-  main { max-width:1100px; margin:0 auto; padding:12px 16px 40px; display:grid; gap:14px; grid-template-columns: 1fr; }
-  @media (min-width: 900px) { main { grid-template-columns: 1.1fr .9fr; align-items:start; } }
-  section { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:16px; }
-  h2 { margin:0 0 10px; font-size:17px; }
-  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
-  input { flex:1 1 180px; min-width:0; background:#0d1428; border:1px solid var(--line); color:var(--text); padding:11px 12px; border-radius:10px; font-size:16px; }
-  button, a.btn { appearance:none; border:1px solid var(--line); background:var(--btn); color:var(--text); padding:11px 14px; border-radius:10px; font-size:15px; font-weight:600; cursor:pointer; text-decoration:none; display:inline-block; }
-  button.primary { background:linear-gradient(180deg,#ffd166,#f59e0b); color:#1a1300; border-color:#b7791f; }
-  button.ghost { background:transparent; }
-  button:disabled { opacity:.45; cursor:not-allowed; }
-  .pill { display:inline-flex; align-items:center; gap:8px; font-size:14px; color:var(--muted); }
-  .dot { width:10px; height:10px; border-radius:50%; background:#64748b; }
-  .dot.connected { background:var(--ok); box-shadow:0 0 10px var(--ok); }
-  .dot.connecting, .dot.reconnecting { background:#fbbf24; }
-  .big { font-size: clamp(20px, 4vw, 28px); font-weight:800; color:var(--accent); }
-  .meta { color:var(--muted); font-size:14px; margin-top:4px; line-height:1.5; }
-  .cards { display:grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap:8px; margin-top:10px; }
-  .card { background:#0d1428; border:2px solid var(--line); border-radius:12px; padding:10px; text-align:center; font-size:14px; }
-  .card b { display:block; font-size:22px; margin-bottom:4px; }
-  .card .v { color:var(--accent); font-weight:800; margin-top:4px; }
-  .card.win { border-color:var(--ok); box-shadow:0 0 16px rgba(52,211,153,.35); }
-  .score { display:grid; gap:6px; margin-top:8px; }
-  .score div { display:flex; justify-content:space-between; gap:8px; background:#0d1428; padding:8px 10px; border-radius:8px; font-size:14px; }
-  .score .p { color:var(--accent); font-weight:800; }
-  #log { font:13px/1.5 ui-monospace, monospace; color:var(--muted); max-height:120px; overflow:auto; white-space:pre-wrap; }
-  footer { text-align:center; color:var(--muted); font-size:12px; padding:0 16px 24px; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.5; }
+  a { color: inherit; }
+  button, input { font: inherit; }
+  button, a.btn { cursor: pointer; }
+  button:disabled { cursor: not-allowed; opacity: .45; }
+  :focus-visible { outline: 4px solid var(--accent); outline-offset: 2px; }
+
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px 32px; }
+  .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 22px 0 16px; }
+  .brand h1 { margin: 0; font-family: var(--display); font-size: clamp(28px, 6vw, 38px); font-weight: 800; letter-spacing: -.5px; line-height: 1; }
+  .brand h1 span { display: inline-block; background: var(--accent); border: 3px solid var(--ink); border-radius: 8px; box-shadow: 3px 3px 0 var(--ink); padding: 0 8px 2px; transform: rotate(-1.5deg); }
+  .brand p { margin: 8px 0 0; color: var(--ink-soft); font-size: 15px; font-weight: 700; }
+  .conn { display: inline-flex; align-items: center; gap: 10px; background: var(--paper-2); border: 3px solid var(--ink); border-radius: 12px; box-shadow: 4px 4px 0 var(--ink); padding: 10px 14px; font-weight: 800; font-size: 15px; max-width: 100%; }
+  .conn span:last-child { overflow-wrap: anywhere; }
+  .dot { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 3px solid var(--ink); background: var(--paper); }
+  .dot.connected { background: var(--accent); }
+  .dot.connecting, .dot.reconnecting { background: var(--ink); }
+
+  main { display: grid; gap: 16px; grid-template-columns: 1fr; }
+  @media (min-width: 900px) {
+    main { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); align-items: start; }
+    .col { display: grid; gap: 16px; align-content: start; }
+  }
+  .col { display: grid; gap: 16px; }
+  section { background: var(--paper-2); border: 3px solid var(--ink); border-radius: 16px; box-shadow: 5px 5px 0 var(--ink); padding: 18px; min-width: 0; }
+  h2 { margin: 0 0 12px; font-family: var(--display); font-size: 22px; font-weight: 800; line-height: 1.15; }
+
+  .status-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .phase { font-family: var(--display); font-size: clamp(22px, 4.5vw, 30px); font-weight: 800; line-height: 1.1; }
+  .meta { margin-top: 6px; color: var(--ink-soft); font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+  .clock { flex: none; min-width: 78px; text-align: center; background: var(--ink); color: var(--paper); border-radius: 12px; padding: 8px 10px; }
+  .clock b { display: block; font-family: var(--display); font-size: 34px; font-weight: 800; line-height: 1; }
+  .clock span { font-size: 12px; font-weight: 700; }
+  .clock.urgent { background: var(--accent); color: var(--ink); }
+
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  @media (min-width: 560px) { .cards { grid-template-columns: repeat(4, 1fr); } }
+  .card { display: flex; flex-direction: column; gap: 4px; background: var(--paper); border: 3px solid var(--ink); border-radius: 12px; padding: 10px; text-align: center; min-width: 0; }
+  .card .n { font-family: var(--display); font-size: 13px; font-weight: 800; color: var(--ink-soft); }
+  .card .e { font-size: 30px; line-height: 1.1; }
+  .card .t { font-size: 14px; font-weight: 700; line-height: 1.25; }
+  .card .v { margin-top: auto; padding-top: 4px; font-size: 14px; font-weight: 800; }
+  .card.win { background: var(--accent); }
+
+  .score { display: grid; gap: 8px; }
+  .score-row { display: flex; align-items: center; gap: 10px; background: var(--paper); border: 2px solid var(--ink); border-radius: 10px; padding: 8px 10px; font-size: 15px; }
+  .score-row.top1 { background: var(--accent); }
+  .score-row .r { width: 30px; height: 30px; flex: none; display: grid; place-items: center; background: var(--ink); color: var(--paper); border-radius: 8px; font-family: var(--display); font-weight: 800; font-size: 16px; }
+  .score-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+  .score-row .pts { font-weight: 800; white-space: nowrap; }
+  .empty { color: var(--ink-soft); font-weight: 700; font-size: 15px; }
+
+  .field { display: grid; gap: 6px; flex: 1 1 200px; min-width: 0; }
+  .field label { font-size: 14px; font-weight: 800; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+  input { width: 100%; min-height: 48px; background: var(--paper); border: 3px solid var(--ink); border-radius: 12px; color: var(--ink); padding: 10px 12px; font-size: 16px; font-weight: 700; }
+  input::placeholder { color: var(--ink-soft); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; border: 3px solid var(--ink); border-radius: 12px; background: var(--paper); color: var(--ink); padding: 10px 16px; font-size: 15px; font-weight: 800; text-decoration: none; transition: transform .12s ease, box-shadow .12s ease; }
+  .btn:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--ink); }
+  .btn:active:not(:disabled) { transform: translate(1px, 1px); box-shadow: none; }
+  .btn.primary { background: var(--accent); }
+  .btn.dark { background: var(--ink); color: var(--paper); }
+  .btn.dark:hover:not(:disabled) { box-shadow: 3px 3px 0 var(--ink-soft); }
+  .note { margin: 10px 0 0; color: var(--ink-soft); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+
+  .log { max-height: 140px; overflow: auto; font-size: 13px; line-height: 1.55; color: var(--ink-soft); font-weight: 600; overflow-wrap: anywhere; }
+  .log div { padding: 3px 0; border-bottom: 1px dashed rgba(23, 19, 31, .18); }
+  .log div:last-child { border-bottom: 0; }
+
+  footer { max-width: 1120px; margin: 0 auto; padding: 0 16px 28px; color: var(--ink-soft); font-size: 13px; font-weight: 600; text-align: center; }
 </style>
 </head>
 <body>
-<header>
-  <h1>🎭 Meme <span>Battle</span></h1>
-  <div class="sub">Game autopilot untuk TikTok LIVE · panel host Bahasa Indonesia</div>
-</header>
-<main>
-  <div>
-    <section>
-      <h2>Status game</h2>
-      <div class="big" id="phase">Menghubungkan…</div>
-      <div class="meta" id="meta"></div>
-      <div class="cards" id="cards"></div>
-    </section>
-    <section>
-      <h2>Peringkat match ini</h2>
-      <div class="score" id="score"><div><span>Belum ada poin</span></div></div>
-    </section>
-  </div>
-  <div>
-    <section>
-      <h2>Koneksi TikTok LIVE</h2>
-      <div class="row">
-        <label for="username" class="sr">Username TikTok</label>
-        <input id="username" placeholder="Username TikTok (tanpa @)" autocomplete="off" spellcheck="false">
-        <button class="primary" id="connect">Sambung</button>
-        <button class="ghost" id="disconnect">Putus</button>
-      </div>
-      <div class="meta" style="margin-top:10px"><span class="pill"><span class="dot" id="dot"></span><span id="live">Belum tersambung</span></span></div>
-      <div class="meta">Konektor langsung, tanpa key. Isi username sekali; server menyimpan &amp; menyambung ulang otomatis.</div>
-    </section>
-    <section>
-      <h2>Kontrol &amp; tes</h2>
-      <div class="row">
-        <button id="newMatch">Match baru</button>
-        <button id="skip">Lewati fase</button>
-        <a class="btn" id="overlayLink" href="/overlay" target="_blank" rel="noopener">Buka overlay</a>
-      </div>
-      <div class="row" style="margin-top:10px">
-        <button data-test="votes">Tes 5 vote</button>
-        <button data-test="rose">Tes Rose</button>
-        <button data-test="fingerHeart">Tes Finger Heart</button>
-      </div>
-      <div class="meta" id="hint">Tes hanya berlaku saat fase vote. Rose mengganti semua kartu &amp; ulang 20 detik; Finger Heart menambah kartu ke-5.</div>
-    </section>
-    <section>
-      <h2>Aktivitas</h2>
-      <div id="log"></div>
-    </section>
-  </div>
-</main>
-<footer>Game berjalan sendiri 24 jam selama server hidup: persiapan → vote 20 dtk → hasil → 3 ronde → peringkat → match baru.</footer>
+<div class="wrap">
+  <header class="topbar">
+    <div class="brand">
+      <h1>MEME <span>BATTLE</span></h1>
+      <p>Panel host TikTok LIVE</p>
+    </div>
+    <div class="conn"><span class="dot" id="dot" aria-hidden="true"></span><span id="live">Belum tersambung</span></div>
+  </header>
+
+  <main>
+    <div class="col">
+      <section aria-labelledby="statusTitle">
+        <h2 id="statusTitle">Ronde berjalan</h2>
+        <div class="status-head">
+          <div>
+            <div class="phase" id="phase">Menghubungkan…</div>
+            <div class="meta" id="meta"></div>
+          </div>
+          <div class="clock" id="clock" hidden><b id="clockNum">20</b><span>detik</span></div>
+        </div>
+        <div class="cards" id="cards"></div>
+      </section>
+      <section aria-labelledby="rankTitle">
+        <h2 id="rankTitle">Peringkat match ini</h2>
+        <div class="score" id="score"><div class="empty">Belum ada poin</div></div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section aria-labelledby="connectTitle">
+        <h2 id="connectTitle">Koneksi TikTok LIVE</h2>
+        <form class="row" id="connectForm">
+          <div class="field">
+            <label for="username">Username TikTok</label>
+            <input id="username" placeholder="tanpa @" autocomplete="off" spellcheck="false">
+          </div>
+          <button class="btn primary" id="connect" type="submit">Sambung</button>
+          <button class="btn" id="disconnect" type="button">Putus</button>
+        </form>
+        <p class="note">Konektor langsung tanpa key. Username disimpan server dan disambung ulang otomatis.</p>
+      </section>
+
+      <section aria-labelledby="controlTitle">
+        <h2 id="controlTitle">Kontrol dan tes</h2>
+        <div class="row">
+          <button class="btn dark" id="newMatch" type="button">Match baru</button>
+          <button class="btn" id="skip" type="button">Lewati fase</button>
+          <a class="btn" id="overlayLink" href="/overlay" target="_blank" rel="noopener">Buka overlay</a>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn" data-test="votes" type="button">Tes 5 vote</button>
+          <button class="btn" data-test="rose" type="button">Tes Rose</button>
+          <button class="btn" data-test="fingerHeart" type="button">Tes Finger Heart</button>
+        </div>
+        <p class="note" id="hint"></p>
+      </section>
+
+      <section aria-labelledby="logTitle">
+        <h2 id="logTitle">Aktivitas</h2>
+        <div class="log" id="log" role="log" aria-live="polite"></div>
+      </section>
+    </div>
+  </main>
+</div>
+<footer>Game jalan sendiri selama server hidup: persiapan, vote 20 detik, hasil, 3 ronde, peringkat, lalu match baru.</footer>
+
 <script>
 const $ = (id) => document.getElementById(id);
-const PHASE = { idle:'Menunggu', prep:'Persiapan…', vote:'Vote dibuka!', result:'Hasil ronde', ranking:'Peringkat match' };
-let ws, game = null, theme = null, state = null;
+const PHASE = { idle: 'Menunggu', prep: 'Persiapan', vote: 'Vote dibuka!', result: 'Hasil ronde', ranking: 'Peringkat match' };
+let ws, game = null, liveState = null;
 let serverOffset = 0;
+let cardsKey = '', rankingKey = '';
+let connectedOnce = false;
+
 function log(text) {
   const el = $('log');
   const line = document.createElement('div');
@@ -105,6 +176,7 @@ function log(text) {
   el.prepend(line);
   while (el.children.length > 30) el.lastChild.remove();
 }
+
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
   ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', role: 'control' }));
@@ -112,68 +184,138 @@ function connect() {
   ws.onmessage = (m) => {
     let msg; try { msg = JSON.parse(m.data); } catch { return; }
     if (msg.type === 'init') {
-      theme = msg.theme; state = msg.state; game = msg.game;
+      liveState = msg.state; game = msg.game;
       if (!msg.config?.tiktokUsername) $('username').focus();
       else $('username').value = msg.config.tiktokUsername;
       log(`Terhubung ke server. Theme: ${msg.theme?.name || '-'}`);
+      if (!connectedOnce) { connectedOnce = true; render(true); }
+      else render();
+    } else if (msg.type === 'game') {
+      serverOffset = Number(msg.state?.now || Date.now()) - Date.now();
+      game = msg.state;
       render();
-    } else if (msg.type === 'game') { game = msg.state; render(); }
-    else if (msg.type === 'state') { state = msg; renderLive(); }
-    else if (msg.type === 'error') log(`Gagal: ${msg.message}`);
+    } else if (msg.type === 'state') {
+      liveState = msg;
+      renderLive();
+    } else if (msg.type === 'error') log(`Gagal: ${msg.message}`);
   };
 }
+
 function renderLive() {
-  const live = state?.live || {};
-  const labels = { idle:'Belum tersambung', connecting:'Menyambung…', reconnecting:'Menyambung ulang…', connected:'Tersambung' };
+  const live = liveState?.live || {};
+  const labels = { idle: 'Belum tersambung', connecting: 'Menyambung…', reconnecting: 'Menyambung ulang…', connected: 'Tersambung' };
   let text = labels[live.state] || live.state || 'Belum tersambung';
   if (live.message) text += ` · ${live.message}`;
-  if (state?.demo) text += ' · simulasi';
+  if (liveState?.demo) text += ' · simulasi';
   $('live').textContent = text;
   $('dot').className = 'dot ' + (live.state || 'idle');
 }
-function render() {
-  renderLive();
-  if (!game) { $('phase').textContent = 'Game tidak aktif'; $('meta').textContent = 'Pastikan theme meme-battle punya content/game.json.'; return; }
-  $('phase').textContent = `${PHASE[game.phase] || game.phase} · Ronde ${game.round}/${game.rounds}`;
-  const left = game.phaseEndsAt ? Math.max(0, Math.ceil((game.phaseEndsAt - Date.now()) / 1000)) : null;
-  const status = game.phase === 'vote' ? `Vote: ${game.totalVotes} suara dari ${game.voterCount} orang` : game.phase === 'result' ? (game.lastResult?.noVotes ? 'Tidak ada suara ronde ini.' : `Menang: ${(game.lastResult?.cards || []).filter(c => c.winner).map(c => c.text).join(' & ')}`) : game.phase === 'ranking' ? 'Match selesai, peringkat ditampilkan.' : 'Siapkan komentar penonton…';
-  $('meta').textContent = `Match #${game.matchNo}${left != null ? ` · ${left} dtk` : ''} · ${status}`;
+
+function secondsLeft() {
+  if (!game?.phaseEndsAt) return null;
+  return Math.max(0, Math.ceil((game.phaseEndsAt - (Date.now() + serverOffset)) / 1000));
+}
+
+function renderTimer() {
+  const left = secondsLeft();
+  const showClock = left != null && game && ['prep', 'vote', 'result', 'ranking'].includes(game.phase);
+  $('clock').hidden = !showClock;
+  if (showClock) {
+    $('clockNum').textContent = String(left);
+    $('clock').classList.toggle('urgent', game.phase === 'vote' && left <= 5);
+  }
+  if (!game) return;
+  let status;
+  if (game.phase === 'vote') status = `Vote: ${game.totalVotes} suara dari ${game.voterCount} orang`;
+  else if (game.phase === 'result') status = game.lastResult?.noVotes ? 'Tidak ada suara ronde ini.' : `Menang: ${(game.lastResult?.cards || []).filter((c) => c.winner).map((c) => c.text).join(' & ')}`;
+  else if (game.phase === 'ranking') status = 'Match selesai, peringkat ditampilkan.';
+  else status = 'Siapkan komentar penonton.';
+  $('meta').textContent = `Match #${game.matchNo} · ${status}`;
+}
+
+function renderCards() {
+  const key = `${game.matchNo}|${game.round}|${(game.cards || []).map((c) => c.id).join(',')}|${game.phase}`;
+  if (key === cardsKey) {
+    // update only the vote numbers
+    const resultCards = new Map((game.lastResult?.cards || []).map((c) => [c.id, c]));
+    [...$('cards').children].forEach((d, i) => {
+      const c = game.cards?.[i];
+      if (!c) return;
+      d.querySelector('.v').textContent = `${c.votes ?? 0} suara`;
+      d.classList.toggle('win', Boolean(resultCards.get(c.id)?.winner && game.phase === 'result'));
+    });
+    return;
+  }
+  cardsKey = key;
+  const resultCards = new Map((game.lastResult?.cards || []).map((c) => [c.id, c]));
   $('cards').replaceChildren(...(game.cards || []).map((c, i) => {
     const d = document.createElement('div');
-    d.className = 'card' + ((game.lastResult?.cards?.[i]?.winner && game.phase === 'result') ? ' win' : '');
-    const b = document.createElement('b'); b.textContent = c.emoji || '🃏';
-    const t = document.createElement('div'); t.textContent = `${i + 1}. ${c.text || ''}`;
+    d.className = 'card' + ((resultCards.get(c.id)?.winner && game.phase === 'result') ? ' win' : '');
+    const n = document.createElement('div'); n.className = 'n'; n.textContent = `Kartu ${i + 1}`;
+    const e = document.createElement('div'); e.className = 'e'; e.setAttribute('aria-hidden', 'true'); e.textContent = c.emoji || '🃏';
+    const t = document.createElement('div'); t.className = 't'; t.textContent = c.text || '';
     const v = document.createElement('div'); v.className = 'v'; v.textContent = `${c.votes ?? 0} suara`;
-    d.append(b, t, v);
+    d.append(n, e, t, v);
     return d;
   }));
-  const score = $('score'); score.replaceChildren();
+}
+
+function renderRanking() {
   const list = game.lastRanking || [];
-  if (!list.length) { const d = document.createElement('div'); d.textContent = 'Belum ada poin'; score.append(d); }
+  const key = list.slice(0, 10).map((p) => `${p.id}:${p.rank}:${p.points}`).join('|');
+  if (key === rankingKey) return;
+  rankingKey = key;
+  const score = $('score');
+  score.replaceChildren();
+  if (!list.length) {
+    const d = document.createElement('div'); d.className = 'empty'; d.textContent = 'Belum ada poin'; score.append(d);
+    return;
+  }
   for (const p of list.slice(0, 10)) {
     const d = document.createElement('div');
-    const n = document.createElement('span'); n.textContent = `#${p.rank} ${p.name}`;
-    const v = document.createElement('span'); v.className = 'p'; v.textContent = `${p.points} poin`;
-    d.append(n, v); score.append(d);
+    d.className = 'score-row' + (p.rank === 1 ? ' top1' : '');
+    const r = document.createElement('span'); r.className = 'r'; r.textContent = String(p.rank);
+    const n = document.createElement('span'); n.className = 'name'; n.textContent = p.name;
+    const v = document.createElement('span'); v.className = 'pts'; v.textContent = `${p.points} poin`;
+    d.append(r, n, v); score.append(d);
   }
-  const inVote = game.phase === 'vote';
-  document.querySelectorAll('[data-test="rose"],[data-test="fingerHeart"]').forEach((b) => { b.disabled = !inVote || Boolean(game.gifts?.[b.dataset.test]?.used); });
-  $('hint').textContent = inVote ? 'Fase vote: tes vote, Rose, atau Finger Heart lewat jalur yang sama dengan penonton asli.' : 'Tes hanya berlaku saat fase vote. Game terus berjalan sendiri walau panel ini ditutup.';
-  const gifts = Object.values(game.gifts || {}).map(g => `${g.label}${g.used ? ' (terpakai ronde ini)' : ''}`).join(' · ');
-  if (gifts) $('hint').textContent += ` Gift: ${gifts}.`;
 }
+
+function render(first) {
+  renderLive();
+  if (!game) {
+    $('phase').textContent = 'Game tidak aktif';
+    $('meta').textContent = 'Pastikan theme meme-battle punya content/game.json.';
+    $('hint').textContent = '';
+    return;
+  }
+  $('phase').textContent = `${PHASE[game.phase] || game.phase} · Ronde ${game.round}/${game.rounds}`;
+  renderTimer();
+  renderCards();
+  renderRanking();
+  const inVote = game.phase === 'vote';
+  document.querySelectorAll('[data-test]').forEach((b) => { b.disabled = !inVote || Boolean(game.gifts?.[b.dataset.test]?.used); });
+  $('newMatch').disabled = false;
+  $('skip').disabled = false;
+  $('hint').textContent = inVote ? 'Tes masuk lewat jalur yang sama dengan penonton asli: vote, Rose, dan Finger Heart.' : 'Tes hanya aktif saat fase vote. Game terus berjalan walau panel ini ditutup.';
+  const gifts = Object.values(game.gifts || {}).map((g) => `${g.label}${g.used ? ' (terpakai ronde ini)' : ''}`).join(' · ');
+  if (gifts) $('hint').textContent += ` Gift: ${gifts}.`;
+  if (first) log('Panel siap.');
+}
+
 const send = (m) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
-$('connect').onclick = () => {
+$('connectForm').addEventListener('submit', (e) => {
+  e.preventDefault();
   const username = $('username').value.trim().replace(/^@/, '');
-  if (!username) { log('Isi username TikTok dulu.'); return; }
+  if (!username) { log('Isi username TikTok dulu.'); $('username').focus(); return; }
   send({ type: 'connect', username, provider: 'connector' });
   log(`Menyambung ke @${username}…`);
-};
+});
 $('disconnect').onclick = () => { send({ type: 'disconnect' }); log('Koneksi TikTok diputus.'); };
 $('newMatch').onclick = () => { send({ type: 'gameControl', action: 'newMatch' }); log('Match baru dimulai.'); };
 $('skip').onclick = () => { send({ type: 'gameControl', action: 'skip' }); log('Fase dilewati.'); };
-document.querySelectorAll('[data-test]').forEach((b) => { b.onclick = () => { send({ type: 'gameTest', kind: b.dataset.test, n: 5 }); log(`Tes ${b.textContent}`); }; });
-setInterval(() => { if (game) render(); }, 500);
+document.querySelectorAll('[data-test]').forEach((b) => { b.onclick = () => { send({ type: 'gameTest', kind: b.dataset.test, n: 5 }); log(`Tes: ${b.textContent}`); }; });
+setInterval(() => { if (game) { renderTimer(); } }, 250);
 connect();
 </script>
 </body>

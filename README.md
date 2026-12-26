@@ -14,6 +14,7 @@ Semua teks game, panel host, dan panduan ini berbahasa Indonesia. Dibangun di at
 | `themes/meme-battle/content/cards.json` | 20 kartu placeholder (emoji, teks, warna) |
 | `themes/meme-battle/content/game.json` | Durasi fase, jumlah ronde, pemetaan gift |
 | `themes/meme-battle/theme.json` | Setelan theme untuk kit (suara `id-ID-GadisNeural`, aturan gift) |
+| `DESIGN.md` | Arah desain: palet kertas-tinta, tipografi, motif stiker, dan alasan tiap motion |
 | `src/core/meme-battle.js` | Aturan game + autopilot (state di server) |
 | `src/server.js` | HTTP/WebSocket, koneksi TikTok LIVE, rute `/` dan `/overlay` |
 | `test/meme-battle.test.js`, `test/meme-battle-server.test.js` | Tes aturan game dan tes server |
@@ -55,7 +56,7 @@ Halaman web tidak bisa menyiarkan video ke TikTok. Yang dipakai adalah fitur **b
 VPS kecil + HTTPS  ──  server game (Node) + konektor langsung TikTok
         │
         ▼
-HP: buka /overlay di browser, tekan "Layar penuh & suara"
+HP: buka /overlay di browser, tekan "Layar penuh + suara"
 HP: buka TikTok → LIVE → Mobile gaming / Bagikan layar → mulai live
         │
         ▼
@@ -66,7 +67,7 @@ Langkah singkat:
 
 1. Jalankan server di tempat yang bisa diakses HP. Untuk tanpa PC, pakai VPS kecil dengan domain HTTPS (contoh di bawah). Tanpa HTTPS, browser HP tetap bisa membuka lewat IP, tetapi WebSocket aman hanya tersedia di HTTPS.
 2. Di HP, buka `https://domainmu/` untuk mengisi username TikTok (cukup sekali, tersimpan di `data/settings.json`), lalu buka `https://domainmu/overlay`.
-3. Tekan tombol **▶ Layar penuh & suara**. Browser HP butuh satu sentuhan ini untuk mengizinkan audio; layar juga dijaga tetap menyala.
+3. Tekan tombol **Layar penuh + suara**. Browser HP butuh satu sentuhan ini untuk mengizinkan audio; layar juga dijaga tetap menyala.
 4. Buka aplikasi TikTok → **LIVE** → pilih **Mobile gaming** atau **Bagikan layar** (portrait) → mulai live → kembali ke browser game. Siaran menampilkan layar game.
 5. Selesai live, tekan **Putus** di panel host bila perlu.
 
@@ -115,7 +116,7 @@ Array objek:
 ```
 
 - `id` unik dan tidak dipakai ulang untuk kartu berbeda.
-- `emoji` bisa diganti gambar? Saat ini overlay menampilkan kartu sebagai teks emoji + teks di atas warna `color`. Untuk mengganti emoji dengan gambar, ubah `overlay.js` di bagian `renderCards`.
+- `emoji` bisa diganti gambar? Saat ini overlay menampilkan kartu sebagai teks emoji + teks di kartu kertas. Field `color` tetap ada di data untuk kompatibilitas, tetapi tidak dipakai overlay agar palet tetap tiga warna (kertas, tinta, aksen). Untuk mengganti emoji dengan gambar, ubah `overlay.js` di bagian `renderCards`.
 - Sediakan minimal 4 kartu; disarankan jauh lebih banyak agar kombinasi tidak cepat berulang. Kartu diacak tiap ronde dan tidak mengulang kartu yang sedang tampil saat Rose mengganti kartu.
 
 ### Durasi dan gift (`game.json`)
@@ -150,7 +151,7 @@ Array objek:
 
 - Kanvas game 1080×1920 diskalakan memenuhi layar. Di HP portrait, layar terisi penuh; di desktop atau landscape, game tampil 9:16 di tengah dengan sisi gelap.
 - Teks dan panel utama dijaga di dalam area aman dan tidak menutupi situasi/kartu.
-- **▶ Layar penuh & suara** meminta fullscreen, membuka izin audio, dan mengaktifkan wake lock (layar tetap menyala selama didukung browser).
+- **Layar penuh + suara** meminta fullscreen, membuka izin audio, dan mengaktifkan wake lock (layar tetap menyala selama didukung browser).
 - Di OBS atau browser desktop, audio biasanya tidak diblokir walau tombol belum ditekan.
 
 ## Konfigurasi
@@ -191,7 +192,7 @@ pnpm test
 | Panel host bilang "Belum tersambung" | Isi username TikTok (tanpa @), klik **Sambung**, lihat pesan di bagian Aktivitas. Pastikan akun sedang live. |
 | Vote tidak masuk | Pastikan fase vote sedang berjalan (timer 20 dtk tampil), komentar hanya angka `1`–`5`, dan penonton belum vote di ronde itu. |
 | Rose/Finger Heart tidak berefek | Hanya berlaku saat fase vote dan sekali per jenis per ronde. Nama/id gift harus cocok dengan `content/game.json`. |
-| Suara tidak keluar di HP | Tekan **▶ Layar penuh & suara** sekali; pastikan volume media HP naik dan server punya akses internet untuk TTS. |
+| Suara tidak keluar di HP | Tekan **Layar penuh + suara** sekali; pastikan volume media HP naik dan server punya akses internet untuk TTS. |
 | Layar terpotong di desktop | Game memang 9:16; gunakan layar portrait atau jendela sempit. |
 | Kartu tampak kecil di layar pendek | Perkecil teks kartu di `content/cards.json` agar muat dalam 2–3 baris. |
 | `403 Forbidden host` | Buka lewat `localhost`/`127.0.0.1`, atau isi `allowLan: true` untuk LAN, atau akses lewat domain HTTPS di belakang reverse proxy. |

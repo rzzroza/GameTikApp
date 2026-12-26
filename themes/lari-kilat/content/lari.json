@@ -1,6 +1,8 @@
 {
   "runMs": 45000,
   "resultMs": 6000,
+  "runsPerMatch": 3,
+  "rankingMs": 10000,
   "lanes": 3,
   "spawnMs": 1400,
   "obstacleChance": 0.5,
@@ -12,6 +14,11 @@
   "turboMs": 12000,
   "turboMult": 2,
   "bigGiftCoins": 100,
+  "biomes": [
+    { "id": "kota", "name": "Kota Senja" },
+    { "id": "neon", "name": "Jembatan Neon" },
+    { "id": "hujan", "name": "Hujan Meteor" }
+  ],
   "gifts": {
     "rose": { "ids": ["5655"], "names": ["rose", "mawar"], "label": "Perisai Rose" },
     "heart": { "ids": ["5487"], "names": ["finger heart", "fingerheart", "jari hati"], "label": "Magnet Finger Heart" },

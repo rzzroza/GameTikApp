@@ -15,6 +15,8 @@ import { listThemes, loadTheme, settingValues } from './themes.js';
 import { createVoice, fill, voiceFor, naturalProsody, speakNumbers } from './core/voice.js';
 import { createTTS } from './core/tts.js';
 import { createDraws } from './core/draws.js';
+import { createProgression } from './core/progression.js';
+import { createTelemetry } from './core/telemetry.js';
 import { createMemeBattle, loadMemeBattleContent, parseVote } from './core/meme-battle.js';
 import { createSerbuKomentar, loadSerbuKomentarContent } from './core/serbu-komentar.js';
 import { createLariKilat, loadLariKilatContent } from './core/lari-kilat.js';
@@ -40,7 +42,7 @@ const PORT = Number(process.env.PORT || config.port || 3939);
 const HOSTS = [].concat(process.env.HOST || config.host || '127.0.0.1').flatMap((h) => String(h).split(',')).map((h) => h.trim()).filter(Boolean);
 
 // ---------- Theme, rules, session ----------
-let theme, rules, session, engine, themeSettings;
+let theme, rules, session, engine, themeSettings, progression;
 let game = null, gameTimer = null;
 let periodicTimer = null;
 let periodicIdx = 0;
@@ -48,6 +50,7 @@ let promptTimer = null; let promptIdx = 0; let lastPromptAt = 0; let lastChatAt 
 const catalog = createGiftCatalog(path.join(DATA, 'gifts.json'));
 const voice = createVoice();
 const draws = createDraws();
+const telemetry = createTelemetry();
 const tts = createTTS({
   dir: path.join(DATA, 'tts'),
   cacheDir: path.join(DATA, 'tts-cache'),
@@ -109,6 +112,7 @@ function warmDraws() {
 
 /** Every event bound for the overlay passes through here: remember what viewers said, speak lines from the theme's templates. */
 function emitEvent(ev) {
+  telemetry.record(ev);
   if (ev.kind === 'chat') { voice.remember(ev.user?.id, ev.text); lastChatAt = Date.now(); }
   if (['chat', 'gift', 'follow', 'share'].includes(ev.kind)) {
     session.pushRecent({
@@ -137,6 +141,9 @@ function activate(themeId) {
   rules = sanitizeRules(saved || theme.rules, actionIds);
   themeSettings = settingValues(theme, readJson(settingsFile(theme.id)));
   session?.save();
+  progression?.save();
+  progression?.flush();
+  progression = createProgression({ file: path.join(DATA, `progression-${theme.id}.json`) });
   session = createSession({
     file: path.join(DATA, `session-${theme.id}.json`),
     titles: theme.titles || [],
@@ -348,9 +355,14 @@ function stateMsg() {
     live: manager.status,
     demo: demo.running,
     lastEventAgo: engine.lastEventAt ? Date.now() - engine.lastEventAt : null,
+    progression: progression.summary(),
+    telemetry: telemetry.snapshot(),
   };
 }
 function pushGame() {
+  const gs = game?.state() || null;
+  progression.observe(gs);
+  telemetry.observeGame(gs);
   if (gameTimer) return;
   gameTimer = setTimeout(() => { gameTimer = null; broadcast({ type: 'game', state: game?.state() || null }); }, 80);
 }
@@ -397,7 +409,7 @@ const CONTROL = {
     broadcast({ type: 'event', ev });
     speak(voice.line(voiceCfg(), { ...ev, test: false }), { for: p.id });
   },
-  reset() { session.reset(); engine.reset(); broadcast({ type: 'reset' }); pushState(); },
+  reset() { session.reset(); engine.reset(); telemetry.reset(); broadcast({ type: 'reset' }); pushState(); },
   gameControl(m) {
     if (!game) return;
     if (m.action === 'newMatch') game.newMatch();
@@ -527,6 +539,7 @@ async function shutdown() {
   clearInterval(periodicTimer);
   demo.stop();
   session.save();
+  progression.flush();
   await manager.stop();
   process.exit(0);
 }

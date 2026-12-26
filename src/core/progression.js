@@ -48,7 +48,8 @@ export function createProgression({ file, now = Date.now, saveMs = 800 } = {}) {
   /** Read the live game state; adds only point increases to the all-time totals. */
   function observe(state) {
     if (!state) return;
-    const ranking = Array.isArray(state.ranking) ? state.ranking.filter((p) => p?.id) : [];
+    const raw = state.ranking || state.lastRanking || Object.values(state.scores || {});
+    const ranking = Array.isArray(raw) ? raw.filter((p) => p?.id) : [];
     if (!ranking.length) {
       if (seen.size) seen.clear();
       if (state.phase === 'ranking') data.matches = Math.max(data.matches, Number(state.matchNo) || 1);

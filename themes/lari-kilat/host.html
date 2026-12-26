@@ -330,7 +330,7 @@
 <script src="/sdk/host-stats.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
-const PHASE = { idle: 'Menunggu', run: 'Larian berjalan', result: 'Hasil larian' };
+const PHASE = { idle: 'Menunggu', run: 'Larian berjalan', result: 'Hasil larian', ranking: 'Hasil match' };
 const TAG = { coin: 'Koin', shield: 'Perisai', power: 'Tenaga', crash: 'Tabrakan', gift: 'Gift', comment: 'Komentar', info: 'Info' };
 let ws, game = null, liveState = null, settings = {};
 let serverOffset = 0;
@@ -432,7 +432,7 @@ function secondsLeft() {
 
 function renderTimer() {
   const left = secondsLeft();
-  const showClock = left != null && game && ['run', 'result'].includes(game.phase);
+  const showClock = left != null && game && ['run', 'result', 'ranking'].includes(game.phase);
   $('clock').hidden = !showClock;
   if (showClock) {
     $('clockNum').textContent = String(left);
@@ -495,8 +495,9 @@ function render(first) {
     return;
   }
   const r = game.lastResult;
-  $('phase').textContent = `${PHASE[game.phase] || game.phase} · Larian ${game.runNo || '-'}`;
+  $('phase').textContent = `${PHASE[game.phase] || game.phase} · Match ${game.matchNo || 1} · Larian ${game.runNo || '-'}/${game.finalRun || 3}`;
   if (game.phase === 'result' && r) $('meta').textContent = r.reason === 'tabrak' ? `Tabrakan, perisai menahan ${r.crash || 0} tabrakan. Larian baru sebentar lagi.` : `Larian selesai, bonus ${r.bonus || 0} poin.`;
+  else if (game.phase === 'ranking' && r) $('meta').textContent = `Match ${game.matchNo || 1} selesai! Skor akhir ${r.score}, koin ${r.coins}, jarak ${r.distance} m.`;
   else if (game.phase === 'run') {
     const buffs = [];
     if (game.shieldMs > 0) buffs.push(`perisai ${Math.ceil(game.shieldMs / 1000)} dtk`);

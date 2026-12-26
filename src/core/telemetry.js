@@ -60,6 +60,7 @@ export function createTelemetry({ now = Date.now, windowMs = 60000 } = {}) {
     for (const k of Object.keys(events)) events[k] = 0;
     users.clear(); marks.length = 0;
     game = { kind: game.kind, finishes: 0, gifts: 0, comments: 0, maxWave: 0, lastReason: '', lastAt: 0 };
+    game.lastKey = '';
   }
 
   return { record, observeGame, snapshot, reset };

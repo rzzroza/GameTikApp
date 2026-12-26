@@ -211,3 +211,29 @@ test('lari: pause freezes the clock and input until resume', () => {
   assert.equal(resumed.phase, before.phase);
   assert.equal(resumed.phaseEndsAt - resumed.now, before.phaseEndsAt - before.now);
 });
+
+test('lari: a match is three runs across biomes then a ranking and a fresh match', () => {
+  const h = harness(); const g = h.game;
+  g.start();
+  assert.equal(g.state().matchNo, 1);
+  assert.equal(g.state().finalRun, 3);
+  assert.equal(g.state().biome.id, 'kota');
+  g.skipPhase(); // run 1 ends -> result
+  h.clock.advance(6500);
+  assert.equal(g.state().biome.id, 'neon');
+  g.skipPhase();
+  h.clock.advance(6500);
+  assert.equal(g.state().biome.id, 'hujan');
+  g.skipPhase();
+  const ranked = g.state();
+  assert.equal(ranked.phase, 'ranking');
+  assert.equal(ranked.lastResult.final, true);
+  assert.ok(ranked.lastResult.bonus >= 150);
+  h.clock.advance(11000);
+  const next = g.state();
+  assert.equal(next.phase, 'run');
+  assert.equal(next.runNo, 1);
+  assert.equal(next.matchNo, 2);
+  assert.equal(next.biome.id, 'kota');
+  g.destroy();
+});

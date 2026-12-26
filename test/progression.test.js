@@ -70,3 +70,20 @@ test('telemetry: counts interaction rate, active viewers and game milestones', (
   tel.reset();
   assert.equal(tel.snapshot().events.chat, 0);
 });
+
+test('progression: vote game uses lastRanking across rounds and carries over a new match', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prog-'));
+  const file = path.join(dir, 'progression.json');
+  const p = createProgression({ file });
+  p.observe({ phase: 'result', matchNo: 1, lastRanking: [{ id: 'v', name: 'Vina', points: 2, rank: 1 }] });
+  p.observe({ phase: 'result', matchNo: 1, lastRanking: [{ id: 'v', name: 'Vina', points: 5, rank: 1 }] });
+  p.observe({ phase: 'ranking', matchNo: 1, lastRanking: [{ id: 'v', name: 'Vina', points: 5, rank: 1 }] });
+  p.observe({ phase: 'prep', matchNo: 2, lastRanking: [] });
+  p.observe({ phase: 'result', matchNo: 2, lastRanking: [{ id: 'v', name: 'Vina', points: 3, rank: 1 }] });
+  p.flush();
+  const s = createProgression({ file }).summary();
+  assert.deepEqual(s.top.map((x) => [x.id, x.points]), [['v', 8]]);
+  assert.equal(s.matches, 1);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+

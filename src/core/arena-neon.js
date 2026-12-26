@@ -9,6 +9,10 @@ import { createArenaEngine } from './arena-engine.js';
 export const DEFAULT_CONFIG = {
   waveMs: 40000,
   restMs: 5000,
+  finalWave: 5,
+  rankingMs: 10000,
+  guardBoostMs: 12000,
+  armorRadius: 0.62,
   fireMs: 180,
   spawnMs: 1300,
   tickMs: 100,
@@ -50,10 +54,22 @@ const CORE_LOW = [
   (left) => `Tenaga inti tinggal ${left}! Cepat tembak musuhnya!`,
   (left) => `Awas, inti sisa ${left}. Penjaga butuh bantuan kalian!`,
 ];
+const FINAL_LINES = [
+  (n) => `Bos inti neon masuk! Habisi dia untuk memenangkan match ${n}!`,
+  (n) => `Gelombang final match ${n}! Bos inti neon menyerbu, tembak bersama!`,
+];
+const MATCH_WIN = [
+  (n, score) => `Match ${n} dimenangkan! Bos inti neon tumbang, skor akhir ${score}.`,
+  (n, score) => `Yeay, match ${n} selesai! Skor kita ${score}. Siap match baru?`,
+];
+const MATCH_LOSE = [
+  (n) => `Match ${n} gagal di gelombang final. Inti padam, ayo coba lagi!`,
+  (n) => `Bos inti neon lolos di match ${n}. Bangkit lagi, kita ulang!`,
+];
 
 function normalizeConfig(base, override = {}) {
   const out = { ...base, ...override };
-  for (const k of ['waveMs', 'restMs', 'fireMs', 'spawnMs', 'tickMs', 'maxEnemies', 'coreMax', 'baseEnemyHp', 'baseSpeed', 'giftSpeed', 'bigGiftCoins']) {
+  for (const k of ['waveMs', 'restMs', 'finalWave', 'rankingMs', 'guardBoostMs', 'fireMs', 'spawnMs', 'tickMs', 'maxEnemies', 'coreMax', 'baseEnemyHp', 'baseSpeed', 'giftSpeed', 'bigGiftCoins']) {
     out[k] = Math.max(1, Number(override[k] ?? base[k]) || base[k]);
   }
   out.coreRadius = Math.max(0.05, Math.min(0.4, Number(override.coreRadius ?? base.coreRadius) || base.coreRadius));
@@ -91,9 +107,55 @@ const SPEC = {
   waveBreach: WAVE_BREACH,
   lowLines: CORE_LOW,
   chat: { hpMult: 1, damage: 4, score: 16, speedMult: 1 },
-  initialState: () => ({ orbit: 0 }),
-  onTick: (st, dt) => { st.orbit += dt * 0.5; },
-  stateExtra: (st, cfg) => ({ coreMax: cfg.coreMax, coreRadius: cfg.coreRadius, edgeRadius: cfg.edgeRadius, orbit: st.orbit }),
+  initialState: () => ({ orbit: 0, boostUntil: 0 }),
+  onTick: (st, dt, cfg, nowFn) => {
+    const boosted = st.boostUntil > nowFn();
+    st.orbit += dt * 0.5 * (boosted ? 2.4 : 1);
+  },
+  fireInterval: (st, cfg) => (st.boostUntil > st._now ? cfg.fireMs * 0.75 : cfg.fireMs),
+  stateExtra: (st, cfg, pausedAt, nowFn) => ({
+    coreMax: cfg.coreMax, coreRadius: cfg.coreRadius, edgeRadius: cfg.edgeRadius, orbit: st.orbit,
+    guardBoostMs: Math.max(0, (st.boostUntil || 0) - st._now),
+  }),
+  onGift: (st, e, cfg, meta, nowFn) => {
+    st.boostUntil = Math.max(st.boostUntil || 0, nowFn() + cfg.guardBoostMs);
+  },
+  finalBoss: (cfg, st) => ({
+    kind: 'gift', big: true, label: 'Bos Inti Neon', hp: 30 + st.matchNo * 4, maxHp: 30 + st.matchNo * 4,
+    speed: cfg.giftSpeed * 0.9, angle: -Math.PI / 2, color: '#FF4D6D', damage: 30, score: 220,
+    user: { id: '', name: '' },
+  }),
+  finalLines: FINAL_LINES,
+  matchWin: MATCH_WIN,
+  matchLose: MATCH_LOSE,
+  chatFields: (cfg, rng) => {
+    const roll = rng();
+    if (roll < 0.16) return { variant: 'split' };
+    if (roll < 0.34) return { variant: 'armor' };
+    return { variant: 'normal' };
+  },
+  canHit: (target, st, cfg) => {
+    if (target.variant !== 'armor') return true;
+    const n = cfg.guards.length;
+    const base = st.orbit + Math.PI / 4;
+    for (let i = 0; i < n; i++) {
+      const a = base + (i / n) * Math.PI * 2;
+      const d = Math.abs(Math.atan2(Math.sin(a - target.angle), Math.cos(a - target.angle)));
+      if (d <= cfg.armorRadius) return true;
+    }
+    return false;
+  },
+  onKill: (st, target, cfg, spawn) => {
+    if (target.variant !== 'split') return;
+    for (const side of [-0.22, 0.22]) {
+      if (st.enemies.length >= cfg.maxEnemies) break;
+      spawn({
+        kind: 'chat', label: '', user: { ...target.user }, auto: target.auto, color: '#FFD166', variant: 'mini',
+        angle: target.angle + side, radius: Math.min(1, target.radius + 0.05), speed: target.speed * 1.25,
+        hp: 1, maxHp: 1, damage: Math.max(2, Math.round(target.damage / 2)), score: 8,
+      });
+    }
+  },
   units: (st, cfg) => {
     const n = cfg.guards.length;
     const base = st.orbit + Math.PI / 4;

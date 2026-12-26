@@ -178,3 +178,65 @@ test('arena: pause freezes the clock and input until resume', () => {
   assert.equal(resumed.phase, before.phase);
   assert.equal(resumed.phaseEndsAt - resumed.now, before.phaseEndsAt - before.now);
 });
+
+test('arena: split enemies break into two minis when shot down', () => {
+  const seq = [0.1, 0.5];
+  let i = 0;
+  const rng = () => (i++ === 0 ? 0 : seq[(i - 2) % seq.length]);
+  const h = harness({ rng, config: { spawnMs: 99999, autoComments: ['Halo semua'] } }); const g = h.game;
+  g.start();
+  chat(g, 'u1', 'Seru banget');
+  const s0 = g.state();
+  assert.equal(s0.enemies[0].variant, 'split');
+  h.clock.advance(400);
+  const s = g.state();
+  assert.ok(s.enemies.some((e) => e.variant === 'mini'), 'split enemy leaves mini enemies behind');
+  assert.ok(s.totals.kills >= 1);
+  g.destroy();
+});
+
+test('arena: armored enemies only take damage when a guard is aimed at them', () => {
+  const seq = [0.2, 0.75];
+  let i = 0;
+  const rng = () => (i++ === 0 ? 0 : seq[(i - 2) % seq.length]);
+  const h = harness({ rng, config: { spawnMs: 99999, autoComments: ['Halo semua'] } }); const g = h.game;
+  g.start();
+  chat(g, 'u1', 'Seru banget');
+  const target = g.state().enemies[0];
+  assert.equal(target.variant, 'armor');
+  const hp = target.hp;
+  h.clock.advance(200);
+  assert.equal(g.state().enemies.find((e) => e.id === target.id)?.hp, hp, 'no shot lands from the wrong angle');
+  g.destroy();
+});
+
+test('arena: final wave boss ends the match into ranking and starts the next match', () => {
+  const h = harness({ config: { finalWave: 2, rankingMs: 1000, waveMs: 40000 } }); const g = h.game;
+  g.start();
+  g.skipPhase(); // wave 1 done -> rest
+  g.skipPhase(); // wave 2 (final) starts with the boss
+  const s = g.state();
+  const boss = s.enemies.find((e) => e.label === 'Bos Inti Neon');
+  assert.ok(boss && boss.big, 'final boss is spawned');
+  h.clock.advance(8100);
+  const after = g.state();
+  assert.equal(after.phase, 'ranking', 'killing the final boss finishes the match');
+  assert.equal(after.lastResult.final, true);
+  assert.equal(after.lastResult.reason, 'selesai');
+  assert.ok(after.lastResult.bonus >= 200);
+  h.clock.advance(1100);
+  const next = g.state();
+  assert.equal(next.phase, 'wave');
+  assert.equal(next.wave, 1);
+  assert.equal(next.matchNo, 2);
+  assert.equal(next.ranking.length, 0);
+  g.destroy();
+});
+
+test('arena: gifts boost guard fire and orbit and expose guardBoostMs', () => {
+  const h = harness(); const g = h.game;
+  g.start();
+  gift(g, 'u1', 'Rose', '5655');
+  assert.ok(g.state().guardBoostMs > 0);
+  g.destroy();
+});

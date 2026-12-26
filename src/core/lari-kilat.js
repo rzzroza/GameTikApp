@@ -10,6 +10,13 @@ const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g
 export const DEFAULT_CONFIG = {
   runMs: 45000,
   resultMs: 6000,
+  runsPerMatch: 3,
+  rankingMs: 10000,
+  biomes: [
+    { id: 'kota', name: 'Kota Senja' },
+    { id: 'neon', name: 'Jembatan Neon' },
+    { id: 'hujan', name: 'Hujan Meteor' },
+  ],
   lanes: 3,
   tickMs: 100,
   spawnMs: 1600,
@@ -43,12 +50,20 @@ const RUN_CRASH = [
   (n) => `Wah, nabrak di larian ${n}. Ayo bangkit dan lari lagi!`,
 ];
 const URGENT = 'Lima detik lagi, koin masih banyak di depan!';
+const MATCH_WIN = [
+  (n, score) => `Match ${n} lari kilat selesai! Skor akhir ${score}, keren banget!`,
+  (n, score) => `Yeay, match ${n} tamat! Total skor ${score}. Siap lari lagi?`,
+];
+const MATCH_LOSE = [
+  (n, score) => `Match ${n} selesai dengan skor ${score}. Ayo ulang dan pecahkan rekor!`,
+];
 
 function normalizeConfig(base, override = {}) {
   const out = { ...base, ...override };
-  for (const k of ['runMs', 'resultMs', 'tickMs', 'spawnMs', 'baseSpeed', 'maxSpeed', 'baseCoin', 'shieldMs', 'magnetMs', 'turboMs', 'turboMult', 'bigGiftCoins', 'maxEntities']) {
+  for (const k of ['runMs', 'resultMs', 'runsPerMatch', 'rankingMs', 'tickMs', 'spawnMs', 'baseSpeed', 'maxSpeed', 'baseCoin', 'shieldMs', 'magnetMs', 'turboMs', 'turboMult', 'bigGiftCoins', 'maxEntities']) {
     out[k] = Math.max(1, Number(override[k] ?? base[k]) || base[k]);
   }
+  out.biomes = Array.isArray(override.biomes) && override.biomes.length ? override.biomes : base.biomes;
   out.lanes = Math.max(2, Math.min(5, Math.round(Number(override.lanes ?? base.lanes) || 3)));
   out.obstacleChance = Math.max(0, Math.min(1, Number(override.obstacleChance ?? base.obstacleChance)));
   for (const k of ['baseSpeed', 'maxSpeed']) out[k] = Math.max(0.005, Number(override[k] ?? base[k]) || base[k]);
@@ -76,7 +91,7 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
 
   function fresh() {
     return {
-      phase: 'idle', paused: false, runNo: 0, lane: Math.floor(cfg.lanes / 2), score: 0, coins: 0, distance: 0,
+      phase: 'idle', paused: false, matchNo: 1, runNo: 0, biome: 0, lane: Math.floor(cfg.lanes / 2), score: 0, coins: 0, distance: 0,
       obstacles: [], coinsOnTrack: [], feed: [], pendingGifts: [], phaseEndsAt: null, lastResult: null,
       shieldMs: 0, magnetMs: 0, turboMs: 0, jumpMs: 0, slideMs: 0, runStartedAt: 0, spawnAcc: 0, warned: false,
       totals: { comments: 0, gifts: 0, crash: 0, jumps: 0, slides: 0 },
@@ -113,7 +128,9 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
 
   function state() {
     return {
-      kind: 'lari', phase: st.phase, paused: st.paused, runNo: st.runNo, lane: st.lane, lanes: cfg.lanes,
+      kind: 'lari', phase: st.phase, paused: st.paused, matchNo: st.matchNo, runNo: st.runNo, finalRun: cfg.runsPerMatch,
+      biome: cfg.biomes[st.biome % cfg.biomes.length] || cfg.biomes[0], biomeIndex: st.biome,
+      lane: st.lane, lanes: cfg.lanes,
       score: st.score, coins: st.coins, distance: Math.round(st.distance),
       speed: speedAt(Math.max(0, now() - st.runStartedAt)),
       shieldMs: Math.max(0, st.shieldMs), magnetMs: Math.max(0, st.magnetMs), turboMs: Math.max(0, st.turboMs),
@@ -125,7 +142,7 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
       feed: st.feed.map((f) => ({ ...f })),
       totals: { ...st.totals },
       lastResult: st.lastResult ? { ...st.lastResult } : null,
-      timings: { runMs: cfg.runMs, resultMs: cfg.resultMs, tickMs: cfg.tickMs },
+      timings: { runMs: cfg.runMs, resultMs: cfg.resultMs, rankingMs: cfg.rankingMs, tickMs: cfg.tickMs },
       maxEntities: cfg.maxEntities,
     };
   }
@@ -233,6 +250,7 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
     pausedLeft = 0;
     st.phase = 'run';
     st.runNo = n;
+    st.biome = (n - 1) % cfg.biomes.length;
     st.lane = Math.floor(cfg.lanes / 2);
     st.obstacles = [];
     st.coinsOnTrack = [];
@@ -253,16 +271,27 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
 
   function finishRun(reason) {
     disarm();
-    const bonus = reason === 'selesai' ? 50 + st.runNo * 10 : 0;
+    const final = st.runNo >= cfg.runsPerMatch;
+    const bonus = reason === 'selesai' ? 50 + st.runNo * 10 + (final ? 150 : 0) : 0;
     st.score += bonus;
-    st.phase = 'result';
-    st.phaseEndsAt = now() + cfg.resultMs;
     st.obstacles = [];
     st.coinsOnTrack = [];
     st.lastResult = {
-      runNo: st.runNo, reason, bonus, score: st.score, coins: st.coins,
+      matchNo: st.matchNo, runNo: st.runNo, reason, bonus, score: st.score, coins: st.coins, final,
       distance: Math.round(st.distance), crash: st.totals.crash,
     };
+    if (final) {
+      st.phase = 'ranking';
+      st.phaseEndsAt = now() + cfg.rankingMs;
+      const win = reason === 'selesai';
+      speak(win ? pick(MATCH_WIN)(st.matchNo, st.score) : pick(MATCH_LOSE)(st.matchNo, st.score), { about: 'ranking' });
+      feed(win ? `Match ${st.matchNo} selesai! Skor akhir ${st.score}.` : `Match ${st.matchNo} selesai dengan tabrakan terakhir. Skor ${st.score}.`, win ? 'info' : 'crash');
+      notify();
+      arm(cfg.rankingMs, () => startMatch(st.matchNo + 1));
+      return;
+    }
+    st.phase = 'result';
+    st.phaseEndsAt = now() + cfg.resultMs;
     if (reason === 'tabrak') speak(pick(RUN_CRASH)(st.runNo), { about: 'game' });
     else speak(pick(RUN_DONE)(st.runNo, st.score), { about: 'game' });
     feed(reason === 'tabrak' ? `Tabrakan di larian ${st.runNo}` : `Larian ${st.runNo} selesai, bonus ${bonus} poin`, reason === 'tabrak' ? 'crash' : 'info');
@@ -336,13 +365,16 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
 
   function start() { if (st.phase === 'idle') startRun(1); }
 
-  function newMatch() {
+  function startMatch(n) {
     disarm();
     players.clear();
     st = fresh();
+    st.matchNo = n;
     pausedLeft = 0;
     startRun(1);
   }
+
+  function newMatch() { startMatch(st.matchNo + 1); }
 
   function pause() {
     if (st.paused || st.phase === 'idle') return false;
@@ -362,6 +394,7 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
     st.phaseEndsAt = (st.phaseEndsAt || now()) + shift;
     if (st.phase === 'run') arm(cfg.tickMs, tick);
     else if (st.phase === 'result') arm(pausedLeft, () => startRun(st.runNo + 1));
+    else if (st.phase === 'ranking') arm(pausedLeft, () => startMatch(st.matchNo + 1));
     notify();
     return true;
   }
@@ -371,6 +404,7 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
     if (st.phase === 'idle') return start();
     if (st.phase === 'run') return finishRun('selesai');
     if (st.phase === 'result') { disarm(); return startRun(st.runNo + 1); }
+    if (st.phase === 'ranking') { disarm(); return startMatch(st.matchNo + 1); }
   }
 
   function test(kind) {

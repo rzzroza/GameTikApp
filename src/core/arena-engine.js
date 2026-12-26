@@ -7,7 +7,11 @@ const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g
 
 export function createArenaEngine(spec, { config, now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout, rng = Math.random, onChange, onSpeak } = {}) {
   const cfg = spec.normalizeConfig(spec.defaultConfig, config || {});
+  cfg.finalWave = Math.max(1, Math.round(Number(cfg.finalWave) || 5));
+  cfg.rankingMs = Math.max(1000, Number(cfg.rankingMs) || 10000);
   const pick = (list) => list[Math.floor(rng() * list.length) % list.length];
+  const matchWin = spec.matchWin || [(no, score) => `Match ${no} selesai! Juara dengan skor ${score}. Siap match baru?`];
+  const matchLose = spec.matchLose || [(no) => `Match ${no} gagal di gelombang final. Ayo coba lagi!`];
 
   let timer = null;
   let seq = 0;
@@ -18,7 +22,8 @@ export function createArenaEngine(spec, { config, now = Date.now, setTimer = set
 
   function fresh() {
     return {
-      phase: 'idle', paused: false, wave: 1, score: 0, [spec.resourceKey]: cfg[spec.resourceMaxKey], waveStartScore: 0,
+      phase: 'idle', paused: false, matchNo: 1, wave: 1, score: 0, [spec.resourceKey]: cfg[spec.resourceMaxKey], waveStartScore: 0,
+      finalBossId: null,
       enemies: [], feed: [], pendingGifts: [], recentChats: [], phaseEndsAt: null, lastResult: null,
       fireAcc: 0, autoAcc: 0, warned: false, ...(spec.initialState?.(cfg) || {}),
       totals: { kills: 0, [spec.escapedTotalsKey]: 0, comments: 0, gifts: 0 },
@@ -49,8 +54,9 @@ export function createArenaEngine(spec, { config, now = Date.now, setTimer = set
   }
 
   function state() {
+    st._now = st.paused ? pausedAt : now();
     return {
-      kind: spec.kind, phase: st.phase, paused: st.paused, wave: st.wave, score: st.score,
+      kind: spec.kind, phase: st.phase, paused: st.paused, matchNo: st.matchNo, wave: st.wave, finalWave: cfg.finalWave, score: st.score,
       [spec.resourceKey]: st[spec.resourceKey],
       ...spec.stateExtra(st, cfg, pausedAt, now),
       phaseEndsAt: st.phaseEndsAt, now: st.paused ? pausedAt : now(),
@@ -60,12 +66,13 @@ export function createArenaEngine(spec, { config, now = Date.now, setTimer = set
       feed: st.feed.map((f) => ({ ...f })),
       totals: { ...st.totals },
       lastResult: st.lastResult ? { ...st.lastResult } : null,
-      timings: { waveMs: cfg.waveMs, restMs: cfg.restMs, fireMs: cfg.fireMs, tickMs: cfg.tickMs },
+      timings: { waveMs: cfg.waveMs, restMs: cfg.restMs, fireMs: fireEvery(), tickMs: cfg.tickMs, rankingMs: cfg.rankingMs },
       maxEnemies: cfg.maxEnemies,
     };
   }
 
   function enemyHp() { return cfg.baseEnemyHp + Math.floor((st.wave - 1) / 2); }
+  function fireEvery() { return Math.max(40, spec.fireInterval ? spec.fireInterval(st, cfg, now) : cfg.fireMs); }
   function enemySpeed() { return spec.enemySpeed(cfg, st.wave); }
   function recentChatCount() {
     const cut = now() - 10000;
@@ -103,6 +110,7 @@ export function createArenaEngine(spec, { config, now = Date.now, setTimer = set
     st.totals.kills += 1;
     addPlayer(target.user, target.score);
     feed(spec.killFeed(target), 'kill');
+    spec.onKill?.(st, target, cfg, spawn);
   }
 
   function leak(target) {
@@ -120,9 +128,10 @@ export function createArenaEngine(spec, { config, now = Date.now, setTimer = set
 
   function tick() {
     if (st.phase !== 'wave' || st.paused) return;
+    st._now = now();
     const dt = cfg.tickMs / 1000;
 
-    spec.onTick?.(st, dt, cfg);
+    spec.onTick?.(st, dt, cfg, now);
     st.autoAcc += cfg.tickMs;
     if (st.autoAcc >= autoEvery()) {
       st.autoAcc = 0;
@@ -137,13 +146,18 @@ export function createArenaEngine(spec, { config, now = Date.now, setTimer = set
     }
 
     st.fireAcc += cfg.tickMs;
-    while (st.fireAcc >= cfg.fireMs) {
-      st.fireAcc -= cfg.fireMs;
-      const targets = st.enemies.filter((e) => spec.inRange(e, cfg)).sort(spec.targetSort);
+    const every = fireEvery();
+    while (st.fireAcc >= every) {
+      st.fireAcc -= every;
+      const targets = st.enemies.filter((e) => spec.inRange(e, cfg) && (!spec.canHit || spec.canHit(e, st, cfg))).sort(spec.targetSort);
       if (!targets.length) break;
       const target = targets[0];
       target.hp -= 1;
-      if (target.hp <= 0) kill(target);
+      if (target.hp <= 0) {
+        const wasBoss = target.id === st.finalBossId;
+        kill(target);
+        if (wasBoss) { st.finalBossId = null; finishWave('selesai'); return; }
+      }
     }
 
     if (now() >= st.phaseEndsAt) { finishWave('selesai'); return; }
@@ -162,11 +176,20 @@ export function createArenaEngine(spec, { config, now = Date.now, setTimer = set
     st.enemies = [];
     st.feed = [];
     st.lastResult = null;
+    st.finalBossId = null;
     st.fireAcc = 0;
     st.autoAcc = 0;
     st.warned = false;
     st.phaseEndsAt = now() + cfg.waveMs;
     speak(pick(spec.waveStart)(n), { about: 'game' });
+    if (n >= cfg.finalWave && spec.finalBoss) {
+      const boss = spawn(spec.finalBoss(cfg, st));
+      if (boss) {
+        st.finalBossId = boss.id;
+        feed(`${boss.label} masuk! Habisi dia untuk menang match ${st.matchNo}!`, 'gift');
+        if (spec.finalLines) speak(pick(spec.finalLines)(st.matchNo), { about: 'game' });
+      }
+    }
     notify();
     arm(cfg.tickMs, tick);
     flushPendingGifts();
@@ -181,20 +204,32 @@ export function createArenaEngine(spec, { config, now = Date.now, setTimer = set
 
   function finishWave(reason) {
     disarm();
-    const bonus = reason === 'selesai' ? 50 + st.wave * 10 : 0;
+    const final = st.wave >= cfg.finalWave;
+    const win = reason === 'selesai';
+    const bonus = win ? 50 + st.wave * 10 + (final ? 200 : 0) : 0;
     st.score += bonus;
-    st.phase = 'rest';
-    st.phaseEndsAt = now() + cfg.restMs;
     st.enemies = [];
+    st.finalBossId = null;
     st.lastResult = {
-      wave: st.wave, reason, bonus, score: st.score,
+      wave: st.wave, reason, bonus, score: st.score, matchNo: st.matchNo, final,
       waveScore: st.score - st.waveStartScore, ...spec.resultExtra(st, cfg),
     };
+    if (final) {
+      st.phase = 'ranking';
+      st.phaseEndsAt = now() + cfg.rankingMs;
+      speak(win ? pick(matchWin)(st.matchNo, st.score) : pick(matchLose)(st.matchNo), { about: 'ranking' });
+      feed(win ? `Match ${st.matchNo} selesai! Skor akhir ${st.score}.` : `Match ${st.matchNo} gagal di gelombang final.`, win ? 'info' : 'leak');
+      notify();
+      arm(cfg.rankingMs, () => startMatch(st.matchNo + 1));
+      return;
+    }
+    st.phase = 'rest';
+    st.phaseEndsAt = now() + cfg.restMs;
     if (reason === 'jebol') speak(pick(spec.waveBreach)(st.wave), { about: 'game' });
     else speak(pick(spec.waveDone)(st.wave, st.score), { about: 'game' });
     feed(spec.finishFeed(reason, st.wave, bonus), reason === 'jebol' ? 'leak' : 'info');
     notify();
-    arm(cfg.restMs, () => startWave(st.wave + 1));
+    arm(cfg.restMs, () => startWave(final ? st.wave : st.wave + 1));
   }
 
   function matchBoss(gift) {
@@ -223,6 +258,7 @@ export function createArenaEngine(spec, { config, now = Date.now, setTimer = set
       const e = spawn({
         kind: 'chat', label, user, color: '#FFD166', damage: spec.chat.damage, score: spec.chat.score,
         hp, maxHp: hp, speed: enemySpeed() * spec.chat.speedMult, auto: false,
+        ...(spec.chatFields?.(cfg, rng, st.wave) || {}),
       });
       if (!e) return false;
       st.recentChats.push(now());
@@ -258,19 +294,23 @@ export function createArenaEngine(spec, { config, now = Date.now, setTimer = set
     st.totals.gifts += 1;
     addPlayer(user, 0, 'gifts');
     feed(`${user.name} kirim ${gift.name || 'hadiah'}: ${big ? 'bos besar' : 'bos'} masuk!`, 'gift');
+    spec.onGift?.(st, e, cfg, { big, boss }, now);
     notify();
     return true;
   }
 
   function start() { if (st.phase === 'idle') startWave(1); }
 
-  function newMatch() {
+  function startMatch(n) {
     disarm();
     players.clear();
     st = fresh();
+    st.matchNo = n;
     pausedLeft = 0;
     startWave(1);
   }
+
+  function newMatch() { startMatch(st.matchNo + 1); }
 
   function pause() {
     if (st.paused || st.phase === 'idle') return false;
@@ -288,7 +328,8 @@ export function createArenaEngine(spec, { config, now = Date.now, setTimer = set
     st.paused = false;
     st.phaseEndsAt = (st.phaseEndsAt || now()) + shift;
     if (st.phase === 'wave') arm(cfg.tickMs, tick);
-    else if (st.phase === 'rest') arm(pausedLeft, () => startWave(st.wave + 1));
+    else if (st.phase === 'rest') arm(pausedLeft, () => startWave(st.wave >= cfg.finalWave ? st.wave : st.wave + 1));
+    else if (st.phase === 'ranking') arm(pausedLeft, () => startMatch(st.matchNo + 1));
     notify();
     return true;
   }
@@ -297,7 +338,8 @@ export function createArenaEngine(spec, { config, now = Date.now, setTimer = set
     if (st.paused) return;
     if (st.phase === 'idle') return start();
     if (st.phase === 'wave') return finishWave('selesai');
-    if (st.phase === 'rest') { disarm(); return startWave(st.wave + 1); }
+    if (st.phase === 'rest') { disarm(); return startWave(st.wave >= cfg.finalWave ? st.wave : st.wave + 1); }
+    if (st.phase === 'ranking') { disarm(); return startMatch(st.matchNo + 1); }
   }
 
   function test(kind) {

@@ -330,7 +330,7 @@
 <script src="/sdk/host-stats.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
-const PHASE = { idle: 'Menunggu', wave: 'Gelombang berjalan', rest: 'Istirahat' };
+const PHASE = { idle: 'Menunggu', wave: 'Gelombang berjalan', rest: 'Istirahat', ranking: 'Hasil match' };
 const TAG = { kill: 'Tembak', leak: 'Lolos', gift: 'Gift', comment: 'Komentar', info: 'Info' };
 let ws, game = null, liveState = null, settings = {};
 let serverOffset = 0;
@@ -432,7 +432,7 @@ function secondsLeft() {
 
 function renderTimer() {
   const left = secondsLeft();
-  const showClock = left != null && game && ['wave', 'rest'].includes(game.phase);
+  const showClock = left != null && game && ['wave', 'rest', 'ranking'].includes(game.phase);
   $('clock').hidden = !showClock;
   if (showClock) {
     $('clockNum').textContent = String(left);
@@ -495,8 +495,10 @@ function render(first) {
     return;
   }
   const r = game.lastResult;
-  $('phase').textContent = `${PHASE[game.phase] || game.phase} · Gelombang ${game.wave}`;
+  const finalWave = Number(game.finalWave) || 5;
+  $('phase').textContent = `${PHASE[game.phase] || game.phase} · Match ${game.matchNo || 1} · Gelombang ${game.wave}/${finalWave}`;
   if (game.phase === 'rest' && r) $('meta').textContent = r.reason === 'jebol' ? 'Inti jebol, gelombang gagal. Gelombang baru sebentar lagi.' : `Gelombang selesai, bonus ${r.bonus || 0} poin.`;
+  else if (game.phase === 'ranking' && r) $('meta').textContent = r.reason === 'jebol' ? `Match ${game.matchNo || 1} gagal di gelombang final. Match baru sebentar lagi.` : `Match ${game.matchNo || 1} menang! Skor akhir ${r.score}.`;
   else $('meta').textContent = `Skor ${game.score} · ${game.totals?.kills || 0} musuh tumbang · ${game.totals?.leaks || 0} bocor ke inti`;
   renderTimer();
   $('statScore').textContent = String(game.score || 0);

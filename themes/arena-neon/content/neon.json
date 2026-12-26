@@ -1,6 +1,10 @@
 {
   "waveMs": 40000,
   "restMs": 5000,
+  "finalWave": 5,
+  "rankingMs": 10000,
+  "guardBoostMs": 12000,
+  "armorRadius": 0.62,
   "fireMs": 180,
   "spawnMs": 1300,
   "maxEnemies": 34,

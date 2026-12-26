@@ -331,6 +331,13 @@
       } else if (next.phase === 'wave' && !old) {
         prevScore = next.score;
         showBanner('ARENA NEON', 'good', 1700);
+      } else if (next.phase === 'ranking' && old && old.phase === 'wave') {
+        const r = next.lastResult || {};
+        prevScore = next.score;
+        showBanner(r.reason === 'jebol' ? 'MATCH GAGAL!' : `MATCH ${next.matchNo} MENANG!`, r.reason === 'jebol' ? 'bad' : 'good', 2600);
+        sfx(r.reason === 'jebol' ? 'lose' : 'win', { volume: 0.8 });
+        burst(W / 2, H * 0.42, r.reason === 'jebol' ? ACCENT : GOLD, 40, 440, r.reason === 'jebol' ? 'spark' : 'confetti');
+        shakeUntil = nowMs + (reduceMotion.matches || r.reason !== 'jebol' ? 0 : 520);
       }
     }
     if (old && next.wave > old.wave) prevEnemies.clear();
@@ -414,9 +421,9 @@
     renderRanking();
     const feed = (game.feed || [])[0]?.text || '';
     if (feed !== feedText) { feedText = feed; $('feedLine').textContent = feed; }
-    if (game.phase === 'rest' && game.lastResult) {
+    if ((game.phase === 'rest' || game.phase === 'ranking') && game.lastResult) {
       const r = game.lastResult;
-      const key = `${r.wave}|${r.reason}|${r.score}`;
+      const key = `${r.wave}|${r.reason}|${r.score}|${game.phase}`;
       if (key !== seenResultKey) {
         seenResultKey = key;
         showBanner(r.reason === 'jebol' ? `INTI JEBOL! Skor ${r.score}` : `GELOMBANG ${r.wave} AMAN! Bonus +${r.bonus || 0}`, r.reason === 'jebol' ? 'bad' : 'good', 2400);
@@ -572,6 +579,29 @@
       c.beginPath(); c.arc(-8 * s, -4 * s, 3.4 * s, 0, Math.PI * 2); c.arc(8 * s, -4 * s, 3.4 * s, 0, Math.PI * 2); c.fill();
       c.strokeStyle = INK; c.lineWidth = 3 * s;
       c.beginPath(); c.arc(0, 4 * s, 8 * s, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke();
+    } else if (e.variant === 'armor') {
+      // Armored enemy: extra ring that only guards aimed at it can break through.
+      roundRectPath(c, -17 * s, -13 * s, 34 * s, 26 * s, 8 * s); c.fill(); c.stroke();
+      c.shadowBlur = 0;
+      c.fillStyle = col;
+      c.beginPath(); c.moveTo(-5 * s, 12 * s); c.lineTo(0, 21 * s); c.lineTo(6 * s, 12 * s); c.closePath(); c.fill(); c.stroke();
+      c.strokeStyle = '#4CC9F0'; c.lineWidth = 5 * s;
+      c.beginPath(); c.arc(0, -2 * s, 25 * s, 0, Math.PI * 2); c.stroke();
+      c.fillStyle = INK;
+      c.beginPath(); c.arc(-6 * s, -6 * s, 2.6 * s, 0, Math.PI * 2); c.arc(6 * s, -6 * s, 2.6 * s, 0, Math.PI * 2); c.fill();
+    } else if (e.variant === 'split') {
+      // Splitter: double outline, breaks into two small enemies when killed.
+      roundRectPath(c, -17 * s, -13 * s, 34 * s, 26 * s, 8 * s); c.fill(); c.stroke();
+      c.shadowBlur = 0;
+      c.strokeStyle = '#FFD166'; c.lineWidth = 3 * s;
+      roundRectPath(c, -10 * s, -7 * s, 20 * s, 14 * s, 5 * s); c.stroke();
+      c.fillStyle = INK;
+      c.beginPath(); c.arc(-6 * s, -2 * s, 2.6 * s, 0, Math.PI * 2); c.arc(6 * s, -2 * s, 2.6 * s, 0, Math.PI * 2); c.fill();
+    } else if (e.variant === 'mini') {
+      roundRectPath(c, -11 * s, -9 * s, 22 * s, 18 * s, 6 * s); c.fill(); c.stroke();
+      c.shadowBlur = 0;
+      c.fillStyle = INK;
+      c.beginPath(); c.arc(-4 * s, -1 * s, 2 * s, 0, Math.PI * 2); c.arc(4 * s, -1 * s, 2 * s, 0, Math.PI * 2); c.fill();
     } else {
       // Chat bubble enemy with two eyes.
       roundRectPath(c, -17 * s, -13 * s, 34 * s, 26 * s, 8 * s); c.fill(); c.stroke();
@@ -661,6 +691,14 @@
     // Guards orbit and occasionally fire a visible tracer at the closest enemy.
     const guards = game.guards || [];
     const orbitR = edge * 0.52;
+    const boosted = Number(game.guardBoostMs) > 0;
+    if (boosted) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 209, 102, .55)'; ctx.lineWidth = 4 * ui;
+      ctx.setLineDash([12 * ui, 10 * ui]); ctx.lineDashOffset = reduceMotion.matches ? 0 : -time / 25;
+      ctx.beginPath(); ctx.arc(cx, cy, orbitR, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
     guards.forEach((g, i) => {
       drawGuard(ctx, g, cx, cy, orbitR, ui, time);
       if (game.phase !== 'wave' || reduceMotion.matches) return;
@@ -749,6 +787,23 @@
     }
     ctx.globalAlpha = 1;
 
+    // Ranking card between matches.
+    if (game.phase === 'ranking' && game.lastResult) {
+      const r = game.lastResult;
+      const cardW = Math.min(W - 90 * ui, 500 * ui), cardH = 240 * ui;
+      const ax = W / 2 - cardW / 2, ay = H * 0.32 - cardH / 2;
+      ctx.fillStyle = 'rgba(23, 19, 31, .88)'; ctx.strokeStyle = r.reason === 'jebol' ? ACCENT : GOLD; ctx.lineWidth = 6 * ui;
+      roundRectPath(ctx, ax, ay, cardW, cardH, 24 * ui); ctx.fill(); ctx.stroke();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = display(800, 34, ui);
+      outlinedText(ctx, r.reason === 'jebol' ? 'MATCH GAGAL' : 'MATCH MENANG', W / 2, ay + 52 * ui, r.reason === 'jebol' ? ACCENT : GOLD, INK, 8);
+      ctx.font = display(800, 28, ui); ctx.fillStyle = PAPER;
+      ctx.fillText(`Skor akhir ${r.score}`, W / 2, ay + 108 * ui);
+      ctx.font = body(800, 20, ui);
+      ctx.fillText(`Match ${game.matchNo} selesai, match baru sebentar lagi`, W / 2, ay + 152 * ui);
+      ctx.fillText('Komentar jadi musuh, hadiah jadi bos', W / 2, ay + 188 * ui);
+    }
+
     // Rest countdown card.
     if (game.phase === 'rest' && game.lastResult) {
       const r = game.lastResult;
@@ -808,7 +863,7 @@
     const urgent = game.phase === 'wave' && (left <= 5000 || game.core <= 30);
     $('timerChip').classList.toggle('urgent', urgent);
     if (urgent && secs !== lastTickSec && game.phase === 'wave' && left <= 5000) { lastTickSec = secs; sfx('tick'); }
-    const total = game.phase === 'rest' ? Number(game.timings?.restMs) || 5000 : Number(game.timings?.waveMs) || 40000;
+    const total = game.phase === 'ranking' ? Number(game.timings?.rankingMs) || 10000 : game.phase === 'rest' ? Number(game.timings?.restMs) || 5000 : Number(game.timings?.waveMs) || 40000;
     const pct = total > 0 ? Math.max(0, Math.min(100, (left / total) * 100)) : 0;
     const bar = $('waveBarFill');
     if (bar) {

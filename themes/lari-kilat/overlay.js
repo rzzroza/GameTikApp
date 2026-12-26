@@ -23,6 +23,7 @@
   let stateAt = 0;
   let prevPhase = '';
   let prevRunNo = 0;
+  let prevBiome = -1;
   let prevCoins = 0;
   let prevScore = 0;
   let prevShield = 0, prevMagnet = 0, prevTurbo = 0;
@@ -410,6 +411,22 @@
     }
     prevRunNo = next.runNo;
 
+    if (next.phase === 'run' && prevBiome !== (next.biomeIndex ?? 0)) {
+      prevBiome = next.biomeIndex ?? 0;
+      if (next.biome?.name && next.runNo > 1) showBanner(`${String(next.biome.name).toUpperCase()}!`, 'good', 1600);
+    }
+    if (old && old.phase === 'run' && next.phase === 'ranking') {
+      const r = next.lastResult || {};
+      if (r.reason === 'tabrak') {
+        sfx('crash'); sfx('lose', { volume: 0.7 });
+        shakeUntil = nowMs + (reduceMotion.matches ? 0 : 520);
+        flashUntil = nowMs + 320; flashColor = ACCENT;
+      } else {
+        sfx('finish'); sfx('win', { volume: 0.75 });
+      }
+      showBanner(`MATCH ${next.matchNo} SELESAI!`, 'good', 2600);
+      burst(W * 0.5, H * 0.5, GOLD, 40, 440, 'confetti');
+    }
     if (old && old.phase === 'run' && next.phase === 'result') {
       const r = next.lastResult || {};
       if (r.reason === 'tabrak') {
@@ -742,6 +759,28 @@
     const speed = Number(game?.speed) || 0.5;
     const scroll = reduceMotion.matches ? 0 : dist / 420;
 
+    // Biome tint and weather drawn over the cached sunset background.
+    const uiRaw = Math.max(0.95, Math.min(1.2, W / 600));
+    const biomeId = game?.biome?.id || 'kota';
+    if (biomeId === 'neon') {
+      const neon = ctx.createLinearGradient(0, 0, 0, H);
+      neon.addColorStop(0, 'rgba(76, 201, 240, .22)');
+      neon.addColorStop(0.45, 'rgba(179, 136, 255, .16)');
+      neon.addColorStop(1, 'rgba(23, 19, 31, .12)');
+      ctx.fillStyle = neon; ctx.fillRect(0, 0, W, H);
+    } else if (biomeId === 'hujan') {
+      if (!reduceMotion.matches) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 209, 102, .55)'; ctx.lineWidth = 3 * uiRaw;
+        for (let k = 0; k < 14; k++) {
+          const sx = W * ((k * 197 + 31) % 1000) / 1000;
+          const sy = ((time / 2.2 + k * 241) % (H + 220)) - 110;
+          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx - 34 * uiRaw, sy + 90 * uiRaw); ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
     // Parallax skyline layers.
     const horizon = H * 0.38;
     if (farLayer) {
@@ -906,6 +945,23 @@
       });
     }
 
+    // Ranking card between matches.
+    if (game.phase === 'ranking' && game.lastResult) {
+      const r = game.lastResult;
+      const cardW = Math.min(W - 90 * ui, 500 * ui), cardH = 240 * ui;
+      const ax = W / 2 - cardW / 2, ay = H * 0.34 - cardH / 2;
+      ctx.fillStyle = 'rgba(23, 19, 31, .88)'; ctx.strokeStyle = r.reason === 'tabrak' ? ACCENT : GOLD; ctx.lineWidth = 6 * ui;
+      roundRectPath(ctx, ax, ay, cardW, cardH, 24 * ui); ctx.fill(); ctx.stroke();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = display(800, 34, ui);
+      outlinedText(ctx, `MATCH ${game.matchNo} SELESAI`, W / 2, ay + 56 * ui, r.reason === 'tabrak' ? ACCENT : GOLD, INK, 8);
+      ctx.font = display(800, 28, ui); ctx.fillStyle = PAPER;
+      ctx.fillText(`Skor ${r.score} · Koin ${r.coins}`, W / 2, ay + 112 * ui);
+      ctx.font = body(800, 20, ui);
+      ctx.fillText(`Jarak ${r.distance} m · Match baru sebentar lagi`, W / 2, ay + 158 * ui);
+      ctx.fillText('Komentar jadi koin, hadiah jadi tenaga', W / 2, ay + 194 * ui);
+    }
+
     // Result overlay: big score card drawn on canvas.
     if (game.phase === 'result' && game.lastResult) {
       const r = game.lastResult;
@@ -959,7 +1015,7 @@
     const urgent = game.phase === 'run' && left <= 5000;
     $('timerChip').classList.toggle('urgent', urgent);
     if (urgent && secs !== lastTickSec) { lastTickSec = secs; sfx('tick'); }
-    const total = game.phase === 'result' ? Number(game.timings?.resultMs) || 6000 : Number(game.timings?.runMs) || 45000;
+    const total = game.phase === 'ranking' ? Number(game.timings?.rankingMs) || 10000 : game.phase === 'result' ? Number(game.timings?.resultMs) || 6000 : Number(game.timings?.runMs) || 45000;
     const pct = total > 0 ? Math.max(0, Math.min(100, (left / total) * 100)) : 0;
     const bar = $('waveBarFill');
     if (bar) {

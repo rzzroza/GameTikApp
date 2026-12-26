@@ -232,17 +232,26 @@ test('state() returns a copy that listeners cannot corrupt', () => {
 
 test('content files: level-based situations, plain fallback cards, timings and gift mapping', () => {
   const c = loadMemeBattleContent(THEME);
-  assert.equal(c.situations.length, 240); assert.equal(c.cards.length, 20);
+  assert.equal(c.situations.length, 240); assert.equal(c.cards.length, 40);
   assert.equal(new Set(c.situations.map((x) => x.id)).size, 240);
-  assert.equal(new Set(c.cards.map((x) => x.id)).size, 20);
+  assert.equal(new Set(c.cards.map((x) => x.id)).size, 40);
+  const seenOption = new Map();
   for (const x of c.situations) {
     assert.ok(x.text.length > 10 && x.text.length <= 90);
     assert.ok([1, 2, 3].includes(x.level));
-    assert.ok(Array.isArray(x.options) && x.options.length >= 4);
+    assert.ok(Array.isArray(x.options) && x.options.length === 8, `${x.id} has 8 options`);
     assert.equal(new Set(x.options.map((o) => o.id)).size, x.options.length, 'option ids are unique per situation');
-    for (const o of x.options) assert.ok(o.text.length > 5 && o.text.length <= 55);
+    for (const o of x.options) {
+      assert.ok(o.text.length >= 6 && o.text.length <= 55, `${o.id} length: ${o.text}`);
+      assert.ok(!/[^\x20-\x7E\u00C0-\u024F]/.test(o.text), `${o.id} odd char: ${o.text}`);
+      const key = o.text.toLowerCase();
+      assert.ok(!seenOption.has(key), `duplicate option ${o.id} and ${seenOption.get(key)}: ${o.text}`);
+      seenOption.set(key, o.id);
+    }
   }
-  for (const x of c.cards) { assert.ok(x.text && !x.emoji && !x.color); }
+  assert.equal(seenOption.size, 1920, 'all option texts are unique across situations');
+  assert.equal(new Set(c.cards.map((x) => x.text.toLowerCase())).size, 40, 'fallback cards are unique');
+  for (const x of c.cards) { assert.ok(x.text && x.text.length >= 6 && x.text.length <= 55 && !x.emoji && !x.color); }
   assert.equal(c.config.voteMs, 20000);
   assert.equal(c.config.roundsPerMatch, 3);
   assert.equal(c.config.gifts.shuffle.effect, 'shuffle');

@@ -12,8 +12,9 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
   function blank() {
     return {
       startedAt: Date.now(),
-      players: {}, // id -> { id, name, avatar, coins, likes, gifts, chats, title, joinedAt, lastActive }
+      players: {}, // id -> { id, name, avatar, coins, likes, gifts, chats, follows, shares, title, joinedAt, lastActive }
       totals: { coins: 0, likes: 0, gifts: 0, chats: 0, joins: 0, follows: 0, shares: 0 },
+      recent: [],
       viewers: 0,
       goals: goals.map((g) => ({ id: g.id, metric: g.metric, label: g.label || g.metric, every: Math.max(1, g.every || 1000), reached: 0 })),
     };
@@ -43,7 +44,7 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
     let p = s.players[user.id];
     const isNew = !p || now - p.lastActive > playerTtlMs;
     if (!p) {
-      p = s.players[user.id] = { id: user.id, name: user.name, avatar: user.avatar, coins: 0, likes: 0, gifts: 0, chats: 0, title: titleFor(0), joinedAt: now, lastActive: now };
+      p = s.players[user.id] = { id: user.id, name: user.name, avatar: user.avatar, coins: 0, likes: 0, gifts: 0, chats: 0, follows: 0, shares: 0, title: titleFor(0), joinedAt: now, lastActive: now };
     }
     p.name = user.name || p.name;
     if (user.avatar) p.avatar = user.avatar;
@@ -81,6 +82,29 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
     return Object.values(s.players).filter((p) => p.coins > 0).sort((a, b) => b.coins - a.coins).slice(0, n).map((p, i) => view(p, i + 1));
   }
 
+  const BOARD_METRIC = {
+    like: (p) => Number(p.likes) || 0,
+    comment: (p) => Number(p.chats) || 0,
+    gift: (p) => Number(p.coins) || 0,
+    follow: (p) => Number(p.follows) || 0,
+    share: (p) => Number(p.shares) || 0,
+    active: (p) => (Number(p.likes) || 0) + (Number(p.chats) || 0) + (Number(p.gifts) || 0),
+  };
+  /** Leaderboard for one live-stats category, highest value first. */
+  function topBy(metric, n = 5) {
+    const valueOf = BOARD_METRIC[metric];
+    if (!valueOf) return [];
+    return Object.values(s.players).map((p) => ({ p, value: valueOf(p) })).filter((x) => x.value > 0)
+      .sort((a, b) => b.value - a.value).slice(0, n)
+      .map(({ p, value }, i) => ({ id: p.id, name: p.name, value, rank: i + 1 }));
+  }
+
+  function pushRecent(item) {
+    if (!item) return;
+    s.recent = [item, ...(s.recent || [])].slice(0, 12);
+    save();
+  }
+
   function active(max = 300) {
     const cutoff = Date.now() - playerTtlMs;
     const ranks = new Map(top(3).map((p) => [p.id, p.rank]));
@@ -100,13 +124,14 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
   function csv() {
     const rows = Object.values(s.players).filter((p) => p.coins > 0 || p.chats > 0).sort((a, b) => b.coins - a.coins);
     const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
-    return '﻿Hạng,ID,Tên,Xu,Lượt quà,Tim,Bình luận,Danh hiệu\n' +
+    return '﻿Peringkat,ID,Nama,Koin,Gift,Suka,Komentar,Gelar\n' +
       rows.map((p, i) => [i + 1, p.id, p.name, p.coins, p.gifts, p.likes, p.chats, p.title].map(q).join(',')).join('\n');
   }
 
   return {
     get data() { return s; },
-    touch, bump, addCoins, top, active, goalsView, reset, csv, save,
+    get recent() { return s.recent || []; },
+    touch, bump, addCoins, top, topBy, pushRecent, active, goalsView, reset, csv, save,
     setViewers(n) { s.viewers = n; },
     rankOf(id) { return top(3).find((p) => p.id === id)?.rank || 0; },
   };

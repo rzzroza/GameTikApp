@@ -12,10 +12,11 @@ import { sanitizeRules } from './core/rules.js';
 import { createManager } from './providers/manager.js';
 import { createDemo } from './providers/demo.js';
 import { listThemes, loadTheme, settingValues } from './themes.js';
-import { createVoice, fill } from './core/voice.js';
+import { createVoice, fill, voiceFor, naturalProsody, speakNumbers } from './core/voice.js';
 import { createTTS } from './core/tts.js';
 import { createDraws } from './core/draws.js';
 import { createMemeBattle, loadMemeBattleContent } from './core/meme-battle.js';
+import { createSerbuKomentar, loadSerbuKomentarContent } from './core/serbu-komentar.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // A project repo (e.g. one live channel) can use this kit while keeping its themes + data elsewhere:
@@ -47,21 +48,40 @@ const tts = createTTS({
   dir: path.join(DATA, 'tts'),
   cacheDir: path.join(DATA, 'tts-cache'),
   onReady: (r) => broadcast({ type: 'event', ev: { kind: 'tts', at: Date.now(), url: `/tts/${r.file}`, text: r.text, for: r.for || '', about: r.about || '' } }),
-  onError: (msg) => { console.warn('[giọng đọc]', msg); broadcast({ type: 'error', message: msg }, 'control'); },
+  onError: (msg) => { console.warn('[suara]', msg); broadcast({ type: 'error', message: msg }, 'control'); },
 });
 
 /** Speak a line in the theme's voice (if enabled). */
 // Draw readings, gifts, titles and goals jump the queue; greetings for joiners and chat read-outs play only when idle
-const PRIORITY = new Set(['draw', 'gift', 'title', 'goal', 'game']);
-const LOW = new Set(['join', 'chat', 'like', 'member']);
+const PRIORITY = new Set(['draw', 'gift', 'giftEffect', 'title', 'goal', 'game', 'round', 'result', 'ranking']);
+const LOW = new Set(['join', 'like', 'member']);
 const CACHED = new Set(['draw', 'prompt', 'periodic']); // fixed lines: pre-synthesized, played instantly next time
+const GAME_ABOUT = new Set(['game', 'round', 'result', 'ranking', 'giftEffect']);
 function speak(text, meta = {}) {
   if (!text || !themeSettings?.voiceEnabled) return;
   const v = theme.voice || {};
-  const go = () => tts.say(text, { voice: v.voice, meta, fallback: v.fallback, priority: PRIORITY.has(meta.about), low: LOW.has(meta.about), cache: CACHED.has(meta.about) });
+  const about = meta.about || '';
+  if (about === 'chat' && !themeSettings.hostComment) return;
+  if (GAME_ABOUT.has(about) && !themeSettings.gameVoice) return;
+  const commentSide = about === 'chat' || about === 'gift';
+  const profile = themeSettings.gameHostVoice || themeSettings.commentHostVoice
+    ? (commentSide ? themeSettings.commentHostVoice : themeSettings.gameHostVoice)
+    : themeSettings.hostVoice;
+  const picked = voiceFor(v, profile, about);
+  const low = LOW.has(about) || (about === 'chat' && themeSettings.hostAntiCollision);
+  const spoken = speakNumbers(text);
+  const prosody = CACHED.has(about) ? picked.prosody : naturalProsody(picked.prosody, spoken);
+  const go = () => tts.say(spoken, { voice: picked.voice, prosody, meta, fallback: v.fallback, priority: PRIORITY.has(about), low, cache: CACHED.has(about) });
   // voice.delay: { "draw": 2300 } waits to sync with the visuals (the fortune card opens after the fortune-stick cup is shaken)
-  const wait = Number(v.delay?.[meta.about]) || 0;
+  const wait = Number(v.delay?.[about]) || 0;
   if (wait) setTimeout(go, wait); else go();
+}
+
+/** Theme voice config with the host panel's comment settings applied. */
+function voiceCfg() {
+  const v = theme.voice || {};
+  const every = Math.max(5, Number(themeSettings.hostCommentEvery) || 15);
+  return { ...v, cooldown: { ...(v.cooldown || {}), chat: every * 1000 } };
 }
 
 /** Pre-synthesize fixed lines: readings for every draw item (templates without a viewer name), periodic chants, interaction prompts. */
@@ -79,18 +99,28 @@ function warmDraws() {
       texts.push(fill(t, { n: i + 1, ...Object.fromEntries(Object.entries(it).map(([k, x]) => [k, Array.isArray(x) ? x.join(', ') : x])) }));
     }
   }
-  const n = tts.warm(texts, v.voice);
-  if (n) console.log(`[giọng đọc] đọc sẵn ${n} câu cố định ở chế độ nền`);
+  const n = tts.warm(texts, v.voice, v.prosody);
+  if (n) console.log(`[suara] ${n} kalimat tetap disiapkan di latar belakang`);
 }
 
 /** Every event bound for the overlay passes through here: remember what viewers said, speak lines from the theme's templates. */
 function emitEvent(ev) {
   if (ev.kind === 'chat') { voice.remember(ev.user?.id, ev.text); lastChatAt = Date.now(); }
+  if (['chat', 'gift', 'follow', 'share'].includes(ev.kind)) {
+    session.pushRecent({
+      kind: ev.kind, at: ev.at || Date.now(),
+      user: ev.user ? { id: ev.user.id, name: ev.user.name } : null,
+      ...(ev.kind === 'chat' ? { text: String(ev.text || '').slice(0, 120) } : {}),
+      ...(ev.kind === 'gift' ? { label: ev.label || ev.gift?.name || 'Hadiah', coins: ev.total || 0, count: ev.count || 1 } : {}),
+    });
+  }
   // chat commands with a draw: the server draws so the overlay and the voice share one result
   if (ev.kind === 'command' && typeof ev.draw === 'string') { const d = draws.pick(theme.draws, ev.draw, ev.user?.id || ''); if (d) ev.draw = d; else delete ev.draw; }
   broadcast({ type: 'event', ev });
   game?.ingest(ev);
-  if (!ev.test) speak(voice.line(theme.voice, ev), { for: ev.user?.id || '', about: ev.draw ? 'draw' : ev.kind });
+  // chat votes ("1".."5") belong to the game; the host does not read them aloud
+  const voteOnly = ev.kind === 'chat' && /^[1-9]$/.test(String(ev.text || '').trim());
+  if (!ev.test && !voteOnly) speak(voice.line(voiceCfg(), ev), { for: ev.user?.id || '', about: ev.draw ? 'draw' : ev.kind });
 }
 const rulesFile = (id) => path.join(DATA, `rules-${id}.json`);
 const settingsFile = (id) => path.join(DATA, `theme-settings-${id}.json`);
@@ -120,15 +150,26 @@ function activate(themeId) {
   game?.destroy();
   game = null;
   try {
-    if (fs.existsSync(path.join(theme.dir, 'content', 'game.json'))) {
+    const hasMeme = fs.existsSync(path.join(theme.dir, 'content', 'game.json'));
+    const hasArena = fs.existsSync(path.join(theme.dir, 'content', 'arena.json'));
+    if (hasMeme) {
       game = createMemeBattle({
         ...loadMemeBattleContent(theme.dir),
+        rng: Math.random,
         onChange: () => pushGame(),
         onSpeak: (text, meta) => { if (!meta?.silent) speak(text, { about: meta?.about || 'game' }); },
       });
       game.start(); // autopilot: runs without a host
+    } else if (hasArena) {
+      game = createSerbuKomentar({
+        ...loadSerbuKomentarContent(theme.dir),
+        rng: Math.random,
+        onChange: () => pushGame(),
+        onSpeak: (text, meta) => { if (!meta?.silent) speak(text, { about: meta?.about || 'game' }); },
+      });
+      game.start();
     }
-  } catch (err) { console.warn('[meme-battle] gagal memuat game:', err.message); game = null; }
+  } catch (err) { console.warn(`[${theme.id}] gagal memuat game:`, err.message); game = null; }
   console.log(`[theme] ${theme.name} (${theme.id})`);
   schedulePeriodic();
   schedulePrompts();
@@ -153,7 +194,7 @@ function schedulePeriodic() {
   periodicTimer.unref?.();
 }
 // ---------- Interaction prompts when chat is quiet ----------
-// theme.json "prompts": { "everySeconds": 90, "quietSeconds": 25, "items": ["Gõ xin xăm để xem quẻ...", { "text": "...", "say": "..." }] }
+// theme.json "prompts": { "everySeconds": 90, "quietSeconds": 25, "items": ["Ketik halo untuk menyapa...", { "text": "...", "say": "..." }] }
 function schedulePrompts() {
   clearInterval(promptTimer);
   const p = theme.prompts || {};
@@ -212,11 +253,23 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   const p = decodeURIComponent(url.pathname);
   const hasHost = () => fs.existsSync(path.join(theme.dir, 'host.html'));
-  if (p === '/' || p === '/index.html') {
+  if (p === '/' || p === '/index.html') return res.writeHead(302, { Location: '/games' }).end();
+  if (p === '/panel' || p === '/panel/') {
     if (hasHost()) return serveFile(res, theme.dir, 'host.html');
     return res.writeHead(302, { Location: '/control/' }).end();
   }
   if (p === '/overlay' || p === '/overlay/') return res.writeHead(302, { Location: `/themes/${theme.id}/${url.search}` }).end();
+  if (p === '/games' || p === '/games/') return serveFile(res, path.join(ROOT, 'public'), 'games.html');
+  if (p === '/api/themes') return json(res, { active: theme.id, themes: listThemes(THEME_DIRS).map(({ dir, ...t }) => ({ ...t, active: t.id === theme.id, hasOverlay: fs.existsSync(path.join(dir, 'index.html')) })) });
+  if (p === '/api/theme' && req.method === 'POST') {
+    let body = '';
+    req.on('data', (c) => { body += c; if (body.length > 4096) req.destroy(); });
+    req.on('end', () => {
+      try { const id = JSON.parse(body || '{}').id; if (!listThemes(THEME_DIRS).some((t) => t.id === id)) return res.writeHead(404).end('Tema tidak ada'); CONTROL.setTheme({ id }); json(res, { ok: true, active: id }); }
+      catch { res.writeHead(400).end('Permintaan tidak valid'); }
+    });
+    return;
+  }
   if (p === '/api/health') return json(res, { status: 'ok', app: 'tiktok-live-kit', theme: theme.id, live: manager.status.state });
   if (p === '/api/export.csv') {
     res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="top-${theme.id}-${new Date().toISOString().slice(0, 10)}.csv"` });
@@ -231,11 +284,11 @@ const server = http.createServer((req, res) => {
   }
   if (p.startsWith('/tts/')) return serveFile(res, path.join(DATA, 'tts'), p.slice(5));
   if (p === '/vendor/lottie.min.js') return serveFile(res, path.join(ROOT, 'node_modules', 'lottie-web', 'build', 'player'), 'lottie.min.js');
-  // Three.js cho theme 3D (scene.json "renderer": "3d"): /vendor/three/three.module.js, /vendor/three/addons/... (examples/jsm)
+  // Three.js untuk theme 3D (scene.json "renderer": "3d"): /vendor/three/three.module.js, /vendor/three/addons/... (examples/jsm)
   if (p.startsWith('/vendor/three/addons/')) return serveFile(res, path.join(ROOT, 'node_modules', 'three', 'examples', 'jsm'), p.slice(21));
   if (p.startsWith('/vendor/three/')) return serveFile(res, path.join(ROOT, 'node_modules', 'three', 'build'), p.slice(14));
   if (p === '/control' || p === '/control/') {
-    if (hasHost()) return res.writeHead(302, { Location: '/' }).end();
+    if (hasHost()) return res.writeHead(302, { Location: '/panel' }).end();
     return serveFile(res, path.join(ROOT, 'public', 'control'), 'index.html');
   }
   if (p.startsWith('/control/')) return serveFile(res, path.join(ROOT, 'public', 'control'), p.slice(9) || 'index.html');
@@ -272,6 +325,15 @@ function stateMsg() {
     viewers: session.data.viewers,
     totals: session.data.totals,
     top: session.top(16),
+    boards: {
+      like: session.topBy('like', 8),
+      gift: session.topBy('gift', 8),
+      comment: session.topBy('comment', 8),
+      follow: session.topBy('follow', 8),
+      share: session.topBy('share', 8),
+      active: session.topBy('active', 8),
+    },
+    recent: session.recent,
     goals: session.goalsView(),
     live: manager.status,
     demo: demo.running,
@@ -317,13 +379,13 @@ const CONTROL = {
     // Fire a theme action directly to preview the effect, without adding points
     const a = theme.actions.find((x) => x.id === m.action);
     if (!a) return;
-    const p = session.active(1)[0] || { id: 'test', name: 'Người thử', avatar: '', coins: 0, title: '', rank: 0 };
+    const p = session.active(1)[0] || { id: 'test', name: 'Penguji', avatar: '', coins: 0, title: '', rank: 0 };
     const text = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : '');
     const coins = Math.max(1, Math.min(1e6, Number(m.coins) || (m.big ? 100 : 1)));
-    const gift = { id: '', name: text(m.giftName, 60) || 'Thử', image: /^https:\/\//.test(m.giftImage || '') ? text(m.giftImage, 500) : '', coins };
+    const gift = { id: '', name: text(m.giftName, 60) || 'Uji', image: /^https:\/\//.test(m.giftImage || '') ? text(m.giftImage, 500) : '', coins };
     const ev = { kind: 'gift', at: Date.now(), user: { ...p, isPlayer: true }, gift, count: 1, total: coins, action: a.id, label: text(m.label, 60) || a.label, big: Boolean(m.big), test: true };
     broadcast({ type: 'event', ev });
-    speak(voice.line(theme.voice, { ...ev, test: false }), { for: p.id });
+    speak(voice.line(voiceCfg(), { ...ev, test: false }), { for: p.id });
   },
   reset() { session.reset(); engine.reset(); broadcast({ type: 'reset' }); pushState(); },
   gameControl(m) {
@@ -333,6 +395,7 @@ const CONTROL = {
   },
   gameTest(m) {
     if (!game) return;
+    if (game.state().kind === 'serbu') return game.test(m.kind);
     const cards = game.state().cards;
     if (m.kind === 'votes') {
       const n = Math.max(1, Math.min(30, Number(m.n) || 5));
@@ -364,7 +427,17 @@ const CONTROL = {
     fs.writeFileSync(settingsFile(theme.id), JSON.stringify(themeSettings, null, 2));
     broadcast({ type: 'settings', values: themeSettings });
   },
-  testVoice(m) { const was = themeSettings.voiceEnabled; themeSettings.voiceEnabled = true; speak(String(m.text || 'Xin chào, đây là giọng đọc thử').slice(0, 200)); themeSettings.voiceEnabled = was; },
+  testVoice(m) {
+    const was = { ...themeSettings };
+    themeSettings.voiceEnabled = true;
+    if (['female', 'male', 'duo'].includes(m.hostVoice)) themeSettings.hostVoice = m.hostVoice;
+    if (['female', 'male'].includes(m.gameHostVoice)) themeSettings.gameHostVoice = m.gameHostVoice;
+    if (['female', 'male'].includes(m.commentHostVoice)) themeSettings.commentHostVoice = m.commentHostVoice;
+    themeSettings.gameVoice = true;
+    if (m.about === 'chat' || m.about === 'gift') { themeSettings.hostComment = true; themeSettings.hostAntiCollision = false; }
+    speak(String(m.text || 'Halo semuanya, ini tes suara Vote Kebiasaan sehari-hari').slice(0, 200), { about: m.about === 'chat' || m.about === 'gift' ? m.about : 'game' });
+    Object.assign(themeSettings, was);
+  },
   periodicNow() { const items = theme.periodic?.items || []; if (items.length) firePeriodic(items[periodicIdx++ % items.length]); },
   resetRules() { try { fs.unlinkSync(rulesFile(theme.id)); } catch {} rules = sanitizeRules(theme.rules, theme.actions.map((a) => a.id)); broadcast({ type: 'rules', rules }, 'control'); },
   setTheme(m) {
@@ -390,12 +463,12 @@ wss.on('connection', (ws) => {
     try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m.type !== 'string') return;
     if (m.type === 'hello') {
-      if (!['control', 'overlay'].includes(m.role)) return send(ws, { type: 'error', message: 'role không hợp lệ' });
+      if (!['control', 'overlay'].includes(m.role)) return send(ws, { type: 'error', message: 'peran tidak valid' });
       ws.role = m.role;
       return init(ws);
     }
     if (m.type === 'ping') return send(ws, { type: 'pong', t: m.t });
-    if (ws.role !== 'control') return send(ws, { type: 'error', message: 'Lệnh chỉ dành cho bảng điều khiển' });
+    if (ws.role !== 'control') return send(ws, { type: 'error', message: 'Perintah hanya untuk panel host' });
     const fn = CONTROL[m.type];
     if (!fn) return;
     try { await fn(m); } catch (err) { console.error('[control]', m.type, err); send(ws, { type: 'error', message: String(err.message || err) }); }
@@ -413,7 +486,7 @@ const manager = createManager({
   onEvent: (ev) => engine.ingest(ev),
   onStatus: (st) => {
     // once a real live is connected, turn off the simulator: only real viewers from here on
-    if (st?.state === 'connected' && demo.running) { demo.stop(); console.log('[live] đã nối, tắt giả lập'); }
+    if (st?.state === 'connected' && demo.running) { demo.stop(); console.log('[live] tersambung, simulasi dimatikan'); }
     pushState();
   },
   lastEventAt: () => engine.lastEventAt,
@@ -422,14 +495,14 @@ const manager = createManager({
 for (const h of HOSTS.slice(1)) { // extra addresses: same handler, same WebSocket
   const extra = http.createServer(server.listeners('request')[0]);
   extra.on('upgrade', (req, socket, head) => server.emit('upgrade', req, socket, head));
-  extra.on('error', (e) => console.warn(`[mạng] không nghe được ${h}:${PORT} (${e.code || e.message})`));
-  extra.listen(PORT, h, () => console.log(`  - Mở thêm ở http://${h}:${PORT}/overlay`));
+  extra.on('error', (e) => console.warn(`[jaringan] tidak bisa mendengarkan ${h}:${PORT} (${e.code || e.message})`));
+  extra.listen(PORT, h, () => console.log(`  - Juga tersedia di http://${h}:${PORT}/overlay`));
 }
 
 server.listen(PORT, HOSTS[0], () => {
   console.log(`\n  TikTok Live Kit · theme: ${theme.name}`);
-  console.log(`  - Bảng điều khiển: http://localhost:${PORT}/`);
-  console.log(`  - Overlay (OBS Browser source, ${theme.width}x${theme.height}): http://localhost:${PORT}/overlay\n`);
+  console.log(`  - Panel host: http://localhost:${PORT}/`);
+  console.log(`  - Overlay (layar game, ${theme.width}x${theme.height}): http://localhost:${PORT}/overlay\n`);
   if (config.autoConnect && (config.tiktokUsername || config.provider === 'tikfinity')) manager.connect(config.tiktokUsername, config.provider);
   else if (config.autoConnect) console.log('  - Live TikTok: isi username di panel host (/) untuk mulai menerima komentar & gift.');
 });
@@ -444,5 +517,5 @@ async function shutdown() {
 }
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
-process.on('uncaughtException', (err) => console.error('[lỗi chưa bắt]', err));
-process.on('unhandledRejection', (err) => console.error('[promise lỗi]', err));
+process.on('uncaughtException', (err) => console.error('[error tidak tertangani]', err));
+process.on('unhandledRejection', (err) => console.error('[promise gagal]', err));

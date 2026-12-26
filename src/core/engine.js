@@ -84,6 +84,8 @@ export function createEngine({ getRules, session, catalog, emit, onChange, maxJo
 
       case 'follow':
       case 'share':
+        if (ev.kind === 'follow') p.follows = (Number(p.follows) || 0) + 1;
+        else p.shares = (Number(p.shares) || 0) + 1;
         join(p, ev.kind);
         send(ev.kind, p);
         goals(session.bump(ev.kind === 'follow' ? 'follows' : 'shares', 1));

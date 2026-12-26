@@ -376,7 +376,7 @@ function log(text) {
 
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', role: 'control' }));
+  ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', role: 'control', token: new URLSearchParams(location.search).get('token') || '' }));
   ws.onclose = () => { log('Koneksi ke server terputus, mencoba lagi…'); setTimeout(connect, 1500); };
   ws.onmessage = (m) => {
     let msg; try { msg = JSON.parse(m.data); } catch { return; }

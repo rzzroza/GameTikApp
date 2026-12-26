@@ -224,7 +224,7 @@ function describe(ev) {
 // ---------- WebSocket ----------
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => send({ type: 'hello', role: 'control' });
+  ws.onopen = () => send({ type: 'hello', role: 'control', token: new URLSearchParams(location.search).get('token') || '' });
   ws.onmessage = (m) => {
     const msg = JSON.parse(m.data);
     if (msg.type === 'init') {

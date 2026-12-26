@@ -32,6 +32,8 @@ const SETTINGS_FILE = path.join(DATA, 'settings.json');
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return {}; } };
 const settings = readJson(SETTINGS_FILE);
 const config = { ...readJson(path.join(ROOT, 'config.json')), ...(process.env.KIT_CONFIG ? readJson(path.resolve(process.env.KIT_CONFIG)) : {}), ...settings };
+if (process.env.KIT_CONTROL_TOKEN) config.controlToken = process.env.KIT_CONTROL_TOKEN;
+if (process.env.KIT_ALLOW_LAN) config.allowLan = process.env.KIT_ALLOW_LAN === '1' || process.env.KIT_ALLOW_LAN === 'true';
 const PORT = Number(process.env.PORT || config.port || 3939);
 // host: one address or a list ("127.0.0.1,192.168.78.191" / ["127.0.0.1", "..."]): also listen on exactly those addresses
 // (e.g. a USB link to a phone) without opening up the whole network like allowLan
@@ -244,6 +246,11 @@ function serveFile(res, base, rel) {
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1', ...HOSTS.filter((h) => h !== '0.0.0.0' && h !== '::')]);
 const hostOk = (h) => config.allowLan || LOCAL_HOSTS.has(String(h || '').replace(/:\d+$/, '').toLowerCase());
+const sameOrigin = (origin, host) => {
+  if (!origin) return true; // native clients do not send Origin
+  try { return new URL(origin).host.toLowerCase() === String(host || '').toLowerCase(); } catch { return false; }
+};
+const controlTokenOk = (m) => !config.controlToken || String(m?.token || '') === String(config.controlToken);
 
 const server = http.createServer((req, res) => {
   if (!hostOk(req.headers.host)) return res.writeHead(403).end('Forbidden host');
@@ -268,6 +275,7 @@ const server = http.createServer((req, res) => {
   if (p.startsWith('/pwa/')) return serveFile(res, path.join(ROOT, 'public'), p.slice(1));
   if (p === '/api/themes') return json(res, { active: theme.id, themes: listThemes(THEME_DIRS).filter((t) => !t.template).map(({ dir, ...t }) => ({ ...t, active: t.id === theme.id, hasOverlay: fs.existsSync(path.join(dir, 'index.html')) })) });
   if (p === '/api/theme' && req.method === 'POST') {
+    if (config.controlToken && req.headers['x-control-token'] !== String(config.controlToken)) return res.writeHead(401).end('Token host salah');
     let body = '';
     req.on('data', (c) => { body += c; if (body.length > 4096) req.destroy(); });
     req.on('end', () => {
@@ -311,11 +319,7 @@ const json = (res, obj) => res.writeHead(200, { 'Content-Type': 'application/jso
 // ---------- WebSocket ----------
 const wss = new WebSocketServer({
   server, path: '/ws', maxPayload: 256 * 1024,
-  verifyClient: ({ origin, req }) => {
-    if (!hostOk(req.headers.host)) return false;
-    if (!origin) return true; // native clients (Unity game, scripts) don't send Origin
-    try { return config.allowLan || LOCAL_HOSTS.has(new URL(origin).hostname); } catch { return false; }
-  },
+  verifyClient: ({ origin, req }) => hostOk(req.headers.host) && sameOrigin(origin, req.headers.host),
 });
 
 const send = (ws, msg) => { if (ws.readyState === 1) ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg)); };
@@ -474,6 +478,7 @@ wss.on('connection', (ws) => {
     if (!m || typeof m.type !== 'string') return;
     if (m.type === 'hello') {
       if (!['control', 'overlay'].includes(m.role)) return send(ws, { type: 'error', message: 'peran tidak valid' });
+      if (m.role === 'control' && !controlTokenOk(m)) { send(ws, { type: 'error', message: 'Token host salah atau belum diisi' }); return ws.close(1008, 'control token'); }
       ws.role = m.role;
       return init(ws);
     }

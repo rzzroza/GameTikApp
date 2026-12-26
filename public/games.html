@@ -87,7 +87,8 @@ async function activate(theme, button) {
   button.disabled = true;
   say(`Mengaktifkan ${theme.name}…`);
   try {
-    const res = await fetch('/api/theme', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: theme.id }) });
+    const token = new URLSearchParams(location.search).get('token') || '';
+    const res = await fetch('/api/theme', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { 'x-control-token': token } : {}) }, body: JSON.stringify({ id: theme.id }) });
     if (!res.ok) throw new Error(await res.text());
     say(`${theme.name} sekarang dipakai untuk live.`);
     await load();

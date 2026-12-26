@@ -55,6 +55,15 @@ test('server: autopilot meme-battle via WebSocket, host panel at /, overlay stat
     assert.equal(init.game.rounds, 3);
     assert.ok(['prep', 'vote', 'result'].includes(init.game.phase));
 
+    // A foreign Origin is refused on the WebSocket handshake.
+    const foreign = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { Origin: 'https://evil.example' } });
+    const refused = await new Promise((resolve) => {
+      foreign.addEventListener('open', () => resolve(false));
+      foreign.addEventListener('error', () => resolve(true));
+    });
+    assert.equal(refused, true, 'cross-origin WebSocket is refused');
+    foreign.close();
+
     const control = await connect(port, 'control');
     await control.next((m) => m.type === 'init');
     control.send({ type: 'gameControl', action: 'newMatch' });
@@ -131,6 +140,48 @@ test('server: autopilot meme-battle via WebSocket, host panel at /, overlay stat
     assert.equal(back.status, 200);
 
     overlay.ws.close(); overlay2.ws.close(); control.ws.close();
+  } finally {
+    child.kill('SIGTERM');
+    await wait(200);
+    try { child.kill('SIGKILL'); } catch {}
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('server: controlToken protects host WebSocket and theme switch', async () => {
+  const port = 4000 + Math.floor(Math.random() * 2000);
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mb-token-'));
+  const child = spawn(process.execPath, ['src/server.js'], {
+    cwd: ROOT, env: { ...process.env, PORT: String(port), KIT_DATA_DIR: dataDir, KIT_CONTROL_TOKEN: 'rahasia-host' }, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let out = '';
+  child.stdout.on('data', (d) => { out += d; });
+  child.stderr.on('data', (d) => { out += d; });
+  try {
+    let health = null;
+    for (let i = 0; i < 150 && !health; i++) {
+      await wait(100);
+      try { health = await fetch(`http://127.0.0.1:${port}/api/health`).then((r) => r.json()); } catch {}
+    }
+    assert.ok(health, `server did not start:\n${out}`);
+
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+    const msgs = [];
+    ws.addEventListener('message', (m) => msgs.push(JSON.parse(m.data)));
+    await new Promise((res, rej) => { ws.addEventListener('open', res, { once: true }); ws.addEventListener('error', rej, { once: true }); });
+    ws.send(JSON.stringify({ type: 'hello', role: 'control', token: 'salah' }));
+    for (let i = 0; i < 40 && !msgs.length; i++) await wait(50);
+    assert.equal(msgs[0]?.type, 'error');
+    ws.close();
+
+    const denied = await fetch(`http://127.0.0.1:${port}/api/theme`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'serbu-komentar' }) });
+    assert.equal(denied.status, 401);
+    const allowed = await fetch(`http://127.0.0.1:${port}/api/theme`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-control-token': 'rahasia-host' }, body: JSON.stringify({ id: 'serbu-komentar' }) });
+    assert.equal(allowed.status, 200);
+
+    const ok = await connect(port, 'overlay');
+    await ok.next((m) => m.type === 'init');
+    ok.ws.close();
   } finally {
     child.kill('SIGTERM');
     await wait(200);

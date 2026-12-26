@@ -1,4 +1,4 @@
-# Meme Battle design direction
+# Vote Kebiasaan sehari-hari design direction
 
 Reading this as: live TikTok voting game overlay and host panel for Indonesian viewers and a solo streamer, in a risograph sticker-zine poster style. Dial: ENERGY 3 / RHYTHM 2 / MOTION 2.
 
@@ -24,6 +24,11 @@ Text is ink on paper (15:1) or ink on accent (5.95:1). Accent is never used as t
 - No background pattern: the paper color and ink frame already carry the identity, so no dot grid or gradient.
 - Overlay content stays in the safe zone: x 100 to 980, y 250 to 1250 (above TikTok's comment feed). The bottom fullscreen button is a temporary streamer control that hides after first use.
 - Cards are the focal point. The number badge carries identity; all cards share one paper surface so the winner's accent fill means something. Content `color` is ignored on purpose to keep the palette at three colors.
+- Host characters: two hosts. Host Game uses the anime illustration (`assets/host.png`, 440×740, transparent cutout on the paper surface) split at the neck into head and body layers so the body breathes, the head tilts on its own idle loop, and each game moment adds a short reaction. Host Komentar dan Gift uses the chibi illustration (`assets/host-comment.png`, 440×468) with its own gentle sway, gift hop, Rose twirl, and Finger Heart lift. Both stay emoji-free; badges and typography carry the UI.
+- Host roles: Host Game owns the round. Its bubble announces the current phase, the 5-second warning, the result, and gift effects. Host Komentar dan Gift owns viewers: its dark bubble shows a filtered comment (skips votes, links, numbers, and long lines) and every gift or thank-you reaction. Announcements for prep, vote, results, and gift effects are spoken by the server TTS, and comments and gift thanks are spoken by the comment host voice.
+- Host voices: two Indonesian neural voices, `id-ID-GadisNeural` (female) and `id-ID-ArdiNeural` (male), with separate prosody. Host Game defaults to the male voice and Host Komentar dan Gift defaults to the female voice; both are selectable separately in the host panel. Lines read numbers as Indonesian words and add a small deterministic pitch and rate change per sentence (same text keeps the same TTS cache key), so the hosts sound less robotic. Volume is controlled by the shared `voiceVolume` setting.
+- Anti-collision: the server serialises lines and drops comment read-outs while a game or gift line is queued or speaking, and the overlay plays TTS files one at a time. A comment never cuts off an announcement, and two lines never talk over each other.
+- No OBS, PC, or stream-key flow: the overlay is opened directly on the phone in portrait and shared through TikTok Mobile gaming or screen share. Portrait uses the 1080×1920 stage with hosts inside the safe zone. Desktop and phone landscape switch to a 1920×1080 stage: the board takes the left 74%, the host column stays on the right, and the four cards sit in one row. The `?safe` overlay only marks the portrait safe zones.
 
 ## Motion
 
@@ -32,8 +37,31 @@ Text is ink on paper (15:1) or ink on accent (5.95:1). Accent is never used as t
 - Winner: winner card switches to accent and its vote chip reads "N suara · MENANG"; losers step back with a smaller shadow, still fully readable.
 - Ranking rows: 340 ms staggered slide-in when the final ranking appears. Signals the match is over.
 - Timer: progress bar drains every tick; the timer chip pulses only in the last 5 seconds.
+- Host: continuous breathing, independent head tilt, and a short reaction per moment (comment lean, prep sway, vote bounce, urgent shake, win hop, tie head shake, sad slump, ranking bounce, Rose twirl, Finger Heart lift). The loop slows or quickens with the mood so it reads as character animation, not UI jitter.
+- Host Komentar dan Gift motion: continuous sway, talk lean when a comment is shown, gift hop, Rose twirl, Finger Heart lift. The comment bubble turns ink with paper text so it reads as a separate voice from Host Game.
 - All motion is skipped under `prefers-reduced-motion: reduce`. Motion uses CSS and the Web Animations API only: 0 KB of extra libraries.
 
-## Fixed palette reason
+## Game dashboard
+- `/` redirects to `/games`: a sticker-zine card per theme with name, description, active badge, "Pakai untuk live" action, and a preview link. Same paper, ink, accent palette and hard offset shadows as the host panel. Cards reflow from one column on phones to two columns from 720px.
+- The active game badge uses the accent fill so it reads first; buttons keep 46px minimum height for phone taps.
 
-The overlay is a live broadcast surface, so its paper-and-ink identity is fixed to stay readable on a phone and consistent with the stream. A light/dark toggle would split that identity; the host panel uses the same fixed palette.
+## Serbu Komentar companion game
+- Second theme (`themes/serbu-komentar`) uses the same paper-and-ink type system on an ink night-sky arena: star dots, teal shield bar, coral accents, gold score. Four autopilot allies (Kapten, Penembak, Perisai, Dokter) stand behind a dashed defence line and fire tracer shots at falling comment bubbles and gift bosses. Rose, Finger Heart, and large gifts arrive as bosses with HP bars; a leak drains the shield, a breach ends the wave, and clearing all 45 seconds gives a bonus.
+- The arena state lives on the server (`src/core/serbu-komentar.js`) with tests, so the overlay survives a reload and the panel host stays in sync. The overlay only draws and runs the hosts; positions extrapolate from the 10 Hz server tick for smooth motion.
+- Two hosts share the same character assets: Host Game announces wave start, the 5-second warning, wave result, and breaches; Host Komentar dan Gift shows filtered viewer comments and thanks every gift. Gift thanks are spoken by the comment host voice, wave announcements by the Host Game voice; the same natural prosody and anti-collision rules as game 1 apply.
+- Portrait 1080x1920: arena on the left, Host Game, Host Komentar, and ranking stacked on the right. Desktop and phone landscape use 1920x1080: arena on the left, host column in the middle, ranking card and start button on the far right. The start button moves out of the arena in landscape.
+- The host panel (`themes/serbu-komentar/host.html`) shows wave status, score, wave count, enemy count, shield gauge, ranking, arena feed, the same persistent LIVE voice settings, and test buttons for five comments, Rose boss, Finger Heart boss, and a large gift boss.
+
+## Tempel Live (per game)
+- Each game owns its own Tempel Live panel: markup and `#liveBoard` in `themes/<id>/index.html`, styles in `overlay.css`, logic in `live-board.js`, and a "Tempel Live" section in that game's host panel. No shared global panel, so a new theme copies the pattern without touching the others.
+- Server data: `state.boards` holds top 8 per category (`like`, `gift`, `comment`, `follow`, `share`, `active`), `state.recent` keeps the last 12 gift/chat/follow/share events, plus existing `totals`, `viewers`, `goals`. Missing `follows`/`shares` on old saved players count as zero.
+- Default: enabled, Top Gift first then Top Like and so on, rotating every 8 seconds, 5 rows, bottom-right, light paper card, medium size, 100% opacity. Categories can be toggled (Top Like, Top Gift/Top Give, Top Komentar, Top Follow, Top Share, Top Paling Aktif, Total Live, Baru Saja, Target Live); Target Live hides itself when the theme has no goals.
+- Card follows the sticker-zine system: ink border, hard offset shadow, display font for titles and numbers. Dark variant is ink surface with paper text. Small/medium/large only change the card width and type scale, never below 20px on the 1080 stage.
+- Modes: rotate (one category per page, dots below), duo (two categories side by side), stack (all active categories in a 3-column grid with 3 rows each). In landscape the default bottom-right card leaves room for the host column and the start button; stack is intentionally large and listed as such in the host panel note.
+- Viewer names and comments are inserted with `textContent` only. Rotating uses `setInterval` reset when settings change; reduced motion only drops dot transitions.
+
+## PWA
+- Same web codebase serves as an installable PWA: `public/pwa/manifest.webmanifest` (name "Live TikTok Game", `start_url: /games`, `display: standalone`, lang `id`, colors `#17131F` / `#F4E8D7`, icons 192, 512, maskable 512), generated paper-ink PNG icons, and `public/pwa/sw.js` with `Service-Worker-Allowed: /` and `no-cache` headers.
+- Service worker only caches the static shell (`/games`, `/pwa/*`); navigation is network-first with `/games` as offline fallback; non-GET, `/api/`, `/ws`, `/tts/`, `/overlay`, `/themes/`, `/sdk/`, `/control`, `/panel` are never intercepted, so live data and the OBS/LIVE Studio capture stay fresh.
+- `public/pwa/pwa.js` registers the worker on http(s), shows a "Pasang aplikasi" button only when the browser fires `beforeinstallprompt`, adds a short Add-to-Home-Screen hint for iOS on `/games`, and never adds the button on the overlay (`#stage`) so it is not captured on stream.
+- Host panels link back to `/games` ("Pilih game") so dashboard and panel form one installable shell.

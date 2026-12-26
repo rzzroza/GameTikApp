@@ -229,7 +229,7 @@ function saveConfig(patch) {
 }
 
 // ---------- HTTP ----------
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.mp4': 'video/mp4', '.webm': 'video/webm', '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json', '.bin': 'application/octet-stream', '.hdr': 'application/octet-stream', '.ktx2': 'image/ktx2', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.mp4': 'video/mp4', '.webm': 'video/webm', '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json', '.bin': 'application/octet-stream', '.hdr': 'application/octet-stream', '.ktx2': 'image/ktx2', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
 
 function serveFile(res, base, rel) {
   const file = path.normalize(path.join(base, rel));
@@ -260,6 +260,15 @@ const server = http.createServer((req, res) => {
   }
   if (p === '/overlay' || p === '/overlay/') return res.writeHead(302, { Location: `/themes/${theme.id}/${url.search}` }).end();
   if (p === '/games' || p === '/games/') return serveFile(res, path.join(ROOT, 'public'), 'games.html');
+  if (p === '/manifest.webmanifest') {
+    res.setHeader('Content-Type', MIME['.webmanifest']); res.setHeader('Cache-Control', 'no-cache');
+    return fs.readFile(path.join(ROOT, 'public', 'pwa', 'manifest.webmanifest'), (e, buf) => { if (e) return res.writeHead(404).end(); res.end(buf); });
+  }
+  if (p === '/sw.js') {
+    res.setHeader('Content-Type', MIME['.js']); res.setHeader('Cache-Control', 'no-cache'); res.setHeader('Service-Worker-Allowed', '/');
+    return fs.readFile(path.join(ROOT, 'public', 'pwa', 'sw.js'), (e, buf) => { if (e) return res.writeHead(404).end(); res.end(buf); });
+  }
+  if (p.startsWith('/pwa/')) return serveFile(res, path.join(ROOT, 'public'), p.slice(1));
   if (p === '/api/themes') return json(res, { active: theme.id, themes: listThemes(THEME_DIRS).map(({ dir, ...t }) => ({ ...t, active: t.id === theme.id, hasOverlay: fs.existsSync(path.join(dir, 'index.html')) })) });
   if (p === '/api/theme' && req.method === 'POST') {
     let body = '';

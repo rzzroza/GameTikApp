@@ -299,15 +299,15 @@
       "type": "select",
       "options": [
         {
-          "value": 3,
+          "value": "3",
           "label": "3 baris"
         },
         {
-          "value": 5,
+          "value": "5",
           "label": "5 baris"
         }
       ],
-      "default": 5
+      "default": "5"
     },
     {
       "id": "liveBoardInterval",

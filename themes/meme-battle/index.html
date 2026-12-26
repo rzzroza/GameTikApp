@@ -4,19 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F4E8D7">
-<title>Meme Battle · Layar Game</title>
+<title>Vote Kebiasaan sehari-hari · Layar Game</title>
 <link rel="icon" href="data:,">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Live Game">
+<link rel="icon" type="image/png" sizes="192x192" href="/pwa/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/pwa/icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="overlay.css">
 </head>
 <body>
-<div id="stage" data-phase="idle">
+<div id="stage" data-phase="idle" data-layout="portrait">
   <main class="board">
     <header class="top">
       <div class="brand">
-        <h1 class="title">MEME <span>BATTLE</span></h1>
+        <h1 class="title">VOTE <span>KEBIASAAN</span> SEHARI-HARI</h1>
         <p class="tagline" id="roundTag">Ronde 1 dari 3 · Match 1</p>
       </div>
       <div class="score" aria-label="Total poin pemain"><span id="scorePill">0 poin</span></div>
@@ -48,11 +54,47 @@
     <div class="gift-note" id="giftBanner" aria-live="polite"></div>
   </main>
 
+  <aside class="host host-game" id="hostGame" aria-label="Host Game">
+    <div class="host-bubble" id="hostGameBubble" aria-live="polite">Halo! Baca situasinya lalu ketik nomor favoritmu.</div>
+    <div class="host-figure" aria-hidden="true">
+      <div class="host-motion" id="hostMotion">
+        <div class="host-breathe">
+          <img class="host-img host-layer host-body" src="assets/host.png" alt="" width="440" height="740" draggable="false">
+          <div class="host-head-idle">
+            <div class="host-head-react" id="hostHeadReact">
+              <img class="host-img host-layer host-head" src="assets/host.png" alt="" width="440" height="740" draggable="false">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <aside class="host host-comment" id="hostComment" aria-label="Host Komentar dan Gift">
+    <div class="host-bubble" id="hostCommentBubble" aria-live="polite">Tulis komentar, nanti kubacakan ya.</div>
+    <div class="host-figure" aria-hidden="true">
+      <div class="comment-motion" id="hostCommentMotion">
+        <div class="comment-breathe">
+          <div class="comment-react" id="hostCommentReact">
+            <img class="host-img comment-img" src="assets/host-comment.png" alt="" width="440" height="468" draggable="false">
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <aside class="live-board" id="liveBoard" aria-label="Tempel Live" hidden>
+    <div class="lb-body" id="liveBoardBody"></div>
+    <div class="lb-dots" id="liveBoardDots" aria-hidden="true"></div>
+  </aside>
+
   <footer class="controls">
     <button class="start-btn" id="startBtn" type="button">Layar penuh + suara</button>
   </footer>
 </div>
 <script src="/sdk/live-sdk.js"></script>
 <script src="overlay.js"></script>
+<script src="live-board.js"></script>
+<script src="/pwa/pwa.js"></script>
 </body>
 </html>

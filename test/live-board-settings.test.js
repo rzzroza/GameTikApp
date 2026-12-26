@@ -19,14 +19,14 @@ for (const id of ['meme-battle', 'serbu-komentar']) {
     const v = settingValues(theme, {});
     assert.equal(v.liveBoardEnabled, true);
     assert.equal(v.liveBoardMode, 'rotate');
-    assert.equal(v.liveBoardRows, 5);
+    assert.equal(v.liveBoardRows, '5');
     assert.equal(v.liveBoardInterval, 8);
     assert.equal(v.liveBoardPosition, 'bottom-right');
     assert.equal(v.liveBoardTheme, 'light');
     assert.equal(v.liveBoardSize, 'medium');
     assert.equal(v.liveBoardOpacity, 100);
     assert.deepEqual(settingValues(theme, { liveBoardMode: 'nope', liveBoardRows: 99, liveBoardInterval: 500, liveBoardOpacity: -10 }), {
-      ...v, liveBoardMode: 'rotate', liveBoardRows: 5, liveBoardInterval: 30, liveBoardOpacity: 20,
+      ...v, liveBoardMode: 'rotate', liveBoardRows: '5', liveBoardInterval: 30, liveBoardOpacity: 20,
     });
   });
 }

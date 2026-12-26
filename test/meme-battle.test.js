@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createMemeBattle, loadMemeBattleContent } from '../src/core/meme-battle.js';
@@ -32,7 +33,7 @@ function harness(opts = {}) {
   };
   const spoken = [];
   const game = createMemeBattle({
-    situations, cards, config: { ...config, ...(opts.config || {}) },
+    situations: opts.situations || situations, cards: opts.cards || cards, config: { ...config, ...(opts.config || {}) },
     now: clock.now, setTimer: clock.setTimer, clearTimer: clock.clearTimer,
     rng: opts.rng, onSpeak: (s) => spoken.push(s), onChange: opts.onChange,
   });
@@ -195,18 +196,87 @@ test('state() returns a copy that listeners cannot corrupt', () => {
   assert.equal(g.state().cards.length, 4); assert.equal(g.state().phase, 'prep');
 });
 
-test('content files: 20 situations, 20 cards, config with timings and gift mapping', () => {
+test('content files: level-based situations, plain fallback cards, timings and gift mapping', () => {
   const c = loadMemeBattleContent(THEME);
-  assert.equal(c.situations.length, 20); assert.equal(c.cards.length, 20);
-  assert.equal(new Set(c.situations.map((x) => x.id)).size, 20);
+  assert.equal(c.situations.length, 240); assert.equal(c.cards.length, 20);
+  assert.equal(new Set(c.situations.map((x) => x.id)).size, 240);
   assert.equal(new Set(c.cards.map((x) => x.id)).size, 20);
-  for (const x of c.situations) assert.ok(x.text.length > 10);
-  for (const x of c.cards) { assert.ok(x.emoji && x.text && x.color); }
+  for (const x of c.situations) {
+    assert.ok(x.text.length > 10 && x.text.length <= 90);
+    assert.ok([1, 2, 3].includes(x.level));
+    assert.ok(Array.isArray(x.options) && x.options.length >= 4);
+    assert.equal(new Set(x.options.map((o) => o.id)).size, x.options.length, 'option ids are unique per situation');
+    for (const o of x.options) assert.ok(o.text.length > 5 && o.text.length <= 55);
+  }
+  for (const x of c.cards) { assert.ok(x.text && !x.emoji && !x.color); }
   assert.equal(c.config.voteMs, 20000);
   assert.equal(c.config.roundsPerMatch, 3);
   assert.equal(c.config.gifts.shuffle.effect, 'shuffle');
   assert.equal(c.config.gifts.extraCard.effect, 'extraCard');
   assert.deepEqual(c.config.gifts.shuffle.ids, ['5655']);
+});
+
+test('level-based dealing: rounds pick matching levels and never repeat situation or options within a round', () => {
+  const c = loadMemeBattleContent(THEME);
+  let seed = 7;
+  const rng = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+  const h = harness({ rng, situations: c.situations, cards: c.cards, config: c.config });
+  const g = h.game;
+  g.start();
+  for (let round = 1; round <= 3; round++) {
+    if (round > 1) { h.clock.advance(28000); h.clock.advance(3000); }
+    const s = g.state();
+    assert.equal(s.round, round);
+    assert.equal(s.situation.level, round);
+    assert.equal(s.cards.length, 4);
+    assert.equal(new Set(s.cards.map((x) => x.id)).size, 4);
+    const situation = c.situations.find((x) => x.id === s.situation.id);
+    assert.ok(situation.options.some((o) => o.id === s.cards[0].id));
+  }
+});
+
+test('playing several matches never repeats a situation before the level bag is exhausted', () => {
+  const c = loadMemeBattleContent(THEME);
+  let seed = 11;
+  const rng = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+  const h = harness({ rng, situations: c.situations, cards: c.cards, config: c.config });
+  const g = h.game;
+  g.start();
+  const seen = new Set();
+  for (let i = 0; i < 6; i++) {
+    seen.add(g.state().situation.id);
+    h.clock.advance(40000);
+  }
+  assert.equal(seen.size, 6);
+});
+
+test('game only accepts object situations with enough options for custom content', () => {
+  const opts = [{ id: 'a', text: 'A' }, { id: 'b', text: 'B' }, { id: 'c', text: 'C' }, { id: 'd', text: 'D' }];
+  const h = harness();
+  const g = createMemeBattle({
+    situations: [{ id: 's1', text: 'Situasi 1', options: opts }, { id: 's2', text: 'Situasi 2' }],
+    cards: [{ id: 'c1', text: 'Kartu 1' }],
+    config,
+    now: h.clock.now, setTimer: h.clock.setTimer, clearTimer: h.clock.clearTimer,
+  });
+  g.start();
+  assert.equal(g.state().cards.length, 4);
+  g.destroy();
+});
+
+test('rose re-deals fresh options from the same situation without repeating already shown options', () => {
+  const c = loadMemeBattleContent(THEME);
+  let seed = 3;
+  const rng = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+  const h = harness({ rng, situations: c.situations, cards: c.cards, config: c.config });
+  const g = h.game; toVote(h, g);
+  const first = g.state().cards.map((x) => x.id);
+  gift(g, 'x', 'Rose', '5655');
+  const second = g.state().cards.map((x) => x.id);
+  assert.equal(second.length, 4);
+  assert.ok(second.every((id) => !first.includes(id)));
+  const situation = c.situations.find((x) => x.id === g.state().situation.id);
+  assert.ok(second.every((id) => situation.options.some((o) => o.id === id)));
 });
 
 test('rose at the last second cancels the old timer and gives a full new 20s vote; gift during result is ignored', () => {
@@ -224,4 +294,33 @@ test('rose at the last second cancels the old timer and gives a full new 20s vot
   h.clock.advance(1); assert.equal(g.state().phase, 'result');
   gift(g, 'y', 'Finger Heart'); // another round? still result
   assert.equal(g.state().phase, 'result');
+});
+
+
+test('theme UI is Indonesian, emoji-free, includes the host asset, and keeps overlay text at 20px or more', () => {
+  const files = ['index.html', 'host.html', 'overlay.js', 'overlay.css', 'theme.json'];
+  const bad = /[\u1EA0-\u1EFF\u0102\u0103\u0110\u0111\u0128\u0129\u0168\u0169\u01A0\u01A1\u01AF\u01B0\u00C0-\u00C3\u00C8-\u00CA\u00CC-\u00CD\u00D2-\u00D5\u00D9-\u00DA\u00DD\u00E0-\u00E3\u00E8-\u00EA\u00EC-\u00ED\u00F2-\u00F5\u00F9-\u00FA\u00FD\u2600-\u27BF\uFE0F\u2300-\u23FF\u2B00-\u2BFF]|[\u{1F000}-\u{1FAFF}]/u;
+  for (const f of files) {
+    const text = fs.readFileSync(path.join(THEME, f), 'utf8');
+    assert.ok(!bad.test(text), `${f} contains emoji or Vietnamese-specific text`);
+  }
+  const html = fs.readFileSync(path.join(THEME, 'index.html'), 'utf8');
+  assert.match(html, /assets\/host\.png/);
+  assert.match(html, /assets\/host-comment\.png/);
+  assert.ok(fs.statSync(path.join(THEME, 'assets/host.png')).size > 10000, 'host asset exists');
+  assert.ok(fs.statSync(path.join(THEME, 'assets/host-comment.png')).size > 10000, 'comment host asset exists');
+  const css = fs.readFileSync(path.join(THEME, 'overlay.css'), 'utf8');
+  const sizes = [...css.matchAll(/(?:font-size|width|height):\s*(\d+)px/g)].filter((m) => /font-size/.test(m[0])).map((m) => Number(m[1]));
+  assert.ok(sizes.length > 0);
+  for (const m of css.matchAll(/font-size:\s*(\d+)px/g)) assert.ok(Number(m[1]) >= 20, `overlay font-size ${m[1]}px is below 20px`);
+});
+
+test('content is Indonesian plain text with no emoji or Vietnamese-specific characters', () => {
+  const bad = /[\u1EA0-\u1EFF\u0102\u0103\u0110\u0111\u0128\u0129\u0168\u0169\u01A0\u01A1\u01AF\u01B0\u00C0-\u00C3\u00C8-\u00CA\u00CC-\u00CD\u00D2-\u00D5\u00D9-\u00DA\u00DD\u00E0-\u00E3\u00E8-\u00EA\u00EC-\u00ED\u00F2-\u00F5\u00F9-\u00FA\u00FD\u2600-\u27BF\uFE0F\u2300-\u23FF\u2B00-\u2BFF]|[\u{1F000}-\u{1FAFF}]/u;
+  const c = loadMemeBattleContent(THEME);
+  for (const s of c.situations) {
+    assert.ok(!bad.test(s.text), s.text);
+    for (const o of s.options) assert.ok(!bad.test(o.text), o.text);
+  }
+  for (const card of c.cards) assert.ok(!bad.test(card.text), card.text);
 });

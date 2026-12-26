@@ -11,7 +11,7 @@ const IDS = [
   'liveBoardInterval', 'liveBoardPosition', 'liveBoardTheme', 'liveBoardSize', 'liveBoardOpacity',
 ];
 
-for (const id of ['meme-battle', 'serbu-komentar']) {
+for (const id of ['meme-battle', 'serbu-komentar', 'lari-kilat', 'arena-neon']) {
   test(`tempel live settings exist with valid defaults in ${id}`, () => {
     const theme = loadTheme(path.join(ROOT, 'themes'), id);
     const byId = new Map(theme.settings.map((s) => [s.id, s]));
@@ -30,3 +30,26 @@ for (const id of ['meme-battle', 'serbu-komentar']) {
     });
   });
 }
+
+
+for (const id of ['meme-battle', 'serbu-komentar', 'lari-kilat', 'arena-neon']) {
+  test(`voice effect settings exist with valid defaults in ${id}`, () => {
+    const theme = loadTheme(path.join(ROOT, 'themes'), id);
+    const byId = new Map(theme.settings.map((s) => [s.id, s]));
+    assert.ok(byId.has('voiceFx'), `${id} is missing voiceFx`);
+    assert.ok(byId.has('voiceSoftness'), `${id} is missing voiceSoftness`);
+    const v = settingValues(theme, {});
+    assert.equal(v.voiceFx, true);
+    assert.equal(v.voiceSoftness, 70);
+    assert.equal(settingValues(theme, { voiceSoftness: 500 }).voiceSoftness, 100);
+    assert.equal(settingValues(theme, { voiceSoftness: -5 }).voiceSoftness, 0);
+  });
+}
+
+test('template themes are hidden from the public list', async () => {
+  const { listThemes } = await import('../src/themes.js');
+  for (const t of listThemes(path.join(ROOT, 'themes'))) {
+    if (t.id.startsWith('template')) assert.equal(t.template, true, `${t.id} must be marked template`);
+  }
+  for (const id of ['lari-kilat', 'arena-neon']) assert.ok(listThemes(path.join(ROOT, 'themes')).some((t) => t.id === id && !t.template));
+});

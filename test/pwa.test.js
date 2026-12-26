@@ -45,12 +45,12 @@ test('pwa: install button appears when the browser allows it and stays off the o
 });
 
 test('pwa: pages declare manifest, theme color, and register the service worker', () => {
-  for (const f of ['public/games.html', 'themes/meme-battle/host.html', 'themes/serbu-komentar/host.html']) {
+  for (const f of ['public/games.html', 'themes/meme-battle/host.html', 'themes/serbu-komentar/host.html', 'themes/lari-kilat/host.html', 'themes/arena-neon/host.html']) {
     const html = fs.readFileSync(path.join(ROOT, f), 'utf8');
     assert.match(html, /rel="manifest" href="\/manifest\.webmanifest"/, f);
     assert.match(html, /name="theme-color"/, f);
   }
-  for (const f of ['themes/meme-battle/index.html', 'themes/serbu-komentar/index.html']) {
+  for (const f of ['themes/meme-battle/index.html', 'themes/serbu-komentar/index.html', 'themes/lari-kilat/index.html', 'themes/arena-neon/index.html']) {
     const html = fs.readFileSync(path.join(ROOT, f), 'utf8');
     assert.match(html, /rel="manifest" href="\/manifest\.webmanifest"/, f);
     assert.match(html, /src="\/pwa\/pwa\.js"/, f);

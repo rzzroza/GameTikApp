@@ -12,9 +12,59 @@ import crypto from 'node:crypto';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 
 export const VOICES = ['id-ID-GadisNeural', 'id-ID-ArdiNeural'];
+// 0.22s of silent MP3 (24 kHz mono) used as a natural pause between TTS phrases.
+// Generated once with ffmpeg; kept inline so playback needs no extra file or dependency.
+const SILENCE = Buffer.from([
+  '//OEwAAAAAAAAAAAAEluZm8AAAAPAAAADAAAB4AALCwsLCwsLCxAQEBAQEBAQFNTU1NTU1NTZmZmZmZmZmZmeXl5eXl5eXmMjIyMjIyMjKCgoKCgoKCgoLOzs7Ozs7OzxsbGxsbGxsbZ2dnZ2dnZ2dns7Ozs7Ozs7P//////////AAAAAExhdmM2Mi4xMQAAAAAAAAAAAAAAACQEIAAAAAAAAAeAvSIDBwAAAAAAAAAAAAAA',
+  'AAAAAAAAAAAAAAAA//NkxAAAAANIAAAAAExBTUVVVVVMQU1FMy4xMDEgKGJldGEgMylVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NkxHwAAANIAAAAAFVVVVVVVVVMQU1F',
+  'My4xMDEgKGJldGEgMylVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NkxHwAAANIAAAAAFVVVVVVVVVMQU1FMy4xMDEgKGJldGEgMylVVVVVVVVVVVVVVVVVVVVVVVVVVVVV',
+  'VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NkxHwAAANIAAAAAFVVVVVVVVVMQU1FMy4xMDEgKGJldGEgMylVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV',
+  'VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NkxHwAAANIAAAAAFVVVVVVVVVMQU1FMy4xMDEgKGJldGEgMylVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV',
+  'VVVVVVVVVVVVVVVV//NkxHwAAANIAAAAAFVVVVVVVVVMQU1FMy4xMDEgKGJldGEgMylVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NkxHwAAANIAAAAAFVVVVVVVVVMQU1F',
+  'My4xMDEgKGJldGEgMylVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NkxHwAAANIAAAAAFVVVVVVVVVMQU1FMy4xMDEgKGJldGEgMylVVVVVVVVVVVVVVVVVVVVVVVVVVVVV',
+  'VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NkxHwAAANIAAAAAFVVVVVVVVVMQU1FMy4xMDEgKGJldGEgMylVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV',
+  'VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NkxHwAAANIAAAAAFVVVVVVVVVMQU1FMy4xMDEgKGJldGEgMylVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV',
+  'VVVVVVVVVVVVVVVV//NkxHwAAANIAAAAAFVVVVVVVVVMQU1FMy4xMDEgKGJldGEgMylVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NkxHwAAANIAAAAAFVVVVVVVVVVVVVV',
+  'VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV'
+].join(''), 'base64');
+
 const escXml = (s) => String(s).replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]));
 const psQuote = (s) => `'${String(s).replace(/'/g, "''")}'`;
 const PWSH = process.env.KIT_PWSH || 'pwsh';
+
+/** Split a line into short spoken phrases (max 3) at sentence and clause boundaries so TTS breathes naturally. */
+export function splitPhrases(text, max = 3) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return [];
+  let parts = clean.split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean);
+  if (parts.length <= 1 && clean.length > 46) {
+    const clauses = clean.split(/(?<=[,;:])\s+/).map((x) => x.trim()).filter(Boolean);
+    if (clauses.length > 1) parts = clauses;
+  }
+  if (parts.length <= 1) return [clean];
+  while (parts.length > max) {
+    let best = 0, bestLen = Infinity;
+    for (let i = 0; i < parts.length - 1; i++) {
+      const len = parts[i].length + parts[i + 1].length;
+      if (len < bestLen) { bestLen = len; best = i; }
+    }
+    parts.splice(best, 2, `${parts[best]} ${parts[best + 1]}`);
+  }
+  return parts;
+}
+
+/** Small contour per phrase: the first phrase slightly lifted, the last one softer and a touch slower. */
+export function phraseProsody(prosody = {}, i = 0, n = 1) {
+  if (n <= 1) return prosody;
+  const out = { ...prosody };
+  const last = i === n - 1;
+  if (/^[+-]?\d+%$/.test(String(prosody.pitch || ''))) {
+    const p = parseInt(prosody.pitch, 10) + (last ? -2 : i === 0 ? 1 : 0);
+    out.pitch = `${p >= 0 ? '+' : ''}${p}%`;
+  }
+  if (prosody.rate != null) out.rate = Number((Number(prosody.rate) + (last ? -0.03 : 0.01)).toFixed(3));
+  return out;
+}
 
 export function createTTS({ dir, cacheDir, onReady, onError, maxQueue = 12, keepFiles = 40, synthesize }) {
   fs.mkdirSync(dir, { recursive: true });
@@ -102,10 +152,28 @@ export function createTTS({ dir, cacheDir, onReady, onError, maxQueue = 12, keep
     const voice = pickVoice(opts.voice);
     const prosody = opts.prosody || {};
     let audio = null, ext = 'mp3', lastErr = null;
-    for (let tryNo = 0; tryNo < 3 && !audio; tryNo++) {
-      if (tryNo) await new Promise((r) => setTimeout(r, 800 * tryNo));
-      try { audio = await (synthesize || synth)(text, voice, 12000, prosody); } catch (err) { lastErr = err; }
-    }
+    const run = synthesize || synth;
+    const once = async (t, pr) => {
+      let err = null;
+      for (let tryNo = 0; tryNo < 3; tryNo++) {
+        if (tryNo) await new Promise((r) => setTimeout(r, 800 * tryNo));
+        try { return await run(t, voice, 12000, pr); } catch (e) { err = e; }
+      }
+      lastErr = err;
+      return null;
+    };
+    const phrases = splitPhrases(text);
+    if (phrases.length > 1) {
+      const chunks = [];
+      let ok = true;
+      for (let i = 0; i < phrases.length && ok; i++) {
+        const b = await once(phrases[i], phraseProsody(prosody, i, phrases.length));
+        if (!b) { ok = false; break; }
+        if (i) chunks.push(SILENCE);
+        chunks.push(b);
+      }
+      if (ok) audio = Buffer.concat(chunks);
+    } else audio = await once(text, prosody);
     if (!audio && opts.fallback === 'local' && process.platform === 'win32') {
       try { audio = await localSynth(text); ext = 'wav'; } catch (err) { lastErr = err; }
     }

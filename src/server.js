@@ -17,6 +17,8 @@ import { createTTS } from './core/tts.js';
 import { createDraws } from './core/draws.js';
 import { createMemeBattle, loadMemeBattleContent } from './core/meme-battle.js';
 import { createSerbuKomentar, loadSerbuKomentarContent } from './core/serbu-komentar.js';
+import { createLariKilat, loadLariKilatContent } from './core/lari-kilat.js';
+import { createArenaNeon, loadArenaNeonContent } from './core/arena-neon.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // A project repo (e.g. one live channel) can use this kit while keeping its themes + data elsewhere:
@@ -152,23 +154,18 @@ function activate(themeId) {
   try {
     const hasMeme = fs.existsSync(path.join(theme.dir, 'content', 'game.json'));
     const hasArena = fs.existsSync(path.join(theme.dir, 'content', 'arena.json'));
-    if (hasMeme) {
-      game = createMemeBattle({
-        ...loadMemeBattleContent(theme.dir),
-        rng: Math.random,
-        onChange: () => pushGame(),
-        onSpeak: (text, meta) => { if (!meta?.silent) speak(text, { about: meta?.about || 'game' }); },
-      });
-      game.start(); // autopilot: runs without a host
-    } else if (hasArena) {
-      game = createSerbuKomentar({
-        ...loadSerbuKomentarContent(theme.dir),
-        rng: Math.random,
-        onChange: () => pushGame(),
-        onSpeak: (text, meta) => { if (!meta?.silent) speak(text, { about: meta?.about || 'game' }); },
-      });
-      game.start();
-    }
+    const hasLari = fs.existsSync(path.join(theme.dir, 'content', 'lari.json'));
+    const hasNeon = fs.existsSync(path.join(theme.dir, 'content', 'neon.json'));
+    const common = {
+      rng: Math.random,
+      onChange: () => pushGame(),
+      onSpeak: (text, meta) => { if (!meta?.silent) speak(text, { about: meta?.about || 'game' }); },
+    };
+    if (hasMeme) game = createMemeBattle({ ...loadMemeBattleContent(theme.dir), ...common });
+    else if (hasArena) game = createSerbuKomentar({ ...loadSerbuKomentarContent(theme.dir), ...common });
+    else if (hasLari) game = createLariKilat({ ...loadLariKilatContent(theme.dir), ...common });
+    else if (hasNeon) game = createArenaNeon({ ...loadArenaNeonContent(theme.dir), ...common });
+    if (game) game.start(); // autopilot: runs without a host
   } catch (err) { console.warn(`[${theme.id}] gagal memuat game:`, err.message); game = null; }
   console.log(`[theme] ${theme.name} (${theme.id})`);
   schedulePeriodic();
@@ -269,12 +266,12 @@ const server = http.createServer((req, res) => {
     return fs.readFile(path.join(ROOT, 'public', 'pwa', 'sw.js'), (e, buf) => { if (e) return res.writeHead(404).end(); res.end(buf); });
   }
   if (p.startsWith('/pwa/')) return serveFile(res, path.join(ROOT, 'public'), p.slice(1));
-  if (p === '/api/themes') return json(res, { active: theme.id, themes: listThemes(THEME_DIRS).map(({ dir, ...t }) => ({ ...t, active: t.id === theme.id, hasOverlay: fs.existsSync(path.join(dir, 'index.html')) })) });
+  if (p === '/api/themes') return json(res, { active: theme.id, themes: listThemes(THEME_DIRS).filter((t) => !t.template).map(({ dir, ...t }) => ({ ...t, active: t.id === theme.id, hasOverlay: fs.existsSync(path.join(dir, 'index.html')) })) });
   if (p === '/api/theme' && req.method === 'POST') {
     let body = '';
     req.on('data', (c) => { body += c; if (body.length > 4096) req.destroy(); });
     req.on('end', () => {
-      try { const id = JSON.parse(body || '{}').id; if (!listThemes(THEME_DIRS).some((t) => t.id === id)) return res.writeHead(404).end('Tema tidak ada'); CONTROL.setTheme({ id }); json(res, { ok: true, active: id }); }
+      try { const id = JSON.parse(body || '{}').id; if (!listThemes(THEME_DIRS).some((t) => t.id === id && !t.template)) return res.writeHead(404).end('Tema tidak ada'); CONTROL.setTheme({ id }); json(res, { ok: true, active: id }); }
       catch { res.writeHead(400).end('Permintaan tidak valid'); }
     });
     return;
@@ -368,7 +365,7 @@ const guideData = () => ({ rules, gifts: catalog.list().map((g) => ({ id: g.id, 
 
 function init(ws) {
   const base = { type: 'init', theme: publicTheme(), state: stateMsg(), settings: themeSettings, game: game?.state() || null };
-  if (ws.role === 'control') send(ws, { ...base, rules, gifts: catalog.list(), presetGifts: demo.gifts.map((g) => ({ id: g.id, name: g.name, coins: g.unitCoins, image: '' })), themes: listThemes(THEME_DIRS).map(({ dir, ...t }) => t), config: { provider: config.provider || 'auto', tiktokUsername: config.tiktokUsername || '', tikfinityUrl: config.tikfinityUrl } });
+  if (ws.role === 'control') send(ws, { ...base, rules, gifts: catalog.list(), presetGifts: demo.gifts.map((g) => ({ id: g.id, name: g.name, coins: g.unitCoins, image: '' })), themes: listThemes(THEME_DIRS).filter((t) => !t.template).map(({ dir, ...t }) => t), config: { provider: config.provider || 'auto', tiktokUsername: config.tiktokUsername || '', tikfinityUrl: config.tikfinityUrl } });
   else send(ws, { ...base, players: session.active(config.snapshotPlayers || 300), guide: guideData() });
 }
 
@@ -404,7 +401,7 @@ const CONTROL = {
   },
   gameTest(m) {
     if (!game) return;
-    if (game.state().kind === 'serbu') return game.test(m.kind);
+    if (['serbu', 'lari', 'arena'].includes(game.state().kind)) return game.test(m.kind);
     const cards = game.state().cards;
     if (m.kind === 'votes') {
       const n = Math.max(1, Math.min(30, Number(m.n) || 5));
@@ -450,7 +447,7 @@ const CONTROL = {
   periodicNow() { const items = theme.periodic?.items || []; if (items.length) firePeriodic(items[periodicIdx++ % items.length]); },
   resetRules() { try { fs.unlinkSync(rulesFile(theme.id)); } catch {} rules = sanitizeRules(theme.rules, theme.actions.map((a) => a.id)); broadcast({ type: 'rules', rules }, 'control'); },
   setTheme(m) {
-    if (!listThemes(THEME_DIRS).some((t) => t.id === m.id)) return;
+    if (!listThemes(THEME_DIRS).some((t) => t.id === m.id && !t.template)) return;
     saveConfig({ theme: m.id });
     activate(m.id);
     broadcast({ type: 'reload' }, 'overlay');

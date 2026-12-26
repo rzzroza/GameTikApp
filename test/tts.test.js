@@ -74,3 +74,18 @@ test('tts: prosody is forwarded to synthesis and part of the cache key', async (
   assert.equal(calls.length, 2);
   assert.deepEqual(calls[1].prosody, { pitch: '+8%', rate: 1 });
 });
+
+test('tts: long sentences split into at most 3 phrases with a short natural pause and last-phrase contour', async () => {
+  const { splitPhrases } = await import('../src/core/tts.js');
+  assert.deepEqual(splitPhrases('Halo semua'), ['Halo semua']);
+  const parts = splitPhrases('Ronde satu dimulai! Baca situasinya baik-baik. Lalu ketik nomor favoritmu. Ayo semangat!');
+  assert.ok(parts.length >= 2 && parts.length <= 3, `parts: ${parts.length}`);
+  assert.ok(parts.join(' ').includes('nomor favoritmu'));
+  const calls = [];
+  const synthesize = async (text, voice, ms, prosody) => { calls.push({ text, prosody }); return Buffer.from(text); };
+  const tts = createTTS({ dir: tmpDir('phrase-out'), cacheDir: tmpDir('phrase-cache'), synthesize });
+  tts.say('Ronde satu dimulai! Baca situasinya baik-baik. Lalu ketik nomor favoritmu. Ayo semangat!', { priority: true, prosody: { pitch: '+3%', rate: 0.98 } });
+  await wait(600);
+  assert.ok(calls.length >= 2 && calls.length <= 3);
+  assert.ok(calls[calls.length - 1].prosody.pitch !== calls[0].prosody.pitch || calls[calls.length - 1].prosody.rate < calls[0].prosody.rate, 'last phrase has a different contour');
+});

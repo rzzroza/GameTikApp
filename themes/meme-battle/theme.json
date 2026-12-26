@@ -135,7 +135,77 @@
     "guide": false
   },
   "colors": {},
-  "sounds": {},
+  "sounds": {
+    "click": {
+      "cooldown": 80
+    },
+    "deal": {
+      "cooldown": 160
+    },
+    "tick": {
+      "cooldown": 140
+    },
+    "vote": {
+      "cooldown": 90
+    },
+    "heart": {
+      "cooldown": 900
+    },
+    "rose": {
+      "cooldown": 900
+    },
+    "win": {
+      "cooldown": 1200
+    },
+    "lose": {
+      "cooldown": 1600
+    },
+    "tie": {
+      "cooldown": 1200
+    },
+    "rank": {
+      "cooldown": 900
+    },
+    "finish": {
+      "cooldown": 1200
+    },
+    "coin": {
+      "cooldown": 70
+    },
+    "jump": {
+      "cooldown": 120
+    },
+    "slide": {
+      "cooldown": 140
+    },
+    "crash": {
+      "cooldown": 400
+    },
+    "shot": {
+      "cooldown": 70
+    },
+    "hit": {
+      "cooldown": 60
+    },
+    "boom": {
+      "cooldown": 300
+    },
+    "boss": {
+      "cooldown": 500
+    },
+    "shield": {
+      "cooldown": 600
+    },
+    "power": {
+      "cooldown": 600
+    },
+    "wave": {
+      "cooldown": 800
+    },
+    "combo": {
+      "cooldown": 140
+    }
+  },
   "text": {},
   "reactions": {},
   "settings": [
@@ -386,6 +456,21 @@
       "max": 100,
       "step": 5,
       "default": 100
+    },
+    {
+      "id": "voiceFx",
+      "label": "Efek suara host (lembut dan hangat)",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "voiceSoftness",
+      "label": "Tingkat kelembutan suara host",
+      "type": "range",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "default": 70
     }
   ]
 }

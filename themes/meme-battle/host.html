@@ -179,6 +179,12 @@
             <input id="voiceVolume" data-live-set="voiceVolume" type="range" min="0" max="100" step="5" value="90">
             <output id="voiceVolumeOut" for="voiceVolume">90%</output>
           </div>
+          <div class="field">
+            <label for="voiceSoftness">Kelembutan suara host</label>
+            <input id="voiceSoftness" data-live-set="voiceSoftness" type="range" min="0" max="100" step="5" value="70">
+            <output id="voiceSoftnessOut" for="voiceSoftness">70%</output>
+          </div>
+          <label class="check"><input type="checkbox" id="voiceFx" data-live-set="voiceFx" checked> Efek suara host lembut dan hangat</label>
           <div class="row">
             <button class="btn" type="button" data-voice-test="game">Tes Host Game</button>
             <button class="btn" type="button" data-voice-test="comment">Tes Host Komentar</button>
@@ -288,6 +294,7 @@ let connectedOnce = false;
 
 function renderSettings(values, keepFocus = false) {
   settings = { ...values };
+  renderOutputs();
   if (keepFocus && document.activeElement?.dataset?.liveSet) return;
   document.querySelectorAll('[data-live-set]').forEach((el) => {
     const key = el.dataset.liveSet;
@@ -295,10 +302,13 @@ function renderSettings(values, keepFocus = false) {
     if (el.type === 'checkbox') el.checked = Boolean(settings[key]);
     else el.value = settings[key];
   });
-  $('hostCommentEveryOut').textContent = `${settings.hostCommentEvery ?? 15} detik`;
-  $('voiceVolumeOut').textContent = `${settings.voiceVolume ?? 90}%`;
-  $('liveBoardIntervalOut').textContent = `${settings.liveBoardInterval ?? 8} detik`;
-  $('liveBoardOpacityOut').textContent = `${settings.liveBoardOpacity ?? 100}%`;
+}
+function renderOutputs() {
+  if ($('hostCommentEveryOut')) $('hostCommentEveryOut').textContent = `${settings.hostCommentEvery ?? 15} detik`;
+  if ($('voiceVolumeOut')) $('voiceVolumeOut').textContent = `${settings.voiceVolume ?? 90}%`;
+  if ($('voiceSoftnessOut')) $('voiceSoftnessOut').textContent = `${settings.voiceSoftness ?? 70}%`;
+  if ($('liveBoardIntervalOut')) $('liveBoardIntervalOut').textContent = `${settings.liveBoardInterval ?? 8} detik`;
+  if ($('liveBoardOpacityOut')) $('liveBoardOpacityOut').textContent = `${settings.liveBoardOpacity ?? 100}%`;
 }
 
 let liveSettingsTimer;
@@ -306,10 +316,7 @@ function queueLiveSetting(el) {
   const key = el.dataset.liveSet;
   const value = el.type === 'checkbox' ? el.checked : el.type === 'range' ? Number(el.value) : el.value;
   settings[key] = value;
-  if (key === 'hostCommentEvery') $('hostCommentEveryOut').textContent = `${value} detik`;
-  if (key === 'voiceVolume') $('voiceVolumeOut').textContent = `${value}%`;
-  if (key === 'liveBoardInterval') $('liveBoardIntervalOut').textContent = `${value} detik`;
-  if (key === 'liveBoardOpacity') $('liveBoardOpacityOut').textContent = `${value}%`;
+  renderOutputs();
   clearTimeout(liveSettingsTimer);
   liveSettingsTimer = setTimeout(() => send({ type: 'saveSettings', values: { [key]: value } }), 150);
 }

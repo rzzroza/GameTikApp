@@ -43,6 +43,10 @@
   let dpr = 1;
   let shakeUntil = 0;
   let breachAt = -9999;
+  let flashUntil = 0, flashColor = ACCENT;
+  let slowUntil = 0;
+  let combo = 0, comboUntil = 0, maxCombo = 0;
+  let maleLife = null, femaleLife = null;
 
   const allyFlash = [0, 0, 0, 0];
   const bullets = [];
@@ -211,6 +215,24 @@
   }
 
   // ---------- Hosts ----------
+  function attachHostLife() {
+    if (!window.HostLife?.attach) return;
+    for (const [sel, min, span] of [['.host-game .host-breathe', 3.1, 1.3], ['.host-comment .comment-breathe', 3.3, 1.3]]) {
+      const el = document.querySelector(sel);
+      if (!el || el.dataset.breath) continue;
+      el.dataset.breath = '1';
+      el.style.animationDuration = `${(min + Math.random() * span).toFixed(2)}s`;
+      el.style.animationDelay = `${(-Math.random() * 2).toFixed(2)}s`;
+    }
+    if (!maleLife) maleLife = HostLife.attach(document.querySelector('.host-game .host-breathe'), {
+      kind: 'male', gestureEl: $('hostMotion'),
+      getVoiceProfile: () => Live.settings?.gameHostVoice === 'female' ? 'female' : 'male',
+    });
+    if (!femaleLife) femaleLife = HostLife.attach(document.querySelector('.host-comment .comment-breathe'), {
+      kind: 'female', gestureEl: $('hostCommentReact'),
+      getVoiceProfile: () => Live.settings?.commentHostVoice === 'male' ? 'male' : 'female',
+    });
+  }
   function setHost(state, text) {
     const key = `${state}|${text}`;
     if (key === hostKey) return;
@@ -244,6 +266,8 @@
     $('hostHeadReact').animate(frames, { duration: state === 'sad' ? 620 : 900, easing: 'cubic-bezier(.2,.85,.25,1.1)', iterations: 1 });
     const bubble = $('hostGameBubble');
     if (bubble?.animate) bubble.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05) rotate(-1deg)' }, { transform: 'scale(1)' }], { duration: 340, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
+    const gesture = state === 'win' ? 'cheer' : state === 'urgent' ? 'warn' : state === 'gift' ? 'thanks' : state === 'wave' ? 'wave' : null;
+    if (gesture) maleLife?.pulse(gesture);
   }
   function commentReact(state) {
     if (reduceMotion.matches || !$('hostCommentReact')?.animate) return;
@@ -256,6 +280,7 @@
     $('hostCommentReact').animate(frames, { duration: 800, easing: 'cubic-bezier(.2,.85,.25,1.1)', iterations: 1 });
     const bubble = $('hostCommentBubble');
     if (bubble?.animate) bubble.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05) rotate(1deg)' }, { transform: 'scale(1)' }], { duration: 340, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
+    if (state === 'gift') femaleLife?.pulse('thanks');
   }
   function pinHost(ms = 3200) {
     hostPinnedUntil = Date.now() + ms;
@@ -306,6 +331,8 @@
     setHost('gift', GAME_LINES.gift);
     pinHost(3000);
     showBanner(`${name} kirim ${giftName}!`, ev.big ? 'bad' : 'good', 2400);
+    sfx('boss', { rate: ev.big ? 0.9 : 1.08, volume: 0.7 });
+    if (ev.big) shakeUntil = performance.now() + (reduceMotion.matches ? 0 : 300);
   }
 
   // ---------- Banner, feed, ranking ----------
@@ -384,6 +411,23 @@
       }
     }
     for (const id of [...hitAt.keys()]) if (nowMs - hitAt.get(id) > 420) hitAt.delete(id);
+    const dKills = old ? Math.max(0, (Number(next.totals?.kills) || 0) - (Number(old.totals?.kills) || 0)) : 0;
+    if (dKills > 0) {
+      if (nowMs < comboUntil) combo += dKills; else combo = dKills;
+      comboUntil = nowMs + 2400;
+      maxCombo = Math.max(maxCombo, combo);
+      sfx('hit', { rate: Math.min(1.6, 0.9 + combo * 0.05), volume: 0.7 });
+      if (combo >= 3) {
+        sfx('combo', { rate: Math.min(1.5, 0.9 + combo * 0.04), volume: 0.75 });
+        floatText(W / 2 + (Math.random() - 0.5) * W * 0.25, H * 0.3, `COMBO x${combo}`, GOLD);
+      }
+    }
+    if (old && next.phase === 'wave' && old.phase !== 'wave') sfx('wave');
+    if (old && next.phase === 'rest' && old.phase === 'wave') {
+      if (next.lastResult?.reason === 'jebol') sfx('lose');
+      else { sfx('win'); sfx('finish', { volume: 0.6 }); combo = 0; }
+      flashUntil = nowMs + 300; flashColor = next.lastResult?.reason === 'jebol' ? ACCENT : GOLD;
+    }
 
     if (old?.phase === 'wave' && next.phase === 'rest' && next.lastResult?.reason === 'jebol') {
       breachAt = nowMs;
@@ -400,15 +444,29 @@
         const px = Math.max(46, Math.min(W - 46, e.x * W));
         const py = Math.max(60, Math.min(0.92, e.y) * H);
         if (leaked && (e.big || lost.length === 1)) {
-          burst(px, py, ACCENT, 22, 340); floatText(px, py - 24, `-${e.damage} perisai`, ACCENT);
+          burst(px, py, ACCENT, 26, 380); floatText(px, py - 24, `-${e.damage} perisai`, ACCENT);
+          sfx('boom', { rate: 0.75, volume: 0.85 });
         } else if (!leaked) {
-          burst(px, py, e.color || PAPER, e.big ? 26 : 11, e.big ? 360 : 240);
-          shockRing(px, py, e.color || PAPER, e.big ? 170 : 90);
-          if (e.big) burst(px, py, GOLD, 30, 420, 'confetti');
+          burst(px, py, e.color || PAPER, e.big ? 36 : 11, e.big ? 420 : 240, e.big ? 'confetti' : 'spark');
+          shockRing(px, py, e.color || PAPER, e.big ? 190 : 90);
+          if (e.big) {
+            sfx('boom', { volume: 0.9 });
+            sfx('boss', { volume: 0.8 });
+            shakeUntil = nowMs + (reduceMotion.matches ? 0 : 480);
+            slowUntil = nowMs + 650;
+            flashUntil = nowMs + 260; flashColor = GOLD;
+            floatText(px, py - 52, 'BOS TUMBANG!', GOLD);
+          } else {
+            sfx('hit', { rate: 0.95 + Math.random() * 0.2, volume: 0.45 });
+          }
           floatText(px, py - 26, `+${e.score || 10}`, GOLD);
         }
       }
       if (gain > 0 && !leaked) floatText(W / 2, H * 0.16, `+${gain}`, GOLD);
+    }
+    if (old && next.phase === 'wave' && Number(next.shield) < Number(prevShield || 0) && next.lastResult?.reason !== 'jebol') {
+      sfx('shield', { rate: 0.8, volume: 0.6 });
+      combo = 0;
     }
     prevEnemies = new Map((next.enemies || []).map((e) => [e.id, { ...e }]));
     prevShield = next.shield;
@@ -1010,8 +1068,9 @@
   function draw(time) {
     const W = canvas.offsetWidth, H = canvas.offsetHeight;
     if (!W || !H) return;
-    const dt = dtOf(time);
     const nowMs = performance.now();
+    const slow = nowMs < slowUntil && !reduceMotion.matches;
+    const dt = dtOf(time) * (slow ? 0.35 : 1);
     ctx.clearRect(0, 0, W, H);
     if (bgCanvas) ctx.drawImage(bgCanvas, 0, 0, W, H);
 
@@ -1130,6 +1189,7 @@
           if (d < bestD) { bestD = d; best = { x: ex, y: ey }; }
         }
         if (best) {
+          sfx('shot', { rate: 0.92 + Math.random() * 0.2, volume: 0.45 });
           const role = ROLES[i % 4];
           const tip = (role === 'penembak' ? 52 : role === 'dokter' ? 32 : 38) * ui;
           const bx = mx + Math.cos(aim) * tip, by = my + Math.sin(aim) * tip;
@@ -1202,6 +1262,36 @@
     }
     ctx.globalAlpha = 1;
 
+    // Combo counter (kill streak).
+    if (combo >= 2 && nowMs < comboUntil) {
+      const left = (comboUntil - nowMs) / 2400;
+      ctx.globalAlpha = Math.min(1, left * 2);
+      ctx.font = display(800, 34, ui);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      outlinedText(ctx, `COMBO x${combo}`, 24 * ui, 24 * ui, GOLD, INK, 7 * ui);
+      ctx.globalAlpha = 1;
+    }
+    // Hit-stop zoom lines during boss takedown slow motion.
+    if (slow) {
+      const k = (slowUntil - nowMs) / 650;
+      ctx.globalAlpha = 0.22 * k;
+      ctx.strokeStyle = GOLD; ctx.lineWidth = 3 * ui;
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * Math.PI * 2 + time * 0.001;
+        const r0 = Math.min(W, H) * (0.48 + (i % 3) * 0.03);
+        const r1 = r0 + Math.min(W, H) * 0.14 * (1 - k * 0.4);
+        ctx.beginPath(); ctx.moveTo(W / 2 + Math.cos(a) * r0, H / 2 + Math.sin(a) * r0);
+        ctx.lineTo(W / 2 + Math.cos(a) * r1, H / 2 + Math.sin(a) * r1); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+    // Impact flash.
+    if (nowMs < flashUntil) {
+      const k = 1 - (nowMs - flashUntil) / 300;
+      ctx.fillStyle = flashColor === GOLD ? `rgba(255, 209, 102, ${0.24 * k})` : `rgba(255, 91, 69, ${0.24 * k})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+
     // Low-shield warning vignette.
     if (low) {
       const a = 0.14 + 0.08 * Math.sin(time / 170);
@@ -1248,53 +1338,52 @@
   }
   requestAnimationFrame(loop);
 
-  // ---------- Audio (single element, serialized queue like game 1) ----------
-  const audio = new Audio();
-  audio.preload = 'auto';
-  let soundOn = false;
-  function unlockSound() {
-    if (Live.muted) return;
+  // ---------- Audio: VoiceFX for TTS + Kit.audio for SFX and music ----------
+  function sfx(name, opts) { try { Kit.audio?.sfx(name, opts); } catch {} }
+  function applySettings(values = Live.settings || {}) {
     try {
-      audio.src = 'data:audio/wav;base64,UklGRhwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAAABmZmYAAAAA';
-      audio.play().then(() => { soundOn = true; playNextTts(); }).catch(() => {});
+      VoiceFX.setSettings({
+        voiceFx: values.voiceFx !== false,
+        voiceSoftness: Number(values.voiceSoftness ?? 70),
+        voiceVolume: Number(values.voiceVolume ?? 90),
+      });
     } catch {}
+    try { Kit.audio?.configure(values, Live.theme?.sounds || {}); } catch {}
   }
-  const ttsQueue = [];
-  let ttsPlaying = false;
-  function playNextTts() {
-    if (ttsPlaying || !ttsQueue.length) return;
-    ttsPlaying = true;
-    audio.volume = Math.max(0, Math.min(1, Number(Live.settings?.voiceVolume ?? 90) / 100));
-    try {
-      audio.src = ttsQueue.shift();
-      const p = audio.play();
-      if (p?.catch) p.catch(() => { ttsPlaying = false; });
-    } catch { ttsPlaying = false; }
+  function startAudio() {
+    try { Kit.audio?.init(); Kit.audio?.music(true); } catch {}
+    try { VoiceFX.unlock(); } catch {}
   }
-  audio.addEventListener('ended', () => { ttsPlaying = false; playNextTts(); });
-  audio.addEventListener('error', () => { ttsPlaying = false; playNextTts(); });
-  function playTts(url) {
-    if (!url || Live.muted) return;
-    if (ttsQueue.length >= 4) return;
-    ttsQueue.push(url);
-    playNextTts();
+  function playTts(ev) {
+    if (!ev?.url || Live.muted) return;
+    const commentSide = ev.about === 'chat' || ev.about === 'gift';
+    const profile = commentSide
+      ? (Live.settings?.commentHostVoice === 'male' ? 'male' : 'female')
+      : (Live.settings?.gameHostVoice === 'female' ? 'female' : 'male');
+    try { VoiceFX.enqueue(ev.url, { profile }); } catch {}
   }
 
   Live.on('ready', (msg) => {
     if (msg.game) ingestState(msg.game);
+    applySettings();
+    attachHostLife();
+    try { Kit.audio?.init(); } catch {}
     if (Live.muted) $('startBtn').hidden = true;
   });
+  Live.on('settings', (v) => applySettings(v));
   Live.on('game', (next) => ingestState(next));
-  Live.on('tts', (ev) => { if (ev?.url) playTts(ev.url); });
+  Live.on('tts', (ev) => { if (ev?.url) playTts(ev); });
   Live.on('chat', (ev) => { if (Live.settings?.hostComment !== false) showComment(ev); });
   Live.on('gift', (ev) => { if (ev?.kind === 'gift') showGift(ev); });
 
   // ---------- Fullscreen + awake ----------
   const btn = $('startBtn');
+  let soundOn = false;
   let wakeLock = null;
   async function keepAwake() { try { if ('wakeLock' in navigator && !wakeLock) wakeLock = await navigator.wakeLock.request('screen'); } catch {} }
   btn.addEventListener('click', async () => {
-    unlockSound();
+    soundOn = true;
+    startAudio();
     try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch {}
     await keepAwake();
     btn.textContent = 'Layar penuh dan suara aktif';
@@ -1306,7 +1395,11 @@
     btn.textContent = soundOn ? 'Layar penuh lagi' : 'Layar penuh + suara';
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && soundOn) { audio.play().catch(() => {}); keepAwake(); }
+    if (document.visibilityState === 'visible' && soundOn) {
+      try { Kit.audio?.music(true); } catch {}
+      try { VoiceFX.unlock(); } catch {}
+      keepAwake();
+    }
   });
   window.addEventListener('resize', applyStage);
   window.addEventListener('orientationchange', () => setTimeout(applyStage, 200));

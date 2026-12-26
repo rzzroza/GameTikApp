@@ -14,7 +14,7 @@ export function listThemes(dirs) {
     for (const d of entries) {
       if (!d.isDirectory() || d.name.startsWith('_') || d.name.startsWith('.') || seen.has(d.name)) continue;
       const t = readJson(path.join(dir, d.name, 'theme.json'));
-      if (t) seen.set(d.name, { id: d.name, name: t.name || d.name, description: t.description || '', dir: path.join(dir, d.name) });
+      if (t) seen.set(d.name, { id: d.name, name: t.name || d.name, description: t.description || '', template: Boolean(t.template), dir: path.join(dir, d.name) });
     }
   }
   return [...seen.values()];
@@ -34,7 +34,7 @@ const STANDARD_SETTINGS = [
 
 export function loadTheme(dirs, id) {
   const all = listThemes(dirs);
-  const found = all.find((t) => t.id === id) || all[0];
+  const found = all.find((t) => t.id === id) || all.find((t) => !t.template) || all[0];
   if (!found) throw new Error(`Tidak ada tema di ${[].concat(dirs).join(', ')}`);
   if (found.id !== id) console.warn(`[theme] "${id}" tidak ditemukan, memakai "${found.id}"`);
   const pick = found.id, dir = found.dir;

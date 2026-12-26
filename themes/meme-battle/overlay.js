@@ -48,6 +48,10 @@
   let commentUntil = 0;
   let commentKey = '';
   let commentPinned = false;
+  let lastTickSec = -1;
+  let fxCanvas = null, fxCtx = null, fxDpr = 1, fxLast = 0;
+  let maleLife = null, femaleLife = null;
+  const fxSparks = [];
 
   // Fit the stage to the screen and switch between portrait (1080x1920) and landscape (1920x1080).
   function applyStage() {
@@ -61,6 +65,7 @@
       left: (innerWidth - W * s) / 2 + 'px', top: (innerHeight - H * s) / 2 + 'px',
       transform: `scale(${s})`,
     });
+    fitFx();
   }
   applyStage();
 
@@ -133,6 +138,8 @@
     if (bubble?.animate) {
       bubble.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05) rotate(-1deg)' }, { transform: 'rotate(1deg)' }, { transform: 'scale(1)' }], { duration: 360, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
     }
+    const gesture = state === 'win' || state === 'ranking' ? 'cheer' : state === 'urgent' ? 'warn' : state === 'rose' || state === 'heart' ? 'thanks' : state === 'prep' || state === 'vote' ? 'ask' : null;
+    if (gesture) maleLife?.pulse(gesture);
   }
 
   function commentReact(state) {
@@ -152,6 +159,113 @@
     if (bubble?.animate) {
       bubble.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05) rotate(1deg)' }, { transform: 'rotate(-1deg)' }, { transform: 'scale(1)' }], { duration: 360, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
     }
+    if (state === 'gift' || state === 'rose' || state === 'heart') femaleLife?.pulse('thanks');
+    else if (state === 'talk') femaleLife?.pulse('wave');
+  }
+
+  // ---------- Stage effects: light sweep, time ring, confetti (2D canvas, no new library) ----------
+  function fitFx() {
+    if (!fxCanvas) return;
+    const w = stage.clientWidth || 1080, h = stage.clientHeight || 1920;
+    fxDpr = Math.min(2, window.devicePixelRatio || 1);
+    fxCanvas.width = Math.round(w * fxDpr); fxCanvas.height = Math.round(h * fxDpr);
+    fxCanvas.style.width = w + 'px'; fxCanvas.style.height = h + 'px';
+    fxCtx = fxCanvas.getContext('2d');
+    fxCtx.setTransform(fxDpr, 0, 0, fxDpr, 0, 0);
+  }
+  function initFx() {
+    if (fxCanvas) return;
+    fxCanvas = document.createElement('canvas');
+    fxCanvas.className = 'fx-layer';
+    fxCanvas.setAttribute('aria-hidden', 'true');
+    stage.insertBefore(fxCanvas, stage.firstChild);
+    fitFx();
+    requestAnimationFrame(fxLoop);
+  }
+  function confetti(n = 34, cx = 0.5, cy = 0.42) {
+    if (reduceMotion.matches) return;
+    const W = stage.clientWidth || 1080, H = stage.clientHeight || 1920;
+    const colors = ['#FF5B45', '#2BB3A3', '#FFD166', '#F4E8D7', '#17131F', '#8B7CF6'];
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      fxSparks.push({
+        x: W * cx, y: H * cy,
+        vx: Math.cos(a) * (120 + Math.random() * 320), vy: Math.sin(a) * (120 + Math.random() * 280) - 160,
+        life: 1.1 + Math.random() * 0.7, max: 1.8, size: 4 + Math.random() * 6,
+        color: colors[i % colors.length], rot: Math.random() * 6, vr: (Math.random() - 0.5) * 12,
+      });
+    }
+    if (fxSparks.length > 140) fxSparks.splice(0, fxSparks.length - 140);
+  }
+  function fxLoop(time) {
+    if (!fxCtx) return;
+    const W = stage.clientWidth || 1080, H = stage.clientHeight || 1920;
+    const dt = fxLast ? Math.min(0.05, (time - fxLast) / 1000) : 0.016;
+    fxLast = time;
+    const c = fxCtx;
+    c.clearRect(0, 0, W, H);
+    if (!reduceMotion.matches) {
+      // Two slow stage spotlights behind the board.
+      const phase = game?.phase || 'idle';
+      const speed = phase === 'vote' ? 0.00042 : 0.00024;
+      const hot = phase === 'result' || phase === 'vote';
+      for (const dir of [1, -1]) {
+        const x = W * (0.5 + dir * 0.34 * Math.sin(time * speed + (dir > 0 ? 0 : 1.7)));
+        const g = c.createRadialGradient(x, -H * 0.05, 10, x, -H * 0.05, H * 0.78);
+        g.addColorStop(0, hot ? 'rgba(255, 209, 102, .16)' : 'rgba(255, 249, 239, .10)');
+        g.addColorStop(1, 'rgba(255, 209, 102, 0)');
+        c.fillStyle = g;
+        c.beginPath(); c.moveTo(x - W * 0.1, 0); c.lineTo(x + W * 0.1, 0); c.lineTo(x + W * 0.3, H * 0.72); c.lineTo(x - W * 0.3, H * 0.72); c.closePath(); c.fill();
+      }
+    }
+    for (let i = fxSparks.length - 1; i >= 0; i--) {
+      const p = fxSparks[i];
+      p.life -= dt;
+      if (p.life <= 0) { fxSparks.splice(i, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 680 * dt; p.vx *= 0.99; p.rot += p.vr * dt;
+      c.save();
+      c.globalAlpha = Math.min(1, (p.life / p.max) * 1.6);
+      c.translate(p.x, p.y); c.rotate(p.rot);
+      c.fillStyle = p.color;
+      c.fillRect(-p.size, -p.size * 0.45, p.size * 2, p.size * 0.9);
+      c.restore();
+    }
+    requestAnimationFrame(fxLoop);
+  }
+
+  // ---------- Host life + sound helpers ----------
+  function attachHostLife() {
+    if (!window.HostLife?.attach) return;
+    for (const [sel, min, span] of [['.host-game .host-breathe', 3.1, 1.3], ['.host-comment .comment-breathe', 3.3, 1.3]]) {
+      const el = document.querySelector(sel);
+      if (!el || el.dataset.breath) continue;
+      el.dataset.breath = '1';
+      el.style.animationDuration = `${(min + Math.random() * span).toFixed(2)}s`;
+      el.style.animationDelay = `${(-Math.random() * 2).toFixed(2)}s`;
+    }
+    if (!maleLife) {
+      maleLife = HostLife.attach(document.querySelector('.host-game .host-breathe'), {
+        kind: 'male', gestureEl: $('hostMotion'),
+        getVoiceProfile: () => (Live.settings?.gameHostVoice === 'female' ? 'female' : 'male'),
+      });
+    }
+    if (!femaleLife) {
+      femaleLife = HostLife.attach(document.querySelector('.host-comment .comment-breathe'), {
+        kind: 'female', gestureEl: $('hostCommentMotion'),
+        getVoiceProfile: () => (Live.settings?.commentHostVoice === 'male' ? 'male' : 'female'),
+      });
+    }
+  }
+  function sfx(name, opts) { try { Kit.audio?.sfx(name, opts); } catch {} }
+  function applyAudioSettings(values = Live.settings || {}) {
+    try {
+      VoiceFX.setSettings({
+        voiceFx: values.voiceFx !== false,
+        voiceSoftness: Number(values.voiceSoftness ?? 70),
+        voiceVolume: Number(values.voiceVolume ?? 90),
+      });
+    } catch {}
+    try { Kit.audio?.configure(values, Live.theme?.sounds || {}); } catch {}
   }
 
   function hostForPhase(phase) {
@@ -229,6 +343,8 @@
     pinComment(4200);
     setHost(kind, kind === 'rose' ? GAME_LINES.rose : kind === 'heart' ? GAME_LINES.heart : 'Makasih sudah kirim hadiah!');
     pinHost(3200);
+    sfx(kind === 'rose' ? 'rose' : 'heart');
+    confetti(kind === 'rose' ? 26 : 18, 0.5, 0.48);
   }
 
   function showGiftNote(text) {
@@ -256,6 +372,7 @@
       prevVotes = {};
       wrap.replaceChildren();
       wrap.classList.toggle('five', cards.length > 4);
+      if (animate) sfx('deal', { rate: 0.96 + Math.random() * 0.08 });
       cards.forEach((c, i) => {
         const el = document.createElement('div');
         el.className = 'card' + (animate ? ' pop' : '');
@@ -362,13 +479,20 @@
       const panel = $('resultPanel');
       panel.classList.remove('enter');
       if (!reduceMotion.matches) { void panel.offsetWidth; panel.classList.add('enter'); }
+      const r = game.lastResult || {};
+      if (r.noVotes) sfx('lose', { volume: 0.6 });
+      else if (r.tied) { sfx('tie'); confetti(18); }
+      else { sfx('win'); confetti(40); }
     }
+    if (isRanking && phase !== prevPhase) { sfx('rank'); sfx('finish', { volume: 0.6 }); confetti(46, 0.5, 0.3); }
+    if (isVote && phase !== prevPhase) sfx('vote');
 
     if (isVote) {
       const ends = Number(game.phaseEndsAt || 0);
       if (ends !== voteEndsKey) {
         voteEndsKey = ends;
         urgentShown = false;
+        lastTickSec = -1;
       }
       if (ends && ends - nowMs <= 5000) urgentShown = true;
     } else {
@@ -385,6 +509,8 @@
         showGiftNote(k === 'shuffle' ? `${g.label}: semua kartu diganti, vote diulang dari ${Math.round((game.timings?.voteMs || 20000) / 1000)} detik` : `${g.label}: kartu ke-5 masuk`);
         setHost(k === 'shuffle' ? 'rose' : 'heart', k === 'shuffle' ? GAME_LINES.rose : GAME_LINES.heart);
         pinHost();
+        sfx(k === 'shuffle' ? 'rose' : 'heart');
+        confetti(24, 0.5, 0.5);
         giftShown = true;
       }
     }
@@ -406,6 +532,10 @@
       t.textContent = String(secs);
       const urgent = msLeft <= 5000;
       t.classList.toggle('urgent', urgent);
+      if (urgent && secs !== lastTickSec) {
+        lastTickSec = secs;
+        if (secs > 0 && secs <= 5) sfx('tick', { rate: 0.95 + (5 - secs) * 0.02 });
+      }
       if (urgent && !urgentShown) {
         urgentShown = true;
         if (Date.now() >= hostPinnedUntil) {
@@ -415,14 +545,18 @@
         }
       }
       const total = Math.max(1, Number(game.timings?.voteMs) || 20000);
-      $('progressFill').style.width = `${Math.min(100, (msLeft / total) * 100)}%`;
+      const pct = Math.min(100, (msLeft / total) * 100);
+      $('progressFill').style.width = `${pct}%`;
+      t.style.setProperty('--p', pct.toFixed(1));
     } else if (game.phase === 'prep' || game.phase === 'result' || game.phase === 'ranking') {
       const msLeft = game.phaseEndsAt ? Math.max(0, game.phaseEndsAt - (Date.now() + offset)) : 0;
       const t = game.timings || {};
       const dur = { prep: t.prepMs || 3000, result: t.resultMs || 5000, ranking: t.rankingMs || 12000 }[game.phase] || 1;
       $('progressFill').style.width = `${Math.max(0, Math.min(100, (msLeft / dur) * 100))}%`;
+      $('timer').style.setProperty('--p', '100');
     } else {
       $('progressFill').style.width = '0%';
+      $('timer').style.setProperty('--p', '100');
     }
   }
   setInterval(tick, 120);
@@ -435,50 +569,37 @@
     tick();
   }
 
-  // ---------- Audio (one reusable element: more reliable for mobile autoplay rules) ----------
-  const audio = new Audio();
-  audio.preload = 'auto';
+  // ---------- Audio: VoiceFX for TTS + Kit.audio for SFX and music ----------
   let soundOn = false;
 
   function unlockSound() {
     if (Live.muted) return;
-    try {
-      audio.src = 'data:audio/wav;base64,UklGRhwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAAABmZmYAAAAA';
-      audio.play().then(() => { soundOn = true; playNextTts(); }).catch(() => {});
-    } catch {}
+    soundOn = true;
+    try { Kit.audio?.init(); Kit.audio?.music(true); } catch {}
+    try { VoiceFX.unlock(); } catch {}
   }
-  // Server TTS lines are serialized here: a new line waits for the current one instead of cutting it off.
-  const ttsQueue = [];
-  let ttsPlaying = false;
-  function playNextTts() {
-    if (ttsPlaying || !ttsQueue.length) return;
-    const url = ttsQueue.shift();
-    ttsPlaying = true;
-    const vol = Math.max(0, Math.min(1, Number(Live.settings?.voiceVolume ?? 90) / 100));
-    try {
-      audio.volume = vol;
-      audio.src = url;
-      const p = audio.play();
-      if (p?.catch) p.catch(() => { ttsPlaying = false; });
-    } catch { ttsPlaying = false; }
-  }
-  audio.addEventListener('ended', () => { ttsPlaying = false; playNextTts(); });
-  audio.addEventListener('error', () => { ttsPlaying = false; playNextTts(); });
-  function playTts(url) {
-    if (!url || Live.muted) return;
-    if (ttsQueue.length >= 4) return; // busy live: drop extra lines rather than pile up
-    ttsQueue.push(url);
-    playNextTts();
+  function playTts(ev) {
+    if (!ev?.url || Live.muted) return;
+    const commentSide = ev.about === 'chat' || ev.about === 'gift';
+    const profile = commentSide
+      ? (Live.settings?.commentHostVoice === 'male' ? 'male' : 'female')
+      : (Live.settings?.gameHostVoice === 'female' ? 'female' : 'male');
+    try { VoiceFX.enqueue(ev.url, { profile }); } catch {}
   }
 
   Live.on('ready', (msg) => {
+    initFx();
     if (msg.game) setGame(msg.game);
+    applyAudioSettings();
+    attachHostLife();
+    try { Kit.audio?.init(); } catch {}
     if (Live.muted) $('startBtn').hidden = true;
   });
+  Live.on('settings', (values) => applyAudioSettings(values));
   Live.on('game', (next) => setGame(next));
 
-  // Layar TTS dari server diputar lewat elemen audio di atas; komentar dan gift tampil di Host Komentar.
-  Live.on('tts', (ev) => { if (ev?.url) playTts(ev.url); });
+  // TTS from the server goes through VoiceFX; comments and gifts show on the comment host.
+  Live.on('tts', (ev) => { if (ev?.url) playTts(ev); });
   Live.on('chat', (ev) => { if (Live.settings?.hostComment !== false) showComment(ev); });
   Live.on('gift', (ev) => { if (ev?.kind === 'gift') showGiftReaction(ev); });
 
@@ -505,7 +626,11 @@
     btn.textContent = soundOn ? 'Layar penuh lagi' : 'Layar penuh + suara';
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && soundOn) { audio.play().catch(() => {}); keepAwake(); }
+    if (document.visibilityState === 'visible' && soundOn) {
+      try { Kit.audio?.music(true); } catch {}
+      try { VoiceFX.unlock(); } catch {}
+      keepAwake();
+    }
   });
 
   // Re-fit and refresh when the tab/phone rotates or resizes

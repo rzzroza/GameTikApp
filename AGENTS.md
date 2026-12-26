@@ -11,9 +11,13 @@ TikTok Live Kit: a Node server that receives TikTok LIVE events (gifts, likes, c
 | `src/server.js` | HTTP + WebSocket, theme loading, voice, automatic content |
 | `src/core/` | Event pipeline: normalize → streaks (combos) → rules → engine → session; `voice.js`, `tts.js`, `draws.js` |
 | `src/providers/` | Sources: TikFinity, direct connection, demo, manager (reconnect) |
-| `public/control/` | Control panel (`/`, Vietnamese UI) |
-| `public/sdk/` | Overlay SDK: `kit.js` (runs JSON actions), `scene.js` (2D crowd, camera), `scene3d.js` (same API in Three.js, `"renderer": "3d"`), `stage3d.js` (3D moving lights, lasers, video screens, `fx3d` effects), `fx.js`, `audio.js`, `hud.js`, `assets.js`, `geometry.js`, `live-sdk.js` |
-| `themes/template/`, `themes/template-3d/` | Blank 2D / 3D templates to copy for a new theme |
+| `public/control/` | Legacy control panel (redirects to `/panel` when the theme has `host.html`) |
+| `public/games.html` | Game picker dashboard at `/games` (`/` redirects here) |
+| `public/sdk/` | Overlay SDK: `kit.js` (runs JSON actions), `scene.js` (2D crowd, camera), `scene3d.js` (same API in Three.js, `"renderer": "3d"`), `stage3d.js` (3D moving lights, lasers, video screens, `fx3d` effects), `fx.js`, `audio.js`, `voice-fx.js` (TTS filter chain), `host-life.js` (blinking/lip-sync host face), `hud.js`, `assets.js`, `geometry.js`, `live-sdk.js` |
+| `themes/template/`, `themes/template-3d/` | Blank 2D / 3D templates to copy for a new theme (`"template": true`, hidden from the game dashboard) |
+| `themes/{meme-battle,serbu-komentar,lari-kilat,arena-neon}/` | The four live games: overlay, host panel (`host.html`), content, SFX/music assets |
+| `src/core/{meme-battle,serbu-komentar,lari-kilat,arena-neon}.js` | Autopilot game rules and server state for each game |
+| `tools/make-audio.mjs` | Generates the procedural SFX and music bank for a theme (needs ffmpeg) |
 | `tools/` | Asset processing: character sheet cutter, black → transparent |
 | `docs/` | `IDEA.md` (theme idea questionnaire), `THEME.md` (full reference), `ASSETS-GUIDE.md` (making assets), `GO-LIVE.md` (going live) |
 | `test/` | `node --test` |
@@ -62,6 +66,6 @@ Then walk them through only that route in `docs/GO-LIVE.md` (`docs/GO-LIVE.vi.md
 - **Viewer data is untrusted**: names and comments go into the DOM via `textContent` or escaping, never raw `innerHTML`.
 - **Busy lives**: no unbounded loops, particles or sounds; use the built-in limits (`maxTags`, `fps`, `sounds.cooldown`).
 - **The page can reload at any time**: state worth keeping comes from the server (`Live.on('state')`), not only page variables.
-- **Voice is Vietnamese only** (`vi-VN` voices); voice lines in `theme.json` should be Vietnamese.
+- **Voice and UI are Indonesian only** (`id-ID` voices in the game themes, Indonesian UI text); the generic kit templates still support `vi-VN`. No emoji, no em dash, no Vietnamese text in the games.
 - **Don't commit** `data/` (live sessions, edited rules, voice cache), `assets/raw/`, keys or tokens (`signApiKey`).
 - Credit assets in `themes/<id>/CREDITS.md`.

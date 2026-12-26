@@ -15,6 +15,10 @@ Semua teks game, panel host, dan panduan ini berbahasa Indonesia. Dibangun di at
 | `themes/meme-battle/assets/host.png` | Host Game, karakter anime yang mengikuti alur ronde (440×740, latar transparan) |
 | `themes/meme-battle/assets/host-comment.png` | Host Komentar dan Gift, karakter chibi yang membaca komentar dan mengucapkan terima kasih (440×468, latar transparan) |
 | `themes/serbu-komentar/` | Game kedua: arena autopilot melawan komentar dan gift TikTok, punya panel host, dua host, suara, dan aset karakter sendiri |
+| `themes/lari-kilat/` | Game ketiga: endless runner 3 jalur, komentar menjatuhkan koin, gift memberi perisai/magnet/turbo |
+| `themes/arena-neon/` | Game keempat: arena lingkaran neon, komentar jadi musuh, gift jadi bos, inti 100 tenaga |
+| `public/sdk/voice-fx.js`, `public/sdk/host-life.js` | Efek suara TTS (preset laki-laki/perempuan) dan wajah/gestur host hidup |
+| `tools/make-audio.mjs` | Pembuat SFX dan musik bawaan untuk keempat tema |
 | `public/games.html` | Dashboard pemilih game di `/games` |
 | `themes/meme-battle/content/game.json` | Durasi fase, jumlah ronde, pemetaan gift |
 | `themes/meme-battle/theme.json` | Setelan theme untuk kit (suara `id-ID-GadisNeural` + prosody, aturan gift) |
@@ -106,11 +110,26 @@ Jalankan server dengan forever/PM2/systemd, lalu arahkan domain ke IP VPS. Serve
 
 ## Memilih game live
 
-Buka `/games` atau `/`. Setiap theme di folder `themes/` muncul sebagai kartu; tombol **Pakai untuk live** menyimpan pilihan di `data/settings.json` dan overlay langsung dimuat ulang ke game itu. Game bawaan: **Vote Kebiasaan sehari-hari** (`meme-battle`) dan **Serbu Komentar** (`serbu-komentar`).
+Buka `/games` atau `/`. Setiap theme di folder `themes/` muncul sebagai kartu; tombol **Pakai untuk live** menyimpan pilihan di `data/settings.json` dan overlay langsung dimuat ulang ke game itu. Game bawaan: **Vote Kebiasaan sehari-hari** (`meme-battle`), **Serbu Komentar** (`serbu-komentar`), **Lari Kilat** (`lari-kilat`), dan **Arena Neon** (`arena-neon`). `themes/template` dan `themes/template-3d` hanya kerangka untuk membuat tema baru dan tidak muncul di dashboard.
 
 ### Serbu Komentar
 
 Arena autopilot di `themes/serbu-komentar/`. Komentar penonton turun sebagai gelembung, gift Rose, Finger Heart, dan hadiah besar menjadi bos dengan HP. Empat karakter (Kapten, Penembak, Perisai, Dokter) menembak otomatis; musuh yang lolos mengurangi perisai, perisai habis mengakhiri gelombang, gelombang selesai 45 detik memberi bonus. State ada di server (`src/core/serbu-komentar.js`), overlay menggambar sambil menjalankan dua host, dan panel host di `/panel` menampilkan status gelombang, skor, perisai, peringkat, serta pengaturan suara yang sama. Konfigurasi arena ada di `content/arena.json`.
+
+### Lari Kilat
+
+Endless runner 3 jalur di `themes/lari-kilat/`. Komentar penonton menjatuhkan koin bernama yang otomatis dikumpulkan pelari; Rose memberi perisai 14 detik, Finger Heart memberi magnet 14 detik, hadiah besar memberi turbo (skor dua kali lipat). Rintangan lompat dan geser dihindari autopilot; semua jalur tertutup tanpa perisai berarti tabrakan dan larian berakhir. Satu larian 45 detik lalu kartu hasil 6 detik dan larian baru. State ada di server (`src/core/lari-kilat.js`), latar kota paralaks dan pelari digambar dengan canvas 2D, SFX dan musik dari `assets/sfx` dan `assets/music`. Konfigurasi di `content/lari.json`.
+
+### Arena Neon
+
+Arena lingkaran neon di `themes/arena-neon/`. Inti di tengah punya 100 tenaga dan dijaga empat penjaga yang mengorbit sambil menembak. Komentar menjadi musuh poligon neon dari tepi, gift Rose/Finger Heart/hadiah besar menjadi bos dengan HP dan hadiah poin lebih besar. Musuh atau bos yang mencapai inti mengurangi tenaganya; inti habis mengakhiri gelombang. Gelombang 40 detik, istirahat 5 detik. State ada di server (`src/core/arena-neon.js`), efek slow motion, getaran, dan partikel ada di overlay. Konfigurasi di `content/neon.json`.
+
+### Suara, SFX, dan host hidup
+
+- TTS diputar lewat `public/sdk/voice-fx.js`: filter hangat dan kompresor Web Audio, preset laki-laki dan perempuan terpisah, mengecilkan musik saat host bicara. Kalimat panjang dipecah server menjadi maksimal 3 frasa pendek dengan jeda alami.
+- SFX dan musik bawaan ada di `themes/<id>/assets/sfx` dan `assets/music` (dibuat dengan `node tools/make-audio.mjs`), diputar `public/sdk/audio.js` lewat Web Audio dengan cooldown dan batas suara bersamaan.
+- Host tetap memakai gambar yang ada, ditambah lapisan wajah hidup (kedip, mulut mengikuti suara, pandangan) dan gestur per momen dari `public/sdk/host-life.js`.
+- Panel host keempat game punya pengaturan `voiceFx` dan `voiceSoftness` (0-100) di bagian Pengaturan LIVE.
 
 Setiap game bisa punya `host.html` sendiri. `/panel` menampilkan panel host game yang sedang aktif; dashboard `/games` tetap dipakai untuk berpindah game.
 

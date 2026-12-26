@@ -13,6 +13,7 @@
   const vol = { music: 0.3, sfx: 0.6, voice: 0.9 };
   let soundsCfg = {};
 
+  let loadingSfx = false, musicStarting = false;
   function init() {
     if (ctx) return ctx;
     ctx = Live.audio();
@@ -26,8 +27,8 @@
     sfxBus = ctx.createGain(); sfxBus.connect(master);
     voiceBus = ctx.createGain(); voiceBus.connect(master);
     apply();
-    loadSfx();
-    startMusic();
+    if (!sfxList.length && !buffers.size && !loadingSfx) loadSfx();
+    if (!musicEl && !playlist.length && !musicStarting) startMusic();
     return ctx;
   }
 
@@ -49,11 +50,14 @@
   const listDir = async (dir) => { try { return (await (await fetch(`/api/theme-files?dir=${dir}`)).json()).files || []; } catch { return []; } };
 
   async function loadSfx() {
-    sfxList = (await listDir('sfx')).filter((f) => /\.(mp3|ogg|wav|m4a)$/i.test(f));
-    for (const f of sfxList) {
-      try { buffers.set(f.replace(/\.[^.]+$/, '').toLowerCase(), await ctx.decodeAudioData(await (await fetch('assets/sfx/' + encodeURIComponent(f))).arrayBuffer())); }
-      catch (e) { console.warn('[Kit.audio] gagal membaca', f, e); }
-    }
+    loadingSfx = true;
+    try {
+      sfxList = (await listDir('sfx')).filter((f) => /\.(mp3|ogg|wav|m4a)$/i.test(f));
+      for (const f of sfxList) {
+        try { buffers.set(f.replace(/\.[^.]+$/, '').toLowerCase(), await ctx.decodeAudioData(await (await fetch('assets/sfx/' + encodeURIComponent(f))).arrayBuffer())); }
+        catch (e) { console.warn('[Kit.audio] gagal membaca', f, e); }
+      }
+    } finally { loadingSfx = false; }
   }
 
   /** Play a sound effect by file name (without extension). Silent if the file is missing. */
@@ -71,23 +75,38 @@
     lastAt.set(key, now); recent.push(now);
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = buf;
-    src.playbackRate.value = (o.rate ?? 1) * (cfg.vary ? 1 + (Math.random() - 0.5) * cfg.vary : 1);
-    g.gain.value = (o.volume ?? 1) * (cfg.volume ?? 1);
+    const rate = (o.rate ?? 1) * (cfg.vary ? 1 + (Math.random() - 0.5) * cfg.vary : 1);
+    src.playbackRate.value = rate;
+    const peak = (o.volume ?? 1) * (cfg.volume ?? 1);
+    const startAt = ctx.currentTime + 0.002;
+    if (o.fade) {
+      g.gain.setValueAtTime(0.0001, startAt);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), startAt + Math.min(0.2, o.fade));
+    } else g.gain.value = peak;
     src.connect(g); g.connect(sfxBus);
-    src.start(Math.ceil(ctx.currentTime / 0.1) * 0.1); // snap to a 100ms grid for even timing
+    src.start(startAt);
     if (cfg.duck) duckMusic(cfg.duck, Math.min(6, buf.duration));
     return true;
+  }
+  /** Stop and restart the background playlist (used when switching tracks or muting). */
+  function music(on = true) {
+    if (!ctx) return;
+    if (on) { if (musicEl) musicEl.play().catch(() => {}); }
+    else if (musicEl) musicEl.pause();
   }
 
   // ---------- Background music ----------
   let musicEl = null, playlist = [], idx = 0;
   async function startMusic() {
-    playlist = (await listDir('music')).filter((f) => /\.(mp3|ogg|wav|m4a)$/i.test(f));
-    if (!playlist.length) return;
-    musicEl = new Audio();
-    musicEl.onended = () => { idx = (idx + 1) % playlist.length; playTrack(); };
-    ctx.createMediaElementSource(musicEl).connect(musicBus);
-    playTrack();
+    musicStarting = true;
+    try {
+      playlist = (await listDir('music')).filter((f) => /\.(mp3|ogg|wav|m4a)$/i.test(f));
+      if (!playlist.length) return;
+      musicEl = new Audio();
+      musicEl.onended = () => { idx = (idx + 1) % playlist.length; playTrack(); };
+      ctx.createMediaElementSource(musicEl).connect(musicBus);
+      playTrack();
+    } finally { musicStarting = false; }
   }
   function playTrack() { musicEl.src = 'assets/music/' + encodeURIComponent(playlist[idx]); musicEl.play().catch(() => {}); }
 
@@ -119,9 +138,9 @@
     vol.sfx = (settings.sfxVolume ?? 60) / 100;
     vol.voice = (settings.voiceVolume ?? 90) / 100;
     soundsCfg = Object.fromEntries(Object.entries(sounds || {}).map(([k, v]) => [k.toLowerCase(), v]));
-    if (init()) apply();
+    if (ctx) apply();
   }
 
   window.Kit = window.Kit || {};
-  window.Kit.audio = { init, sfx, voice, configure, duckMusic, has: (n) => buffers.has(String(n).toLowerCase()), get list() { return sfxList; } };
+  window.Kit.audio = { init, sfx, music, voice, configure, duckMusic, has: (n) => buffers.has(String(n).toLowerCase()), get list() { return sfxList; } };
 })();

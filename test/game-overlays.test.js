@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const IDS = ['meme-battle', 'serbu-komentar', 'lari-kilat', 'arena-neon'];
+const SHARED = fs.readFileSync(path.join(ROOT, 'public/sdk/game-overlay.css'), 'utf8');
 
 for (const id of IDS) {
   test(`${id}: overlay wires VoiceFX, HostLife, Kit.audio and live settings`, () => {
@@ -24,7 +25,8 @@ for (const id of IDS) {
   test(`${id}: overlay has ?safe zones, canvas label, hidden-tab pause and capped DPR`, () => {
     const js = fs.readFileSync(path.join(ROOT, 'themes', id, 'overlay.js'), 'utf8');
     const html = fs.readFileSync(path.join(ROOT, 'themes', id, 'index.html'), 'utf8');
-    const css = fs.readFileSync(path.join(ROOT, 'themes', id, 'overlay.css'), 'utf8');
+    const own = fs.readFileSync(path.join(ROOT, 'themes', id, 'overlay.css'), 'utf8');
+    const css = id === 'meme-battle' ? own : own + '\n' + SHARED;
     assert.ok(js.includes("has('safe')"), `${id} missing ?safe`);
     assert.match(css, /\.safe-zone\b/);
     assert.ok(js.includes('document.hidden') && js.includes('cancelAnimationFrame'), `${id} loop pauses when hidden`);

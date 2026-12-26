@@ -27,11 +27,18 @@ html, body { margin: 0; height: 100%; background: #0B0910; overflow: hidden; fon
 /* ---------- Arena panel ---------- */
 .arena-panel {
   position: absolute; display: flex; flex-direction: column;
-  border: 5px solid var(--paper); border-radius: 24px; overflow: hidden;
-  background: linear-gradient(180deg, #120F1A 0%, #201A2C 70%, #2A2138 100%);
-  box-shadow: 8px 8px 0 rgba(0, 0, 0, .5);
+  border: 6px solid var(--paper); border-radius: 26px; overflow: hidden;
+  background: linear-gradient(180deg, #100C18 0%, #1A1428 70%, #241B36 100%);
+  box-shadow: 10px 10px 0 rgba(0, 0, 0, .55), 0 0 0 3px var(--ink);
 }
-.arena-hud { display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: rgba(23, 19, 31, .86); border-bottom: 4px solid var(--paper); flex: none; }
+.arena-panel::before, .arena-panel::after { content: ''; position: absolute; z-index: 9; top: 10px; width: 12px; height: 12px; border-radius: 50%; background: var(--gold); border: 3px solid var(--ink); box-shadow: 0 0 0 2px var(--paper); pointer-events: none; }
+.arena-panel::before { left: 10px; }
+.arena-panel::after { right: 10px; }
+.arena-hud { display: flex; align-items: center; gap: 10px; padding: 14px 22px 12px 30px; background: linear-gradient(180deg, var(--ink-2) 0%, var(--ink) 100%); border-bottom: 4px solid var(--paper); flex: none; }
+.wave-progress { height: 10px; flex: none; background: var(--ink); border-bottom: 4px solid var(--ink); overflow: hidden; }
+.wave-progress i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, var(--teal) 0%, #6BE0D0 100%); transition: width .2s linear; }
+.wave-progress i.urgent { background: linear-gradient(90deg, var(--accent) 0%, var(--gold) 100%); }
+#stage[data-phase="rest"] .wave-progress i { background: var(--gold); }
 .chip { display: inline-flex; align-items: center; gap: 8px; font-family: var(--display); font-size: 22px; font-weight: 800; color: var(--paper); background: var(--ink-2); border: 3px solid var(--paper); border-radius: 10px; padding: 4px 12px; line-height: 1.1; white-space: nowrap; }
 .chip b { color: var(--accent); font-size: 28px; }
 .chip.wave b { color: var(--gold); }
@@ -48,7 +55,8 @@ html, body { margin: 0; height: 100%; background: #0B0910; overflow: hidden; fon
 .wave-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 .wave-banner.bad { background: var(--ink); color: var(--accent); border-color: var(--accent); }
 .wave-banner.good { background: var(--teal); color: var(--ink); }
-.feed-line { position: absolute; left: 10px; right: 10px; bottom: 10px; height: 40px; display: flex; align-items: center; justify-content: center; text-align: center; font-family: var(--display); font-size: 19px; font-weight: 700; color: var(--paper); background: rgba(23, 19, 31, .82); border: 2px solid rgba(244, 232, 215, .5); border-radius: 10px; padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.feed-line { position: absolute; left: 12px; right: 12px; bottom: 12px; height: 44px; display: flex; align-items: center; justify-content: center; text-align: center; font-family: var(--display); font-size: 20px; font-weight: 800; color: var(--paper); background: linear-gradient(180deg, rgba(43, 36, 56, .94), rgba(23, 19, 31, .94)); border: 3px solid var(--gold); border-radius: 12px; box-shadow: 4px 4px 0 rgba(0, 0, 0, .55); padding: 0 16px 0 44px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.feed-line::before { content: 'LIVE'; position: absolute; left: 0; top: 0; bottom: 0; display: flex; align-items: center; padding: 0 9px; background: var(--accent); color: var(--ink); font-family: var(--display); font-size: 20px; font-weight: 800; letter-spacing: .02em; border-right: 3px solid var(--gold); }
 
 /* ---------- Hosts ---------- */
 .host { position: absolute; z-index: 6; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 10px; }

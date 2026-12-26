@@ -1,7 +1,7 @@
 {
-  "name": "tiktok-live-kit",
+  "name": "meme-battle",
   "version": "1.0.1",
-  "description": "Shared framework for interactive TikTok LIVE games: TikFinity or direct source, gift rules, crowds, effects, text-to-speech, swappable themes.",
+  "description": "Meme Battle: game voting meme autopilot untuk TikTok LIVE di atas TikTok Live Kit",
   "type": "module",
   "private": true,
   "scripts": {

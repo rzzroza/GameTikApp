@@ -108,6 +108,7 @@ export function createMemeBattle({ situations, cards, config, now = Date.now, se
       usedGifts: { ...st.usedGifts },
       gifts: Object.fromEntries(Object.entries(cfg.gifts).map(([k, g]) => [k, { label: g.label || k, names: g.names || [], ids: g.ids || [], used: Boolean(st.usedGifts[k]) }])),
       needCards, maxCards, phaseEndsAt: st.phaseEndsAt, now: now(),
+      timings: { prepMs: cfg.prepMs, voteMs: cfg.voteMs, resultMs: cfg.resultMs, rankingMs: cfg.rankingMs },
       lastResult: st.lastResult && { ...st.lastResult },
       lastRanking: ranking(),
       scores: scores(),

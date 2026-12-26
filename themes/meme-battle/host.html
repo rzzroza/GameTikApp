@@ -3,10 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Meme Battle — Panel Host</title>
+<title>Meme Battle · Panel Host</title>
+<link rel="icon" href="data:,">
 <style>
   :root { color-scheme: dark; --bg:#0b1020; --panel:#151c33; --line:#2a3558; --text:#f1f5ff; --muted:#94a3b8; --accent:#ffd166; --ok:#34d399; --warn:#fb7185; --btn:#2b3a66; }
   * { box-sizing: border-box; }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
   body { margin:0; background:radial-gradient(1200px 600px at 50% -10%, #1d2a52, var(--bg)); color:var(--text); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
   header { padding:18px 20px 8px; text-align:center; }
   h1 { margin:0; font-size: clamp(24px, 5vw, 36px); letter-spacing:.5px; }
@@ -62,6 +64,7 @@
     <section>
       <h2>Koneksi TikTok LIVE</h2>
       <div class="row">
+        <label for="username" class="sr">Username TikTok</label>
         <input id="username" placeholder="Username TikTok (tanpa @)" autocomplete="off" spellcheck="false">
         <button class="primary" id="connect">Sambung</button>
         <button class="ghost" id="disconnect">Putus</button>
@@ -133,7 +136,7 @@ function render() {
   if (!game) { $('phase').textContent = 'Game tidak aktif'; $('meta').textContent = 'Pastikan theme meme-battle punya content/game.json.'; return; }
   $('phase').textContent = `${PHASE[game.phase] || game.phase} · Ronde ${game.round}/${game.rounds}`;
   const left = game.phaseEndsAt ? Math.max(0, Math.ceil((game.phaseEndsAt - Date.now()) / 1000)) : null;
-  const status = game.phase === 'vote' ? `Vote: ${game.totalVotes} suara dari ${game.voterCount} orang` : game.phase === 'result' ? (game.lastResult?.noVotes ? 'Tidak ada suara ronde ini.' : `Menang: ${(game.lastResult?.cards || []).filter(c => c.winner).map(c => c.text).join(' & ')}`) : game.phase === 'ranking' ? 'Match selesai — peringkat ditampilkan.' : 'Siapkan komentar penonton…';
+  const status = game.phase === 'vote' ? `Vote: ${game.totalVotes} suara dari ${game.voterCount} orang` : game.phase === 'result' ? (game.lastResult?.noVotes ? 'Tidak ada suara ronde ini.' : `Menang: ${(game.lastResult?.cards || []).filter(c => c.winner).map(c => c.text).join(' & ')}`) : game.phase === 'ranking' ? 'Match selesai, peringkat ditampilkan.' : 'Siapkan komentar penonton…';
   $('meta').textContent = `Match #${game.matchNo}${left != null ? ` · ${left} dtk` : ''} · ${status}`;
   $('cards').replaceChildren(...(game.cards || []).map((c, i) => {
     const d = document.createElement('div');

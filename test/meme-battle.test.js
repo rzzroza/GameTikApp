@@ -206,6 +206,7 @@ test('content files: 20 situations, 20 cards, config with timings and gift mappi
   assert.equal(c.config.roundsPerMatch, 3);
   assert.equal(c.config.gifts.shuffle.effect, 'shuffle');
   assert.equal(c.config.gifts.extraCard.effect, 'extraCard');
+  assert.deepEqual(c.config.gifts.shuffle.ids, ['5655']);
 });
 
 test('rose at the last second cancels the old timer and gives a full new 20s vote; gift during result is ignored', () => {

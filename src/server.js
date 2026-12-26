@@ -333,12 +333,11 @@ const CONTROL = {
   },
   gameTest(m) {
     if (!game) return;
-    const tag = Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
     const cards = game.state().cards;
     if (m.kind === 'votes') {
       const n = Math.max(1, Math.min(30, Number(m.n) || 5));
       for (let i = 0; i < n; i++) {
-        const user = { id: `tes-${tag}-${i}`, uniqueId: `tes-${tag}-${i}`, name: `Penonton Tes ${i + 1}`, avatar: '' };
+        const user = { id: `tes-${i}`, uniqueId: `tes-${i}`, name: `Penonton Tes ${i + 1}`, avatar: '' };
         engine.ingest({ kind: 'chat', user, text: String((i % Math.max(1, cards.length)) + 1) }, { simulated: true });
       }
       return;
@@ -348,7 +347,7 @@ const CONTROL = {
       const gift = isRose
         ? { id: '5655', name: 'Rose', unitCoins: 1, streakable: false, repeatCount: 1, repeatEnd: true, groupId: '', image: '' }
         : { id: '5487', name: 'Finger Heart', unitCoins: 5, streakable: false, repeatCount: 1, repeatEnd: true, groupId: '', image: '' };
-      const user = { id: `tes-gift-${tag}`, uniqueId: `tes-gift-${tag}`, name: `Pengirim ${isRose ? 'Rose' : 'Finger Heart'}`, avatar: '' };
+      const user = { id: `tes-gift-${isRose ? 'rose' : 'heart'}`, uniqueId: `tes-gift-${isRose ? 'rose' : 'heart'}`, name: `Pengirim ${isRose ? 'Rose' : 'Finger Heart'}`, avatar: '' };
       engine.ingest({ kind: 'gift', user, gift }, { simulated: true });
     }
   },

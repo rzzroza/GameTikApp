@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Meme Battle · Layar Game</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="overlay.css">
+</head>
+<body>
+<div id="stage">
+  <div class="bg-glow a"></div>
+  <div class="bg-glow b"></div>
+  <div class="dots"></div>
+
+  <header class="top">
+    <div class="brand">
+      <span class="logo">🎭</span>
+      <div>
+        <div class="title">MEME <span>BATTLE</span></div>
+        <div class="tagline" id="roundTag">Ronde 1 · Match 1</div>
+      </div>
+    </div>
+    <div class="score-pill" id="scorePill">0 poin</div>
+  </header>
+
+  <main class="board">
+    <section class="situation card-panel" aria-live="polite">
+      <div class="label">Situasi lucu</div>
+      <p id="situation">Menyiapkan situasi…</p>
+    </section>
+
+    <div class="phase-bar">
+      <div class="phase" id="phase">Persiapan</div>
+      <div class="timer" id="timer" aria-label="Sisa waktu">20</div>
+    </div>
+    <div class="progress"><div class="fill" id="progressFill"></div></div>
+
+    <section class="cards" id="cards" aria-live="polite"></section>
+
+    <section class="result card-panel" id="resultPanel" hidden aria-live="polite">
+      <div class="label">Hasil ronde</div>
+      <div class="result-title" id="resultTitle"></div>
+      <div class="result-sub" id="resultSub"></div>
+    </section>
+
+    <section class="ranking card-panel" id="rankingPanel" hidden aria-live="polite">
+      <div class="label">🏆 Peringkat match</div>
+      <ol id="rankingList"></ol>
+    </section>
+  </main>
+
+  <footer class="hint" id="hint">Ketik 1–4 di komentar untuk vote!</footer>
+  <div class="gift-banner" id="giftBanner" aria-live="polite"></div>
+
+  <button class="start-overlay" id="startBtn">▶ Layar penuh &amp; suara</button>
+</div>
+<script src="/sdk/live-sdk.js"></script>
+<script src="overlay.js"></script>
+</body>
+</html>

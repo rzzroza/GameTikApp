@@ -1,157 +1,201 @@
-<div align="right">
+# Meme Battle
 
-[![English](https://img.shields.io/badge/English-selected-1f6feb)](README.md)
-[![Tiếng Việt](https://img.shields.io/badge/Ti%E1%BA%BFng%20Vi%E1%BB%87t-%C4%91%E1%BB%8Dc%20b%E1%BA%A3n%20ti%E1%BA%BFng%20Vi%E1%BB%87t-da3633)](README.vi.md)
+Game voting meme autopilot untuk TikTok LIVE. Penonton membaca satu situasi lucu, memilih satu dari 4 kartu lewat komentar `1`–`4` (atau `5` setelah kartu kelima masuk), lalu pemilih kartu terbanyak dapat poin. Tiga ronde menjadi satu match, lalu peringkat tampil dan match baru mulai sendiri.
 
-</div>
+Semua teks game, panel host, dan panduan ini berbahasa Indonesia. Dibangun di atas [TikTok Live Kit](https://github.com/duycuf/tiktok-live-kit).
 
-# TikTok Live Kit
+## Isi repo
 
-A shared framework for building **interactive games / overlays for TikTok LIVE**. When viewers join, comment, tap likes or send gifts, characters and effects on screen react.
-
-The core is written once. Each topic (café, dance floor, fishing pond…) is a **theme** dropped into `themes/` and switched live from the control panel.
-
-The kit ships no ready-made themes, only the blank `themes/template` (2D) and `themes/template-3d` (3D, Three.js) to copy for your own topic. A theme's look comes from the assets you prepare (background, characters, GIFs, video, music).
-
-| Doc | Contents |
+| Path | Isi |
 |---|---|
-| [docs/IDEA.md](docs/IDEA.md) | Your theme idea: the questions to answer before building (space, viewers, gifts, chat, voice, assets) |
-| [docs/THEME.md](docs/THEME.md) | Building a theme: structure, `scene.json`, `theme.json`, actions, voice, `theme.js` |
-| [docs/ASSETS-GUIDE.md](docs/ASSETS-GUIDE.md) | Where the beauty comes from: background, character sheet, effects, sound with AI image tools, processing tools |
-| [docs/GO-LIVE.md](docs/GO-LIVE.md) | Going live: LIVE Studio / OBS, TikFinity, pre-stream checks, common problems |
-| [AGENTS.md](AGENTS.md) | For AI coding agents (Claude Code, Codex, Gemini…): repo map, commands, rules |
-| [CHANGELOG.md](CHANGELOG.md) | Changes |
+| `themes/meme-battle/index.html`, `overlay.css`, `overlay.js` | Layar game `/overlay` (kanvas 1080×1920) |
+| `themes/meme-battle/host.html` | Panel host `/` |
+| `themes/meme-battle/content/situations.json` | 20 situasi lucu |
+| `themes/meme-battle/content/cards.json` | 20 kartu placeholder (emoji, teks, warna) |
+| `themes/meme-battle/content/game.json` | Durasi fase, jumlah ronde, pemetaan gift |
+| `themes/meme-battle/theme.json` | Setelan theme untuk kit (suara `id-ID-GadisNeural`, aturan gift) |
+| `src/core/meme-battle.js` | Aturan game + autopilot (state di server) |
+| `src/server.js` | HTTP/WebSocket, koneksi TikTok LIVE, rute `/` dan `/overlay` |
+| `test/meme-battle.test.js`, `test/meme-battle-server.test.js` | Tes aturan game dan tes server |
 
-## Make your theme
+## Aturan main
 
-1. **Idea first.** Read [docs/IDEA.md](docs/IDEA.md): what the space is, who viewers become, what each gift does, chat commands, voice lines, which assets you have. You can leave it blank and let the AI ask.
-2. **Build it with AI.** Open the kit folder in Claude Code / Codex / Cursor and say: *"Read AGENTS.md and interview me with docs/IDEA.md to make a new theme."* The agent asks a few questions at a time, sums your answers up as a one-page plan, and only starts once you agree.
-3. **Try it.** Pick the new theme in the control panel, use the **Test** tab (*Thử nghiệm*), then go live ([docs/GO-LIVE.md](docs/GO-LIVE.md)).
+- Satu match = **3 ronde**. Tiap ronde: **persiapan 3 dtk → vote 20 dtk → hasil 5 dtk**. Setelah ronde ke-3 tampil **peringkat 12 dtk**, lalu **match baru** otomatis.
+- Tiap ronde: 1 situasi + 4 kartu.
+- Vote: komentar angka saja (`1`–`4`, atau `5` bila kartu kelima sudah ada). **Satu suara per orang per ronde**, suara pertama yang dipakai. Vote di luar fase vote diabaikan.
+- Kartu dengan suara terbanyak menang. Tiap pemilih kartu pemenang dapat **1 poin**. Bila seri, semua kartu dengan suara terbanyak menang dan pemilihnya tetap dapat 1 poin. Tanpa suara, tanpa poin.
+- Peringkat: poin terbanyak. Poin sama = peringkat sama.
+- **Gift** (hanya berlaku saat fase vote, maksimal 1 kali per ronde per jenis; pengirim tidak dapat poin):
+  - 🌹 **Rose** (id `5655`, nama `rose`/`mawar`): ganti seluruh kartu dengan 4 kartu baru, kosongkan vote, dan mulai vote 20 detik lagi.
+  - 🫰 **Finger Heart** (id `5487`, nama `finger heart`/`fingerheart`/`jari hati`): tambah kartu ke-5. Vote dan timer tidak direset, jadi penonton yang sudah vote tidak bisa vote lagi di ronde itu.
+- Tidak ada taruhan atau mekanik judi.
 
-While the kit runs the blank template, the control panel shows these steps with the prompt ready to copy.
+## Menjalankan
 
-### Keeping a theme in its own repo
+Butuh Node.js 20 atau lebih baru.
 
-Each live channel can be a separate repo holding only its theme and data, running the kit's server with three environment variables:
+```bash
+pnpm install        # atau: npm install
+pnpm start          # server di http://localhost:3939
+pnpm test           # tes aturan game + tes server
+```
 
-| Variable | Meaning |
+Buka:
+
+- `http://localhost:3939/` → panel host
+- `http://localhost:3939/overlay` → layar game (bisa dibuka dari perangkat lain di jaringan yang sama bila `allowLan: true` di `config.json` atau `host` diisi alamat LAN)
+
+Game langsung berjalan autopilot walau username TikTok belum diisi. Untuk menerima komentar dan gift sungguhan, isi username TikTok di panel host lalu klik **Sambung**.
+
+## Live dari HP tanpa OBS, PC, atau stream key
+
+Halaman web tidak bisa menyiarkan video ke TikTok. Yang dipakai adalah fitur **bagikan layar / Mobile gaming** di aplikasi TikTok, jadi HP menjadi kamera sekaligus sumber gambar game.
+
+```text
+VPS kecil + HTTPS  ──  server game (Node) + konektor langsung TikTok
+        │
+        ▼
+HP: buka /overlay di browser, tekan "Layar penuh & suara"
+HP: buka TikTok → LIVE → Mobile gaming / Bagikan layar → mulai live
+        │
+        ▼
+TikTok menyiarkan layar HP → penonton melihat game dan ikut vote
+```
+
+Langkah singkat:
+
+1. Jalankan server di tempat yang bisa diakses HP. Untuk tanpa PC, pakai VPS kecil dengan domain HTTPS (contoh di bawah). Tanpa HTTPS, browser HP tetap bisa membuka lewat IP, tetapi WebSocket aman hanya tersedia di HTTPS.
+2. Di HP, buka `https://domainmu/` untuk mengisi username TikTok (cukup sekali, tersimpan di `data/settings.json`), lalu buka `https://domainmu/overlay`.
+3. Tekan tombol **▶ Layar penuh & suara**. Browser HP butuh satu sentuhan ini untuk mengizinkan audio; layar juga dijaga tetap menyala.
+4. Buka aplikasi TikTok → **LIVE** → pilih **Mobile gaming** atau **Bagikan layar** (portrait) → mulai live → kembali ke browser game. Siaran menampilkan layar game.
+5. Selesai live, tekan **Putus** di panel host bila perlu.
+
+Hal yang perlu diketahui:
+
+- Opsi **Mobile gaming / Bagikan layar** tidak tersedia di semua akun atau region; cek dulu di aplikasi TikTok.
+- Di Android, izinkan perekaman layar dan jendela melayang. Di iPhone, pilih TikTok di panel siaran layar.
+- Konektor langsung (`tiktok-live-connector`) tidak resmi dan bisa berubah atau kena batas laju. Username cukup diisi sekali; server menyambung ulang otomatis.
+- Audio TTS diputar dari browser. Belum tentu ikut terekam saat bagikan layar; bila tidak terdengar, host bisa bicara langsung atau pakai speaker luar.
+- Jika tidak punya VPS, server juga bisa dijalankan di HP Android lewat Termux (`pkg install nodejs`, lalu `pnpm install && pnpm start`), tetapi lebih rapuh dan tidak jalan di iPhone.
+
+### Contoh HTTPS di VPS
+
+Pakai Caddy sebagai reverse proxy (WebSocket otomatis didukung):
+
+```text
+domainmu.example.com {
+    reverse_proxy 127.0.0.1:3939
+}
+```
+
+Jalankan server dengan forever/PM2/systemd, lalu arahkan domain ke IP VPS. Server mendengar di `127.0.0.1:3939` secara default; biarkan di belakang Caddy. Bila Caddy di mesin yang sama, tidak perlu `allowLan`.
+
+## Autopilot dan state di server
+
+- Semua state game (situasi, kartu, vote, poin, sisa waktu, gift terpakai) disimpan di server dan dikirim lewat WebSocket.
+- Overlay yang reload atau dibuka terlambat langsung memuat state terkini dari `init`, jadi ronde tidak hilang dan beberapa layar menampilkan hal yang sama.
+- Panel host tidak wajib dibuka. Isinya hanya koneksi TikTok, status ronde, tombol **Match baru**, **Lewati fase**, **Buka overlay**, dan alat tes.
+- Alat tes di panel host: **Tes 5 vote**, **Tes Rose**, **Tes Finger Heart**. Tes masuk lewat pipeline yang sama dengan penonton sungguhan dan hanya aktif di fase vote.
+- Bila server mati lalu dinyalakan lagi, match dimulai dari awal.
+
+## Mengganti konten
+
+Semua konten ada di `themes/meme-battle/content/` dan langsung dipakai saat server dijalankan ulang.
+
+### Situasi (`situations.json`)
+
+Array objek `{ "id": "...", "text": "..." }`. Isi 20 atau lebih; situasi dipilih acak dan tidak mengulang situasi ronde sebelumnya.
+
+### Kartu (`cards.json`)
+
+Array objek:
+
+```json
+{ "id": "c01", "emoji": "🙈", "text": "Tutup mata, pura-pura nggak lihat", "color": "#f97316" }
+```
+
+- `id` unik dan tidak dipakai ulang untuk kartu berbeda.
+- `emoji` bisa diganti gambar? Saat ini overlay menampilkan kartu sebagai teks emoji + teks di atas warna `color`. Untuk mengganti emoji dengan gambar, ubah `overlay.js` di bagian `renderCards`.
+- Sediakan minimal 4 kartu; disarankan jauh lebih banyak agar kombinasi tidak cepat berulang. Kartu diacak tiap ronde dan tidak mengulang kartu yang sedang tampil saat Rose mengganti kartu.
+
+### Durasi dan gift (`game.json`)
+
+```json
+{
+  "prepMs": 3000,
+  "voteMs": 20000,
+  "resultMs": 5000,
+  "rankingMs": 12000,
+  "rounds": 3,
+  "cardsPerRound": 4,
+  "extraCards": 1,
+  "gifts": {
+    "shuffle": { "names": ["rose", "mawar"], "ids": ["5655"], "label": "Rose" },
+    "extraCard": { "names": ["finger heart", "fingerheart", "jari hati"], "ids": ["5487"], "label": "Finger Heart" }
+  }
+}
+```
+
+- Gift dikenali dari **id** atau **nama** (huruf kecil, spasi dirapikan). Untuk gift lain di TikTok Live, ganti `ids`/`names` sesuai gift yang diinginkan; `label` dipakai di banner dan suara.
+- Kunci effect hanya `shuffle` (ganti kartu + ulang vote) dan `extraCard` (tambah kartu). Jumlah kartu tambahan diatur `extraCards`.
+- `theme.json` juga mencantumkan aturan gift untuk kit (efek visual kecil); mengubah `game.json` sudah cukup untuk aturan game.
+
+### Suara dan teks
+
+- Suara hanya memakai voice Indonesia: `id-ID-GadisNeural` (default) dan `id-ID-ArdiNeural`, diatur di `theme.json` bagian `voice.voice`.
+- TTS memakai layanan baca Microsoft Edge (butuh internet). Di Windows, bila `voice.fallback` diisi `"local"`, sistem memakai suara Indonesia bawaan Windows saat layanan gagal. Jika tidak ada suara `id-ID` terpasang, TTS lokal tidak berbunyi.
+- Kalimat yang diucapkan game berasal dari `src/core/meme-battle.js`: pengumuman ronde, hasil, peringkat, dan gift. Ubah di sana bila perlu.
+
+## Tampilan dan fullscreen
+
+- Kanvas game 1080×1920 diskalakan memenuhi layar. Di HP portrait, layar terisi penuh; di desktop atau landscape, game tampil 9:16 di tengah dengan sisi gelap.
+- Teks dan panel utama dijaga di dalam area aman dan tidak menutupi situasi/kartu.
+- **▶ Layar penuh & suara** meminta fullscreen, membuka izin audio, dan mengaktifkan wake lock (layar tetap menyala selama didukung browser).
+- Di OBS atau browser desktop, audio biasanya tidak diblokir walau tombol belum ditekan.
+
+## Konfigurasi
+
+`config.json`:
+
+```json
+{
+  "host": "127.0.0.1",
+  "port": 3939,
+  "theme": "meme-battle",
+  "provider": "connector",
+  "tiktokUsername": "",
+  "autoConnect": true,
+  "signApiKey": "",
+  "allowLan": false
+}
+```
+
+- `tiktokUsername` kosong = game tetap autopilot tetapi tidak menerima event TikTok. Diisi lewat panel host atau langsung di sini.
+- `provider: "connector"` memakai konektor langsung. Bila koneksi langsung kena batas laju, isi `signApiKey` (key gratis Euler Stream) atau variabel lingkungan `EULER_API_KEY`; tanpa key pun tetap jalan.
+- `allowLan: true` hanya untuk jaringan lokal tepercaya.
+
+## Tes
+
+```bash
+pnpm test
+```
+
+- `test/meme-battle.test.js`: fase autopilot, vote (duplikat, nomor salah, di luar fase), pemenang/seri/tanpa suara, poin, peringkat, Rose (kartu baru, vote reset, timer baru, sekali per ronde, detik terakhir), Finger Heart (kartu ke-5, timer tidak reset), urutan Rose + Finger Heart, kustomisasi gift, dan isi file konten.
+- `test/meme-battle-server.test.js`: server autopilot dijalankan, panel host `/`, redirect `/control/` → `/`, `/overlay` → theme, event vote/Rose/Finger Heart lewat pipeline, dan overlay baru yang memuat state dari server.
+- `test/tts.test.js`: hanya suara `id-ID-*` yang diizinkan.
+
+## Troubleshooting
+
+| Masalah | Periksa |
 |---|---|
-| `KIT_THEMES_DIR` | Folder with your themes (takes precedence over the kit's `themes/`) |
-| `KIT_DATA_DIR` | Where edited rules, live sessions and voice files are stored (default: the kit's `data/`) |
-| `KIT_CONFIG` | Config file overriding the kit's `config.json` (e.g. `{"theme": "my-theme"}`) |
+| Panel host bilang "Belum tersambung" | Isi username TikTok (tanpa @), klik **Sambung**, lihat pesan di bagian Aktivitas. Pastikan akun sedang live. |
+| Vote tidak masuk | Pastikan fase vote sedang berjalan (timer 20 dtk tampil), komentar hanya angka `1`–`5`, dan penonton belum vote di ronde itu. |
+| Rose/Finger Heart tidak berefek | Hanya berlaku saat fase vote dan sekali per jenis per ronde. Nama/id gift harus cocok dengan `content/game.json`. |
+| Suara tidak keluar di HP | Tekan **▶ Layar penuh & suara** sekali; pastikan volume media HP naik dan server punya akses internet untuk TTS. |
+| Layar terpotong di desktop | Game memang 9:16; gunakan layar portrait atau jendela sempit. |
+| Kartu tampak kecil di layar pendek | Perkecil teks kartu di `content/cards.json` agar muat dalam 2–3 baris. |
+| `403 Forbidden host` | Buka lewat `localhost`/`127.0.0.1`, atau isi `allowLan: true` untuk LAN, atau akses lewat domain HTTPS di belakang reverse proxy. |
 
-```bat
-set KIT_THEMES_DIR=%~dp0themes
-set KIT_DATA_DIR=%~dp0data
-set KIT_CONFIG=%~dp0config.json
-node ..\tiktok-live-kit\src\server.js
-```
+## Kredit
 
-## Live setup
-
-```
-TikTok LIVE ──> TikFinity Desktop ──ws://127.0.0.1:21213──┐
-          └──> (fallback) direct connection ───────────────┤
-                                                           ▼
-                                    Core (Node, port 3939)
-                                    dedupe · combos · gift rules · leaderboard · titles · goals
-                                                           │ WebSocket
-                         ┌─────────────────────────────────┴───────────────┐
-                Control panel (/)                                  Theme overlay (/overlay)
-                                                                          │
-                              LIVE Studio (window capture of overlay.bat) or OBS (Browser source)
-```
-
-## Run
-
-Requires Node.js 20 or newer.
-
-- Windows: double-click **`run.bat`** (installs dependencies, starts the server and opens the control panel).
-- Or:
-  ```bash
-  pnpm install
-  pnpm start
-  ```
-
-Open http://localhost:3939/ for the control panel (its UI is in Vietnamese).
-
-## Going live
-
-In short: run `run.bat` → open TikFinity Desktop and connect your channel → click **Connect** in the control panel (source **Auto**) → run `overlay.bat` and add a **Window capture** source in LIVE Studio (or OBS: Browser source `http://localhost:3939/overlay`, 1080 × 1920). Step by step and common problems: [docs/GO-LIVE.md](docs/GO-LIVE.md).
-
-Network drops, TikFinity restarts or the streaming app reloading the page need no action:
-- The core reconnects, backing off from 2 to 30 seconds.
-- The overlay reconnects and rebuilds the current crowd.
-- The leaderboard is saved to disk, so restarting the server keeps it.
-
-## Control panel
-
-Five tabs, with the overlay preview and the top 3 gifters always on the right:
-
-- **Live**: pick a source, connect, see status and "last event N seconds ago" to know data is flowing; theme settings; event log.
-- **Rules** (*Luật*), edited on the web, no code:
-  - Who enters the scene: everyone, or only people who chat a keyword / send a gift.
-  - Gift tiers by single-gift price.
-  - Per-gift overrides by ID or name, with a **gift library** (image, name, price) that learns gifts seen on live: click one to add a rule.
-  - Chat commands with cooldowns.
-  - A ▶ button on every row previews that row's effect before saving.
-- **Test** (*Thử nghiệm*): fake viewers, crowd bursts (10 / 30 / 60 / 400 people, to check the machine copes), auto mode (normal / busy / packed), gift buttons grouped by price (small / medium / large), a button per theme effect, voice test. Fake events go through the same pipeline as a real live.
-- **Stats** (*Thống kê*): session totals, leaderboard with titles, **CSV** download to thank supporters, goals, **New session** button.
-- **Guide** (*Hướng dẫn*): going live in 4 steps, the three streaming setups, useful overlay URLs, common problems.
-
-The theme can be switched while running; the overlay reloads itself.
-
-## Making a theme
-
-See [docs/THEME.md](docs/THEME.md). Summary: copy `themes/template`, put assets in `assets/`, measure the scene in `scene.json`, then declare the action for each gift tier in `theme.json`. Write `theme.js` for custom effects. A theme can be 2D (background image + character sheets) or 3D (`"renderer": "3d"`: GLB models, a real camera, lights; see "3D scenes" in THEME.md), or draw with anything (DOM, Canvas). External games such as Unity can also connect to the `/ws` WebSocket with `{"type":"hello","role":"overlay"}`.
-
-## Structure
-
-```
-src/
-  server.js            HTTP + WebSocket, control/overlay roles, theme loading
-  core/
-    normalize.js       raw data from every source → one common event shape
-    streaks.js         gift combos (counts only the increase, no double counting)
-    rules.js           rules: gift ID → gift name → price tier; chat commands; join keywords
-    engine.js          pipeline: dedupe → combos → rules → session → broadcast
-    session.js         players, leaderboard, titles, goals, persistence, CSV export
-    gift-catalog.js    remembers gifts seen
-    voice.js, tts.js   voice line templates (comment filtering, cooldowns), Vietnamese TTS, pre-rendered fixed lines
-    draws.js           chat draws (fortune sticks, card draws...)
-  providers/           tikfinity · connector (direct) · demo · manager (reconnect, source switching, silence watch)
-public/
-  control/             control panel
-  sdk/                 live-sdk (connection) · geometry · assets · fx · audio · scene (crowd, camera) · hud · kit (runs JSON actions)
-themes/<id>/           theme.json + scene.json + index.html + theme.js + assets/
-data/                  (not in git) settings, edited rules, live sessions, gift list
-tools/                 asset processing: cut-sheet.py (pnpm assets:cut), black-to-alpha.py (pnpm assets:alpha)
-test/                  pnpm test
-run.bat, overlay.bat   start the server; open the overlay as a Chrome window for LIVE Studio to capture
-```
-
-## Configuration
-
-`config.json` holds the defaults. Anything changed in the control panel (channel, source, theme) is saved separately in `data/settings.json`.
-
-| Key | Meaning |
-|---|---|
-| `port`, `host` | Default `127.0.0.1:3939`, this machine only. `host` accepts a list (`"127.0.0.1,192.168.137.1"`) to open exactly one more address (e.g. the PC's Wi-Fi hotspot) |
-| `allowLan` | `true` lets other machines on the LAN connect (e.g. controlling from a phone) |
-| `provider` | `auto` \| `tikfinity` \| `connector` |
-| `tikfinityUrl` | Default `ws://127.0.0.1:21213/` |
-| `autoConnect` | Connect automatically when the server starts |
-| `signApiKey` | Euler Stream key if the direct source gets rate-limited |
-| `maxJoinsPerSecond` | Caps join floods on busy lives (default 15/s) |
-| `playerTtlMinutes` | How long a silent viewer stays before leaving the scene |
-| `watchdogSeconds` | Reconnect the direct source after this long without events |
-
-## Notes
-
-- The direct source (`tiktok-live-connector`) is an unofficial library. If TikTok changes its protocol, run `pnpm update tiktok-live-connector`. Prefer TikFinity as the main source.
-- On busy lives TikTok does not send every join and every like. Gifts and comments are nearly complete.
-- Voice and template text are Vietnamese: TTS uses the two `vi-VN` voices (`VOICES` in `src/core/tts.js`). Voice lines live in `theme.json`.
-
-## License
-
-[MIT](LICENSE). The kit is an independent project, not affiliated with or endorsed by TikTok. Assets you put in a theme (images, music, fonts) follow their own licenses.
+Dibangun di atas [TikTok Live Kit](https://github.com/duycuf/tiktok-live-kit) (MIT). Situasi dan kartu placeholder dapat diganti bebas.

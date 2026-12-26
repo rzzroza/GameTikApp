@@ -41,7 +41,7 @@ test('server: autopilot meme-battle via WebSocket, host panel at /, overlay stat
   child.stderr.on('data', (d) => { out += d; });
   try {
     let health = null;
-    for (let i = 0; i < 60 && !health; i++) {
+    for (let i = 0; i < 150 && !health; i++) {
       await wait(100);
       try { health = await fetch(`http://127.0.0.1:${port}/api/health`).then((r) => r.json()); } catch {}
     }

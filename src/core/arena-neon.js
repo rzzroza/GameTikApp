@@ -80,12 +80,14 @@ export function createArenaNeon({ config, now = Date.now, setTimer = setTimeout,
 
   let timer = null;
   let seq = 0;
+  let pausedLeft = 0;
+  let pausedAt = 0;
   const players = new Map(); // userId -> { id, name, points, kills, comments, gifts }
   let st = fresh();
 
   function fresh() {
     return {
-      phase: 'idle', wave: 1, score: 0, core: cfg.coreMax, waveStartScore: 0,
+      phase: 'idle', paused: false, wave: 1, score: 0, core: cfg.coreMax, waveStartScore: 0,
       enemies: [], feed: [], pendingGifts: [], recentChats: [], phaseEndsAt: null, lastResult: null,
       fireAcc: 0, autoAcc: 0, warned: false, orbit: 0,
       totals: { kills: 0, leaks: 0, comments: 0, gifts: 0 },
@@ -123,9 +125,9 @@ export function createArenaNeon({ config, now = Date.now, setTimer = setTimeout,
 
   function state() {
     return {
-      kind: 'arena', phase: st.phase, wave: st.wave, score: st.score, core: st.core, coreMax: cfg.coreMax,
+      kind: 'arena', phase: st.phase, paused: st.paused, wave: st.wave, score: st.score, core: st.core, coreMax: cfg.coreMax,
       coreRadius: cfg.coreRadius, edgeRadius: cfg.edgeRadius,
-      phaseEndsAt: st.phaseEndsAt, now: now(), orbit: st.orbit,
+      phaseEndsAt: st.phaseEndsAt, now: st.paused ? pausedAt : now(), orbit: st.orbit,
       enemies: st.enemies.map((e) => ({ ...e, user: { ...e.user } })),
       guards: guardAngles(),
       ranking: ranking(),
@@ -194,7 +196,7 @@ export function createArenaNeon({ config, now = Date.now, setTimer = setTimeout,
   }
 
   function tick() {
-    if (st.phase !== 'wave') return;
+    if (st.phase !== 'wave' || st.paused) return;
     const dt = cfg.tickMs / 1000;
 
     st.orbit += dt * 0.5;
@@ -229,6 +231,8 @@ export function createArenaNeon({ config, now = Date.now, setTimer = setTimeout,
 
   function startWave(n) {
     disarm();
+    st.paused = false;
+    pausedLeft = 0;
     st.phase = 'wave';
     st.wave = n;
     st.core = cfg.coreMax;
@@ -283,6 +287,7 @@ export function createArenaNeon({ config, now = Date.now, setTimer = setTimeout,
   }
 
   function ingest(ev) {
+    if (st.paused) return false;
     if (!ev || (ev.kind !== 'chat' && ev.kind !== 'gift')) return false;
     const user = { id: String(ev.user?.id || ''), name: String(ev.user?.name || 'Penonton').slice(0, 60) };
     if (!user.id) return false;
@@ -339,10 +344,33 @@ export function createArenaNeon({ config, now = Date.now, setTimer = setTimeout,
     disarm();
     players.clear();
     st = fresh();
+    pausedLeft = 0;
     startWave(1);
   }
 
+  function pause() {
+    if (st.paused || st.phase === 'idle') return false;
+    disarm();
+    pausedLeft = st.phaseEndsAt ? Math.max(0, st.phaseEndsAt - now()) : 0;
+    pausedAt = now();
+    st.paused = true;
+    notify();
+    return true;
+  }
+
+  function resume() {
+    if (!st.paused) return false;
+    const shift = now() - pausedAt;
+    st.paused = false;
+    st.phaseEndsAt = (st.phaseEndsAt || now()) + shift;
+    if (st.phase === 'wave') arm(cfg.tickMs, tick);
+    else if (st.phase === 'rest') arm(pausedLeft, () => startWave(st.wave + 1));
+    notify();
+    return true;
+  }
+
   function skipPhase() {
+    if (st.paused) return;
     if (st.phase === 'idle') return start();
     if (st.phase === 'wave') return finishWave('selesai');
     if (st.phase === 'rest') { disarm(); return startWave(st.wave + 1); }
@@ -362,5 +390,5 @@ export function createArenaNeon({ config, now = Date.now, setTimer = setTimeout,
 
   function destroy() { disarm(); }
 
-  return { state, ingest, start, newMatch, skipPhase, test, destroy, config: cfg };
+  return { state, ingest, start, newMatch, skipPhase, pause, resume, test, destroy, config: cfg };
 }

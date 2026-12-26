@@ -73,7 +73,7 @@ html, body { margin: 0; height: 100%; background: #0B0910; overflow: hidden; fon
 .host-head { clip-path: polygon(0% 0%, 100% 0%, 100% 14.4%, 0% 14.4%); }
 .host-body { clip-path: polygon(0% 14.1%, 100% 14.1%, 100% 100%, 0% 100%); }
 .comment-react { width: 100%; height: 100%; transform-origin: 50% 85%; will-change: transform; }
-.host-bubble { position: relative; width: 100%; min-height: 60px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px 12px; background: var(--paper-2); border: 4px solid var(--ink); border-radius: 16px; box-shadow: 4px 4px 0 var(--ink); font-family: var(--display); font-size: 19px; font-weight: 700; line-height: 1.15; color: var(--ink); overflow-wrap: anywhere; }
+.host-bubble { position: relative; width: 100%; min-height: 60px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px 12px; background: var(--paper-2); border: 4px solid var(--ink); border-radius: 16px; box-shadow: 4px 4px 0 var(--ink); font-family: var(--display); font-size: 20px; font-weight: 700; line-height: 1.15; color: var(--ink); overflow-wrap: anywhere; }
 .host-bubble::after { content: ''; position: absolute; bottom: -14px; left: 50%; margin-left: -10px; width: 18px; height: 18px; background: var(--paper-2); border-right: 4px solid var(--ink); border-bottom: 4px solid var(--ink); rotate: 45deg; }
 .host-comment .host-bubble { background: var(--ink-2); color: var(--paper); border-color: var(--paper); box-shadow: 4px 4px 0 rgba(0, 0, 0, .55); }
 .host-comment .host-bubble::after { background: var(--ink-2); border-color: var(--paper); }
@@ -107,13 +107,13 @@ html, body { margin: 0; height: 100%; background: #0B0910; overflow: hidden; fon
 .side-card { position: absolute; z-index: 6; background: var(--paper-2); color: var(--ink); border: 4px solid var(--ink); border-radius: 18px; box-shadow: 6px 6px 0 rgba(0, 0, 0, .5); padding: 12px 14px; }
 .side-card h2 { margin: 0 0 8px; font-family: var(--display); font-size: 22px; font-weight: 800; line-height: 1; }
 .rank-card ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.rank-card li { display: flex; align-items: center; gap: 8px; font-size: 19px; font-weight: 800; min-width: 0; }
-.rank-card li .r { width: 30px; height: 30px; flex: none; display: grid; place-items: center; background: var(--ink); color: var(--paper); border-radius: 8px; font-family: var(--display); font-size: 18px; }
+.rank-card li { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 800; min-width: 0; }
+.rank-card li .r { width: 30px; height: 30px; flex: none; display: grid; place-items: center; background: var(--ink); color: var(--paper); border-radius: 8px; font-family: var(--display); font-size: 20px; }
 .rank-card li .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rank-card li .p { white-space: nowrap; font-family: var(--display); }
 .rank-card li.top1 { color: var(--accent); }
 .rank-card li.top1 .r { background: var(--accent); color: var(--ink); }
-.rank-card li.empty { color: var(--ink-soft); font-size: 17px; font-weight: 700; }
+.rank-card li.empty { color: var(--ink-soft); font-size: 20px; font-weight: 700; }
 
 /* ---------- Portrait 1080x1920 ---------- */
 #stage[data-layout="portrait"] .arena-panel { left: 100px; top: 250px; width: 610px; height: 1280px; }
@@ -145,6 +145,9 @@ html, body { margin: 0; height: 100%; background: #0B0910; overflow: hidden; fon
 #stage[data-layout="landscape"] .rank-card li { font-size: 22px; }
 #stage[data-layout="landscape"] .side-card h2 { font-size: 24px; }
 
+#stage[data-layout="landscape"] .safe-zones { display: none; }
+.safe-zones { position: absolute; inset: 0; z-index: 99; pointer-events: none; }
+.safe-zone { position: absolute; display: flex; align-items: center; justify-content: center; text-align: center; background: rgba(255, 40, 40, .26); outline: 2px dashed rgba(255, 90, 90, .9); color: #fff; font: 700 22px var(--body); text-shadow: 0 1px 3px #000; padding: 8px; }
 .controls { position: absolute; inset: 0; pointer-events: none; }
 .start-btn { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 20; min-height: 56px; border: 4px solid var(--ink); border-radius: 14px; padding: 10px 28px; background: var(--accent); color: var(--ink); font-family: var(--display); font-size: 28px; font-weight: 800; box-shadow: 5px 5px 0 var(--paper); cursor: pointer; pointer-events: auto; transition: opacity .3s ease, transform .15s ease; }
 .start-btn:hover { background: var(--paper); }

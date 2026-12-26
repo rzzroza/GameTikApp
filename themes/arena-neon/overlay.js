@@ -69,7 +69,7 @@
   function fitCanvas() {
     const w = canvas.offsetWidth, h = canvas.offsetHeight;
     if (!w || !h) return;
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(2.6e6 / Math.max(1, w * h)));
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -116,6 +116,29 @@
     c.fillRect(0, horizon - 2, w, 4);
   }
   applyStage();
+
+  // ?safe: mark the areas TikTok's LIVE UI covers, matching the shared SDK's measurements.
+  if (new URLSearchParams(location.search).has('safe')) {
+    const zones = [
+      [0, 0, 1080, 240, 'Nama channel \u00b7 penonton \u00b7 top gift'],
+      [0, 240, 100, 1010, 'Terpotong'],
+      [980, 240, 100, 1060, 'Terpotong'],
+      [0, 1250, 720, 510, 'Kotak komentar'],
+      [950, 1300, 130, 460, 'Hati melayang'],
+      [0, 1760, 1080, 160, 'Kolom komentar \u00b7 tombol gift'],
+    ];
+    const layer = document.createElement('div');
+    layer.className = 'safe-zones';
+    layer.setAttribute('aria-hidden', 'true');
+    for (const [x, y, w, h, label] of zones) {
+      const box = document.createElement('div');
+      box.className = 'safe-zone';
+      box.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+      box.textContent = label;
+      layer.append(box);
+    }
+    stage.append(layer);
+  }
 
   // ---------- Hosts ----------
   let maleLife = null, femaleLife = null;
@@ -484,7 +507,7 @@
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.font = display(800, 30, ui);
     outlinedText(c, String(Math.max(0, Math.round(game?.core ?? max))), cx, cy - 2 * ui, PAPER, INK, 6 * ui);
-    c.font = body(800, 14, ui);
+    c.font = body(800, 20, ui);
     c.fillStyle = PAPER; c.globalAlpha = 0.8;
     c.fillText('INTI', cx, cy + r * 0.42);
     c.restore();
@@ -572,15 +595,15 @@
 
     // Label for bosses, or comment text when large enough.
     if (e.big) {
-      c.font = display(800, 18, ui); c.textAlign = 'center'; c.textBaseline = 'bottom';
+      c.font = display(800, 20, ui); c.textAlign = 'center'; c.textBaseline = 'bottom';
       outlinedText(c, String(e.label || 'BOS').toUpperCase(), x, y - 48 * ui, col, INK, 5 * ui);
       if (e.user?.name) {
-        c.font = body(800, 14, ui);
+        c.font = body(800, 20, ui);
         outlinedText(c, playerName(e.user.name), x, y - 68 * ui, PAPER, INK, 4 * ui);
       }
     } else if (e.label && s > 0.62) {
       const label = String(e.label).slice(0, 14);
-      c.font = body(800, 15, ui);
+      c.font = body(800, 20, ui);
       const tw = Math.min(canvas.offsetWidth * 0.32, c.measureText(label).width);
       const bw = tw + 16 * ui, bh = 24 * ui;
       const by = y - 30 * s - bh;
@@ -793,13 +816,17 @@
     }
   }
 
+  let loopRaf = 0;
   function loop(time) {
+    loopRaf = 0;
+    if (document.hidden) return;
     draw(time);
     updateTimer();
-    if (game && game.phase === 'wave' && Date.now() >= hostPinnedUntil) applyPhaseHost();
-    requestAnimationFrame(loop);
+    if (game && (game.phase === 'wave' || game.phase === 'run') && Date.now() >= hostPinnedUntil && !game.paused) applyPhaseHost();
+    loopRaf = requestAnimationFrame(loop);
   }
-  requestAnimationFrame(loop);
+  function startLoop() { if (!loopRaf && !document.hidden) loopRaf = requestAnimationFrame(loop); }
+  startLoop();
 
   // ---------- Audio ----------
   function applySettings(values = Live.settings || {}) {
@@ -859,6 +886,9 @@
     btn.textContent = soundOn ? 'Layar penuh lagi' : 'Layar penuh + suara';
   });
   document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { cancelAnimationFrame(loopRaf); loopRaf = 0; }
+    else { lastFrame = 0; startLoop(); }
+    if (document.visibilityState === 'visible') lastFrame = 0;
     if (document.visibilityState === 'visible' && soundOn) { try { Kit.audio.music(true); } catch {} try { VoiceFX.unlock(); } catch {} keepAwake(); }
   });
   window.addEventListener('resize', applyStage);

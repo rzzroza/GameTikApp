@@ -167,7 +167,7 @@
   function fitFx() {
     if (!fxCanvas) return;
     const w = stage.clientWidth || 1080, h = stage.clientHeight || 1920;
-    fxDpr = Math.min(2, window.devicePixelRatio || 1);
+    fxDpr = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(2.6e6 / Math.max(1, w * h)));
     fxCanvas.width = Math.round(w * fxDpr); fxCanvas.height = Math.round(h * fxDpr);
     fxCanvas.style.width = w + 'px'; fxCanvas.style.height = h + 'px';
     fxCtx = fxCanvas.getContext('2d');
@@ -180,7 +180,7 @@
     fxCanvas.setAttribute('aria-hidden', 'true');
     stage.insertBefore(fxCanvas, stage.firstChild);
     fitFx();
-    requestAnimationFrame(fxLoop);
+    if (!fxRaf && !document.hidden) fxRaf = requestAnimationFrame(fxLoop);
   }
   function confetti(n = 34, cx = 0.5, cy = 0.42) {
     if (reduceMotion.matches) return;
@@ -197,8 +197,10 @@
     }
     if (fxSparks.length > 140) fxSparks.splice(0, fxSparks.length - 140);
   }
+  let fxRaf = 0;
   function fxLoop(time) {
-    if (!fxCtx) return;
+    fxRaf = 0;
+    if (!fxCtx || document.hidden) return;
     const W = stage.clientWidth || 1080, H = stage.clientHeight || 1920;
     const dt = fxLast ? Math.min(0.05, (time - fxLast) / 1000) : 0.016;
     fxLast = time;
@@ -230,7 +232,7 @@
       c.fillRect(-p.size, -p.size * 0.45, p.size * 2, p.size * 0.9);
       c.restore();
     }
-    requestAnimationFrame(fxLoop);
+    fxRaf = requestAnimationFrame(fxLoop);
   }
 
   // ---------- Host life + sound helpers ----------
@@ -524,7 +526,7 @@
   }
 
   function tick() {
-    if (!game) return;
+    if (!game || document.hidden) return;
     if (game.phase === 'vote' && game.phaseEndsAt) {
       const msLeft = Math.max(0, game.phaseEndsAt - (Date.now() + offset));
       const secs = Math.ceil(msLeft / 1000);
@@ -626,6 +628,9 @@
     btn.textContent = soundOn ? 'Layar penuh lagi' : 'Layar penuh + suara';
   });
   document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { cancelAnimationFrame(fxRaf); fxRaf = 0; }
+    else if (fxCtx && !fxRaf) { fxLast = 0; fxRaf = requestAnimationFrame(fxLoop); }
+    if (document.visibilityState === 'visible') { tick(); }
     if (document.visibilityState === 'visible' && soundOn) {
       try { Kit.audio?.music(true); } catch {}
       try { VoiceFX.unlock(); } catch {}

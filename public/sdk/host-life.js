@@ -6,12 +6,16 @@
   let seq = 0;
 
   // Coordinates are 0..1 on the full image box, measured on host.png (440x740) and host-comment.png (440x468).
+  // When a theme swaps the host image for one with a different aspect ratio or size, the face patch is skipped
+  // and only gestures, breathing and blink fallback stay active so the overlay never paints a face on the wrong spot.
   const FACES = {
     male: {
+      aspect: 440 / 740,
       eyePts: [[0.419, 0.072], [0.477, 0.081]], eyeRx: 0.022, eyeRy: 0.011, eyeTilt: 0.12,
       mouth: [0.421, 0.112], mouthRx: 0.022, mouthRy: 0.011, skin: '#FCEDE0', lip: '#B58A85',
     },
     female: {
+      aspect: 440 / 468,
       eyePts: [[0.389, 0.226], [0.530, 0.214]], eyeRx: 0.041, eyeRy: 0.037, eyeTilt: 0,
       mouth: [0.465, 0.302], mouthRx: 0.018, mouthRy: 0.007, skin: '#F8DACF', lip: '#9A7373',
     },
@@ -28,12 +32,29 @@
       kind, cfg, canvas, ctx: null, w: 0, h: 0, dpr: 1,
       blink: 0, nextBlink: 1.5 + Math.random() * 3, double: false,
       mouthOpen: 0, talkUntil: 0, gaze: 0, nextGaze: 2, profile: voiceProfile,
+      enabled: true,
     };
+    function syncImage() {
+      const img = box.querySelector('img');
+      if (!img) { st.enabled = true; return; }
+      const check = () => {
+        const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+        st.enabled = !(iw > 0 && ih > 0) || Math.abs((iw / ih) / cfg.aspect - 1) <= 0.12;
+        if (!st.enabled && st.ctx) st.ctx.clearRect(0, 0, st.w, st.h);
+      };
+      check();
+      img.addEventListener('load', check);
+      img.addEventListener('error', check);
+      const mo = typeof MutationObserver === 'function' ? new MutationObserver(check) : null;
+      mo?.observe(img, { attributes: true, attributeFilter: ['src', 'srcset'] });
+      return () => { img.removeEventListener('load', check); img.removeEventListener('error', check); mo?.disconnect(); };
+    }
+    const stopImageWatch = syncImage();
 
     function resize() {
       const r = box.getBoundingClientRect();
       const w = Math.round(r.width || 210), h = Math.round(r.height || (kind === 'male' ? 353 : 223));
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const dpr = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(9e5 / Math.max(1, w * h)));
       if (w === st.w && h === st.h && dpr === st.dpr) return;
       st.w = w; st.h = h; st.dpr = dpr;
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
@@ -48,7 +69,7 @@
       if (!st.ctx) return;
       const c = st.ctx, w = st.w, h = st.h;
       c.clearRect(0, 0, w, h);
-      if (reduceMotion.matches) return;
+      if (reduceMotion.matches || !st.enabled) return;
 
       if (now >= st.nextBlink) {
         st.blink = 1;
@@ -93,7 +114,7 @@
         c.globalAlpha = 1;
       }
     }
-    return { st, draw, resize, destroy() { ro?.disconnect(); canvas.remove(); } };
+    return { st, draw, resize, destroy() { ro?.disconnect(); stopImageWatch?.(); canvas.remove(); } };
   }
 
   /**
@@ -112,11 +133,19 @@
     function talking() { try { return Boolean(window.VoiceFX?.speaking?.(profile())); } catch { return false; } }
     let raf = 0;
     function frame(nowMs) {
+      raf = 0;
+      if (document.hidden) return;
       face.st.profile = opts.getVoiceProfile?.() || face.st.profile;
       face.draw(level(), talking(), nowMs / 1000);
       raf = requestAnimationFrame(frame);
     }
-    raf = requestAnimationFrame(frame);
+    function startFrame() { if (!raf && !document.hidden) raf = requestAnimationFrame(frame); }
+    function onVisibility() {
+      if (document.hidden) { cancelAnimationFrame(raf); raf = 0; }
+      else { face.resize(); startFrame(); }
+    }
+    document.addEventListener('visibilitychange', onVisibility);
+    startFrame();
 
     /** Short gesture overlay (wave, cheer, warn, thanks, ask) layered above the CSS mood loop. */
     function gesture(name) {
@@ -138,7 +167,7 @@
       timers.push(t);
       if (timers.length > 8) timers.shift();
     }
-    return { id: ++seq, pulse, gesture, face: face.st, destroy() { cancelAnimationFrame(raf); timers.forEach(clearTimeout); face.destroy(); } };
+    return { id: ++seq, pulse, gesture, face: face.st, destroy() { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVisibility); timers.forEach(clearTimeout); face.destroy(); } };
   }
 
   window.HostLife = { attach, FACES };

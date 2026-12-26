@@ -69,12 +69,14 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
 
   let timer = null;
   let seq = 0;
+  let pausedLeft = 0;
+  let pausedAt = 0;
   const players = new Map(); // userId -> { id, name, points, coins, comments, gifts }
   let st = fresh();
 
   function fresh() {
     return {
-      phase: 'idle', runNo: 0, lane: Math.floor(cfg.lanes / 2), score: 0, coins: 0, distance: 0,
+      phase: 'idle', paused: false, runNo: 0, lane: Math.floor(cfg.lanes / 2), score: 0, coins: 0, distance: 0,
       obstacles: [], coinsOnTrack: [], feed: [], pendingGifts: [], phaseEndsAt: null, lastResult: null,
       shieldMs: 0, magnetMs: 0, turboMs: 0, jumpMs: 0, slideMs: 0, runStartedAt: 0, spawnAcc: 0, warned: false,
       totals: { comments: 0, gifts: 0, crash: 0, jumps: 0, slides: 0 },
@@ -111,12 +113,12 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
 
   function state() {
     return {
-      kind: 'lari', phase: st.phase, runNo: st.runNo, lane: st.lane, lanes: cfg.lanes,
+      kind: 'lari', phase: st.phase, paused: st.paused, runNo: st.runNo, lane: st.lane, lanes: cfg.lanes,
       score: st.score, coins: st.coins, distance: Math.round(st.distance),
       speed: speedAt(Math.max(0, now() - st.runStartedAt)),
       shieldMs: Math.max(0, st.shieldMs), magnetMs: Math.max(0, st.magnetMs), turboMs: Math.max(0, st.turboMs),
       jumpMs: Math.max(0, st.jumpMs), slideMs: Math.max(0, st.slideMs),
-      phaseEndsAt: st.phaseEndsAt, now: now(),
+      phaseEndsAt: st.phaseEndsAt, now: st.paused ? pausedAt : now(),
       obstacles: st.obstacles.map((o) => ({ ...o })),
       coinsOnTrack: st.coinsOnTrack.map((c) => ({ ...c, user: { ...c.user } })),
       ranking: ranking(),
@@ -147,7 +149,7 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
   }
 
   function tick() {
-    if (st.phase !== 'run') return;
+    if (st.phase !== 'run' || st.paused) return;
     const elapsed = now() - st.runStartedAt;
     const dt = cfg.tickMs / 1000;
     const speed = speedAt(elapsed);
@@ -227,6 +229,8 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
 
   function startRun(n) {
     disarm();
+    st.paused = false;
+    pausedLeft = 0;
     st.phase = 'run';
     st.runNo = n;
     st.lane = Math.floor(cfg.lanes / 2);
@@ -278,6 +282,7 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
   }
 
   function ingest(ev) {
+    if (st.paused) return false;
     if (!ev || (ev.kind !== 'chat' && ev.kind !== 'gift')) return false;
     const user = { id: String(ev.user?.id || ''), name: String(ev.user?.name || 'Penonton').slice(0, 60) };
     if (!user.id) return false;
@@ -335,10 +340,34 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
     disarm();
     players.clear();
     st = fresh();
+    pausedLeft = 0;
     startRun(1);
   }
 
+  function pause() {
+    if (st.paused || st.phase === 'idle') return false;
+    disarm();
+    pausedLeft = st.phaseEndsAt ? Math.max(0, st.phaseEndsAt - now()) : 0;
+    pausedAt = now();
+    st.paused = true;
+    notify();
+    return true;
+  }
+
+  function resume() {
+    if (!st.paused) return false;
+    const shift = now() - pausedAt;
+    st.paused = false;
+    st.runStartedAt += shift;
+    st.phaseEndsAt = (st.phaseEndsAt || now()) + shift;
+    if (st.phase === 'run') arm(cfg.tickMs, tick);
+    else if (st.phase === 'result') arm(pausedLeft, () => startRun(st.runNo + 1));
+    notify();
+    return true;
+  }
+
   function skipPhase() {
+    if (st.paused) return;
     if (st.phase === 'idle') return start();
     if (st.phase === 'run') return finishRun('selesai');
     if (st.phase === 'result') { disarm(); return startRun(st.runNo + 1); }
@@ -358,5 +387,5 @@ export function createLariKilat({ config, now = Date.now, setTimer = setTimeout,
 
   function destroy() { disarm(); }
 
-  return { state, ingest, start, newMatch, skipPhase, test, destroy, config: cfg };
+  return { state, ingest, start, newMatch, skipPhase, pause, resume, test, destroy, config: cfg };
 }

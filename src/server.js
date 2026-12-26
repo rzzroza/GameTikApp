@@ -398,6 +398,10 @@ const CONTROL = {
     if (!game) return;
     if (m.action === 'newMatch') game.newMatch();
     else if (m.action === 'skip') game.skipPhase();
+    else if (m.action === 'pause') game.pause?.();
+    else if (m.action === 'resume') game.resume?.();
+    else if (m.action === 'start') game.start?.();
+    pushGame();
   },
   gameTest(m) {
     if (!game) return;

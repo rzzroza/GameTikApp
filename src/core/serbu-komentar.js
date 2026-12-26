@@ -78,12 +78,14 @@ export function createSerbuKomentar({ config, now = Date.now, setTimer = setTime
 
   let timer = null;
   let seq = 0;
+  let pausedLeft = 0;
+  let pausedAt = 0;
   const players = new Map(); // userId -> { id, name, points, kills, comments, gifts }
   let st = fresh();
 
   function fresh() {
     return {
-      phase: 'idle', wave: 1, score: 0, shield: cfg.shieldMax, waveStartScore: 0,
+      phase: 'idle', paused: false, wave: 1, score: 0, shield: cfg.shieldMax, waveStartScore: 0,
       enemies: [], feed: [], pendingGifts: [], recentChats: [], phaseEndsAt: null, lastResult: null,
       fireAcc: 0, autoAcc: 0, warned: false,
       totals: { kills: 0, escaped: 0, comments: 0, gifts: 0 },
@@ -115,8 +117,8 @@ export function createSerbuKomentar({ config, now = Date.now, setTimer = setTime
 
   function state() {
     return {
-      kind: 'serbu', phase: st.phase, wave: st.wave, score: st.score, shield: st.shield, shieldMax: cfg.shieldMax,
-      phaseEndsAt: st.phaseEndsAt, now: now(),
+      kind: 'serbu', phase: st.phase, paused: st.paused, wave: st.wave, score: st.score, shield: st.shield, shieldMax: cfg.shieldMax,
+      phaseEndsAt: st.phaseEndsAt, now: st.paused ? pausedAt : now(),
       enemies: st.enemies.map((e) => ({ ...e, user: { ...e.user } })),
       allies: cfg.allies.map((a) => ({ ...a })),
       ranking: ranking(),
@@ -185,7 +187,7 @@ export function createSerbuKomentar({ config, now = Date.now, setTimer = setTime
   }
 
   function tick() {
-    if (st.phase !== 'wave') return;
+    if (st.phase !== 'wave' || st.paused) return;
     const dt = cfg.tickMs / 1000;
 
     st.autoAcc += cfg.tickMs;
@@ -219,6 +221,8 @@ export function createSerbuKomentar({ config, now = Date.now, setTimer = setTime
 
   function startWave(n) {
     disarm();
+    st.paused = false;
+    pausedLeft = 0;
     st.phase = 'wave';
     st.wave = n;
     st.shield = cfg.shieldMax;
@@ -273,6 +277,7 @@ export function createSerbuKomentar({ config, now = Date.now, setTimer = setTime
   }
 
   function ingest(ev) {
+    if (st.paused) return false;
     if (!ev || (ev.kind !== 'chat' && ev.kind !== 'gift')) return false;
     const user = { id: String(ev.user?.id || ''), name: String(ev.user?.name || 'Penonton').slice(0, 60) };
     if (!user.id) return false;
@@ -331,10 +336,33 @@ export function createSerbuKomentar({ config, now = Date.now, setTimer = setTime
     disarm();
     players.clear();
     st = fresh();
+    pausedLeft = 0;
     startWave(1);
   }
 
+  function pause() {
+    if (st.paused || st.phase === 'idle') return false;
+    disarm();
+    pausedLeft = st.phaseEndsAt ? Math.max(0, st.phaseEndsAt - now()) : 0;
+    pausedAt = now();
+    st.paused = true;
+    notify();
+    return true;
+  }
+
+  function resume() {
+    if (!st.paused) return false;
+    const shift = now() - pausedAt;
+    st.paused = false;
+    st.phaseEndsAt = (st.phaseEndsAt || now()) + shift;
+    if (st.phase === 'wave') arm(cfg.tickMs, tick);
+    else if (st.phase === 'rest') arm(pausedLeft, () => startWave(st.wave + 1));
+    notify();
+    return true;
+  }
+
   function skipPhase() {
+    if (st.paused) return;
     if (st.phase === 'idle') return start();
     if (st.phase === 'wave') return finishWave('selesai');
     if (st.phase === 'rest') { disarm(); return startWave(st.wave + 1); }
@@ -355,5 +383,5 @@ export function createSerbuKomentar({ config, now = Date.now, setTimer = setTime
 
   function destroy() { disarm(); }
 
-  return { state, ingest, start, newMatch, skipPhase, test, destroy, config: cfg };
+  return { state, ingest, start, newMatch, skipPhase, pause, resume, test, destroy, config: cfg };
 }

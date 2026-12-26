@@ -69,6 +69,8 @@ export function createMemeBattle({ situations, cards, config, now = Date.now, se
   const levels = [...new Set(situations.map((s) => s.level).filter((x) => Number.isFinite(x)))].sort((a, b) => a - b);
 
   let timer = null;
+  let pausedLeft = 0;
+  let pausedAt = 0;
   let st = fresh();
   const points = new Map(); // userId -> { id, name, points }
   const currentVotes = new Map(); // userId -> { cardId, user }
@@ -86,7 +88,7 @@ export function createMemeBattle({ situations, cards, config, now = Date.now, se
 
   function fresh() {
     return {
-      phase: 'idle', matchNo: 1, round: 1, roundNo: 0, situation: null, cards: [], counts: [],
+      phase: 'idle', paused: false, matchNo: 1, round: 1, roundNo: 0, situation: null, cards: [], counts: [],
       usedGifts: Object.fromEntries(usedKeys.map((k) => [k, false])), phaseEndsAt: null, lastResult: null,
       feed: [],
     };
@@ -164,7 +166,7 @@ export function createMemeBattle({ situations, cards, config, now = Date.now, se
 
   function state() {
     return {
-      phase: st.phase, matchNo: st.matchNo, match: st.matchNo, round: st.round, rounds: cfg.rounds,
+      phase: st.phase, paused: st.paused, matchNo: st.matchNo, match: st.matchNo, round: st.round, rounds: cfg.rounds,
       situation: st.situation ? { id: st.situation.id, text: st.situation.text, level: st.situation.level } : null,
       cards: st.cards.map((c, i) => ({ ...c, votes: st.counts[i] || 0 })),
       counts: [...st.counts],
@@ -173,7 +175,7 @@ export function createMemeBattle({ situations, cards, config, now = Date.now, se
       voters: [...currentVotes.values()].map((v) => ({ ...v.user })),
       usedGifts: { ...st.usedGifts },
       gifts: Object.fromEntries(Object.entries(cfg.gifts).map(([k, g]) => [k, { label: g.label || k, names: g.names || [], ids: g.ids || [], used: Boolean(st.usedGifts[k]) }])),
-      needCards, maxCards, phaseEndsAt: st.phaseEndsAt, now: now(),
+      needCards, maxCards, phaseEndsAt: st.phaseEndsAt, now: st.paused ? pausedAt : now(),
       timings: { prepMs: cfg.prepMs, voteMs: cfg.voteMs, resultMs: cfg.resultMs, rankingMs: cfg.rankingMs },
       lastResult: st.lastResult && { ...st.lastResult },
       feed: st.feed.map((f) => ({ ...f })),
@@ -196,7 +198,7 @@ export function createMemeBattle({ situations, cards, config, now = Date.now, se
     st.feed = [];
     currentVotes.clear();
     st.lastResult = null;
-    st.phaseEndsAt = null;
+    st.phaseEndsAt = now() + cfg.prepMs;
     arm(cfg.prepMs, startVote);
     notify();
   }
@@ -271,6 +273,7 @@ export function createMemeBattle({ situations, cards, config, now = Date.now, se
 
   function newMatch(auto = false) {
     disarm();
+    pausedLeft = 0;
     points.clear();
     currentVotes.clear();
     cardBag = [];
@@ -293,6 +296,7 @@ export function createMemeBattle({ situations, cards, config, now = Date.now, se
   }
 
   function ingest(ev) {
+    if (st.paused) return false;
     if (!ev || (ev.kind !== 'chat' && ev.kind !== 'gift')) return false;
     const user = { id: String(ev.user?.id || ''), name: String(ev.user?.name || 'Penonton').slice(0, 60) };
     if (!user.id) return false;
@@ -357,7 +361,31 @@ export function createMemeBattle({ situations, cards, config, now = Date.now, se
     speak(pick(ROUND_LINES)(1), { about: 'round' });
   }
 
+  function pause() {
+    if (st.paused || st.phase === 'idle') return false;
+    disarm();
+    pausedLeft = st.phaseEndsAt ? Math.max(0, st.phaseEndsAt - now()) : 0;
+    pausedAt = now();
+    st.paused = true;
+    notify();
+    return true;
+  }
+
+  function resume() {
+    if (!st.paused) return false;
+    const shift = now() - pausedAt;
+    st.paused = false;
+    st.phaseEndsAt = (st.phaseEndsAt || now()) + shift;
+    if (st.phase === 'prep') arm(pausedLeft, startVote);
+    else if (st.phase === 'vote') arm(pausedLeft, finishVote);
+    else if (st.phase === 'result') arm(pausedLeft, afterResult);
+    else if (st.phase === 'ranking') arm(pausedLeft, () => newMatch(true));
+    notify();
+    return true;
+  }
+
   function skipPhase() {
+    if (st.paused) return;
     if (st.phase === 'idle') return start();
     disarm();
     if (st.phase === 'prep') return startVote();
@@ -368,5 +396,5 @@ export function createMemeBattle({ situations, cards, config, now = Date.now, se
 
   function destroy() { disarm(); }
 
-  return { state, ingest, start, newMatch: () => newMatch(false), skipPhase, destroy, config: cfg };
+  return { state, ingest, start, newMatch: () => newMatch(false), skipPhase, pause, resume, destroy, config: cfg };
 }

@@ -73,7 +73,7 @@
   function fitCanvas() {
     const w = canvas.offsetWidth, h = canvas.offsetHeight;
     if (!w || !h) return;
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(2.6e6 / Math.max(1, w * h)));
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -198,6 +198,29 @@
     // Far skyline decoration is baked into each layer once; scroll them in draw().
   }
   applyStage();
+
+  // ?safe: mark the areas TikTok's LIVE UI covers, matching the shared SDK's measurements.
+  if (new URLSearchParams(location.search).has('safe')) {
+    const zones = [
+      [0, 0, 1080, 240, 'Nama channel \u00b7 penonton \u00b7 top gift'],
+      [0, 240, 100, 1010, 'Terpotong'],
+      [980, 240, 100, 1060, 'Terpotong'],
+      [0, 1250, 720, 510, 'Kotak komentar'],
+      [950, 1300, 130, 460, 'Hati melayang'],
+      [0, 1760, 1080, 160, 'Kolom komentar \u00b7 tombol gift'],
+    ];
+    const layer = document.createElement('div');
+    layer.className = 'safe-zones';
+    layer.setAttribute('aria-hidden', 'true');
+    for (const [x, y, w, h, label] of zones) {
+      const box = document.createElement('div');
+      box.className = 'safe-zone';
+      box.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+      box.textContent = label;
+      layer.append(box);
+    }
+    stage.append(layer);
+  }
 
   // ---------- Hosts ----------
   let maleLife = null, femaleLife = null;
@@ -944,13 +967,17 @@
     }
   }
 
+  let loopRaf = 0;
   function loop(time) {
+    loopRaf = 0;
+    if (document.hidden) return;
     draw(time);
     updateTimer();
-    if (game && game.phase === 'run' && Date.now() >= hostPinnedUntil) applyPhaseHost();
-    requestAnimationFrame(loop);
+    if (game && (game.phase === 'wave' || game.phase === 'run') && Date.now() >= hostPinnedUntil && !game.paused) applyPhaseHost();
+    loopRaf = requestAnimationFrame(loop);
   }
-  requestAnimationFrame(loop);
+  function startLoop() { if (!loopRaf && !document.hidden) loopRaf = requestAnimationFrame(loop); }
+  startLoop();
 
   // ---------- Audio ----------
   function applySettings(values = Live.settings || {}) {
@@ -1010,6 +1037,9 @@
     btn.textContent = soundOn ? 'Layar penuh lagi' : 'Layar penuh + suara';
   });
   document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { cancelAnimationFrame(loopRaf); loopRaf = 0; }
+    else { lastFrame = 0; startLoop(); }
+    if (document.visibilityState === 'visible') lastFrame = 0;
     if (document.visibilityState === 'visible' && soundOn) { try { Kit.audio.music(true); } catch {} try { VoiceFX.unlock(); } catch {} keepAwake(); }
   });
   window.addEventListener('resize', applyStage);

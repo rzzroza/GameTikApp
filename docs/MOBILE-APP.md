@@ -1,4 +1,4 @@
-# Aplikasi mobile Live Game
+# Aplikasi mobile GameTikApp
 
 Panduan ini menjelaskan server game, aplikasi Android, PWA iOS, IPA unsigned, dan kunci sideload Android. Aplikasi mobile adalah jendela WebView yang terhubung ke server Node. Server tetap menjalankan game, koneksi TikTok LIVE, WebSocket, TTS, dan penyimpanan data. Server bisa berjalan di VPS, komputer, laptop, atau HP Android lewat Termux.
 
@@ -77,14 +77,14 @@ Lalu isi alamat server `http://127.0.0.1:3939` di aplikasi. Bawaan `127.0.0.1` d
 
 ### Mengunduh dan memasang APK
 
-1. Buka halaman rilis GitHub repo ini: `https://github.com/duycuf/tiktok-live-kit/releases`.
-2. Pada rilis terbaru, unduh aset `live-game-2.0.0-build.N.apk`.
+1. Buka halaman rilis GitHub repo ini: `https://github.com/rzzroza/GameTikApp/releases`.
+2. Pada rilis terbaru, unduh aset `gametikapp-2.0.0-build.N.apk`.
 3. Buka berkas APK di HP. Bila diminta, izinkan pemasangan dari browser atau pengelola berkas.
-4. Buka aplikasi **Live Game**, isi alamat server, lalu tekan **Buka game**.
+4. Buka aplikasi **GameTikApp**, isi alamat server, lalu tekan **Buka game**.
 
 Bawaan APK:
 
-- Nama aplikasi: Live Game
+- Nama aplikasi: GameTikApp
 - Package: `com.duycuf.livegame`
 - Izin: INTERNET dan REQUEST_INSTALL_PACKAGES
 - Alamat server: diisi pengguna, disimpan di SharedPreferences aplikasi
@@ -100,7 +100,7 @@ Setiap push ke `main` yang menyentuh berkas mobile, web, tema, server, atau work
 
 1. Menjalankan tes.
 2. Membangun APK release baru dengan `versionCode` dari nomor run GitHub dan `versionName` seperti `2.0.0-build.12`.
-3. Menerbitkan GitHub Release bertag `v2.0.0-build.12` dengan aset APK `live-game-2.0.0-build.12.apk`.
+3. Menerbitkan GitHub Release bertag `v2.0.0-build.12` dengan aset APK `gametikapp-2.0.0-build.12.apk`.
 4. Membangun IPA unsigned di job macOS sebagai artifact workflow.
 
 Di halaman `/games` dan panel host (`/panel`), aplikasi Android memeriksa rilis terbaru secara otomatis (hasil disimpan 6 jam) dan menampilkan tombol **Perbarui aplikasi** bila ada build lebih baru. Tombol itu mengunduh APK dari GitHub, membuka pemasang Android, lalu versi baru terpasang di atas versi lama tanpa menghapus alamat server.
@@ -124,7 +124,7 @@ PWA membutuhkan HTTPS atau `localhost`. Pembaruan halaman mengikuti server.
 
 Jika ingin aplikasi native di iOS, unduh artifact `ios-ipa-build-N` dari tab Actions workflow **Mobile app** atau terbaru di halaman workflow:
 
-`https://github.com/duycuf/tiktok-live-kit/actions/workflows/mobile.yml`
+`https://github.com/rzzroza/GameTikApp/actions/workflows/mobile.yml`
 
 Pasang IPA unsigned lewat AltStore atau Sideloadly. Keduanya menandatangani ulang IPA dengan Apple ID pengguna. Dengan Apple ID gratis, aplikasi biasanya berlaku sekitar 7 hari dan perlu dipasang ulang. Tidak ada pembaruan otomatis di iOS; untuk memperbarui IPA, unduh artifact baru dan pasang ulang.
 
@@ -166,7 +166,7 @@ pnpm test
 | `403 Forbidden host` | `allowLan` belum aktif atau `host` belum diisi alamat yang dipakai HP. Lihat bagian LAN. |
 | `Token host salah atau belum diisi` | Isi `controlToken` di layar pembuka aplikasi atau tautan `/games?token=...`, sama dengan `controlToken`/`KIT_CONTROL_TOKEN` di server. |
 | Tombol Perbarui aplikasi tidak muncul | Pastikan aplikasi dibuka dari APK Android, bukan browser. Tekan **Periksa pembaruan**. Pastikan sudah ada rilis `v2.0.0-build.N` dengan aset APK. |
-| Pemasangan pembaruan ditolak | Izinkan instalasi dari Live Game, lalu coba lagi. Pastikan APK berasal dari rilis repo ini. |
+| Pemasangan pembaruan ditolak | Izinkan instalasi dari GameTikApp, lalu coba lagi. Pastikan APK berasal dari rilis repo ini. |
 | IPA iOS tidak bisa dipasang | IPA unsigned harus ditandatangani ulang lewat AltStore atau Sideloadly. |
 | Workflow mobile gagal di iOS | Cek log job `ios`. Kegagalan iOS tidak menggagalkan rilis APK Android. |
 | Layar aplikasi putih | Periksa log server dan pastikan alamat server masih hidup. Tekan **Ganti server** untuk memilih alamat lain. |

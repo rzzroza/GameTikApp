@@ -74,21 +74,21 @@ jobs:
         run: |
           mkdir -p dist
           cp mobile/android/app/build/outputs/apk/release/app-release.apk \
-            "dist/live-game-2.0.0-build.${GITHUB_RUN_NUMBER}.apk"
+            "dist/gametikapp-2.0.0-build.${GITHUB_RUN_NUMBER}.apk"
       - name: Unggah artifact
         uses: actions/upload-artifact@v4
         with:
           name: android-apk-build-${{ github.run_number }}
-          path: dist/live-game-2.0.0-build.${{ github.run_number }}.apk
+          path: dist/gametikapp-2.0.0-build.${{ github.run_number }}.apk
       - name: Buat GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="v2.0.0-build.${GITHUB_RUN_NUMBER}"
-          APK="dist/live-game-2.0.0-build.${GITHUB_RUN_NUMBER}.apk"
+          APK="dist/gametikapp-2.0.0-build.${GITHUB_RUN_NUMBER}.apk"
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" "$APK" \
-              --title "Live Game ${TAG}" \
+              --title "GameTikApp ${TAG}" \
               --notes "Build otomatis dari commit ${GITHUB_SHA} oleh GitHub Actions." \
               --latest
           else
@@ -123,9 +123,9 @@ jobs:
             build
           mkdir -p Payload
           cp -R build/Release-iphoneos/App.app Payload/App.app
-          ditto -c -k --sequesterRsrc --keepParent Payload ../live-game-unsigned.ipa
+          ditto -c -k --sequesterRsrc --keepParent Payload ../gametikapp-unsigned.ipa
       - name: Unggah artifact IPA
         uses: actions/upload-artifact@v4
         with:
           name: ios-ipa-build-${{ github.run_number }}
-          path: mobile/ios/live-game-unsigned.ipa
+          path: mobile/ios/gametikapp-unsigned.ipa

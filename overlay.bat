@@ -12,4 +12,4 @@ set "BROWSER=msedge"
 if exist "%ProgramFiles%\Google\Chrome\Application\chrome.exe" set "BROWSER=%ProgramFiles%\Google\Chrome\Application\chrome.exe"
 if exist "%LocalAppData%\Google\Chrome\Application\chrome.exe" set "BROWSER=%LocalAppData%\Google\Chrome\Application\chrome.exe"
 
-start "" "%BROWSER%" --app=%OVERLAY_URL% --window-size=608,1080 --user-data-dir="%TEMP%\tiktok-live-kit-overlay" --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling --autoplay-policy=no-user-gesture-required --remote-debugging-port=9333
+start "" "%BROWSER%" --app=%OVERLAY_URL% --window-size=608,1080 --user-data-dir="%TEMP%\gametikapp-overlay" --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling --autoplay-policy=no-user-gesture-required --remote-debugging-port=9333

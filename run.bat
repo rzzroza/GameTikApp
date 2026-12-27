@@ -35,7 +35,7 @@ if defined NEED_INSTALL (
   echo [1/2] Pustaka sudah siap.
 )
 
-powershell -NoProfile -Command "try { $h = Invoke-RestMethod -Uri 'http://127.0.0.1:3939/api/health' -TimeoutSec 2; if ($h.app -eq 'tiktok-live-kit') { exit 0 } } catch {}; exit 1" >nul 2>&1
+powershell -NoProfile -Command "try { $h = Invoke-RestMethod -Uri 'http://127.0.0.1:3939/api/health' -TimeoutSec 2; if ($h.app -eq 'gametikapp') { exit 0 } } catch {}; exit 1" >nul 2>&1
 if not errorlevel 1 (
   echo [2/2] Server sudah berjalan.
   goto :open

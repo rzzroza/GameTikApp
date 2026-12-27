@@ -31,7 +31,7 @@ Server tetap menjadi sumber halaman web. Jadi perubahan UI, aturan game, atau su
 
 ### 2. Isi aplikasi
 
-- Proyek Capacitor ada di `mobile/`, dengan `appId` `com.duycuf.livegame`, nama tampilan `Live Game`, ikon dari `public/pwa/icons/`.
+- Proyek Capacitor ada di `mobile/`, dengan `appId` `com.duycuf.livegame`, nama tampilan `GameTikApp`, ikon dari `public/pwa/icons/`.
 - `mobile/www/index.html` adalah layar pembuka lokal berbahasa Indonesia. Pada pemakaian pertama pengguna mengisi alamat server, misalnya `https://game.contoh.id` atau IP LAN `http://192.168.1.10:3939`. Alamat dan token host opsional disimpan di `SharedPreferences` aplikasi, lalu aplikasi membuka `<server>/games?token=...`.
 - `mobile/www/config.js` di-commit dengan nilai kosong. Bila variabel repo `APP_SERVER_URL` diisi, workflow menulis nilai itu ke `config.js` sebelum build; layar pembuka memakai alamat itu sebagai isian awal dan tetap bisa diganti pengguna.
 - Navigasi ke server pengguna diizinkan di WebView (`allowNavigation: ["*"]`), `usesCleartextTraffic` aktif, dan `allowMixedContent` aktif, karena server lokal pengguna bisa belum HTTPS. Ini hanya untuk server yang dimasukkan pengguna sendiri.
@@ -42,7 +42,7 @@ Server tetap menjadi sumber halaman web. Jadi perubahan UI, aturan game, atau su
 
 ### 3. Pembaruan otomatis Android
 
-- Workflow build Android menaikkan `versionCode` dari nomor run GitHub (`GITHUB_RUN_NUMBER`) dan menulis `versionName` seperti `2.0.0-build.12`. Tag rilis: `v2.0.0-build.12`. Asset APK: `live-game-2.0.0-build.12.apk`.
+- Workflow build Android menaikkan `versionCode` dari nomor run GitHub (`GITHUB_RUN_NUMBER`) dan menulis `versionName` seperti `2.0.0-build.12`. Tag rilis: `v2.0.0-build.12`. Asset APK: `gametikapp-2.0.0-build.12.apk`.
 - APK harus ditandatangani dengan kunci yang sama di setiap build agar bisa memperbarui instalasi lama. Workflow selalu memakai satu keystore self-signed yang di-commit khusus untuk sideload (`mobile/android/keystore/sideload.keystore`, kata sandi terdokumentasi di `docs/MOBILE-APP.md`). Tidak ada secrets signing yang perlu diatur pengguna dan tidak ada risiko ganti kunci yang memaksa uninstal. Keystore ini bukan rahasia dan bukan untuk Play Store atau distribusi resmi; bila nanti pindah ke Play Store, buat kunci baru dan terima satu kali uninstal.
 - Workflow membuat GitHub Release terbaru saat push ke `main` atau `workflow_dispatch`, mengunggah APK ke release, dan menyimpan artifact workflow.
 - Di aplikasi Android, `installUpdate(url, namaFile)` di `LiveApp` mengunduh APK ke cache aplikasi di thread latar, lalu membuka pemasang Android lewat FileProvider. Manifest meminta izin `REQUEST_INSTALL_PACKAGES`; bila belum diizinkan, aplikasi membuka layar pengaturan izin pemasangan dan menampilkan pesan untuk menekan tombol lagi setelah diizinkan.

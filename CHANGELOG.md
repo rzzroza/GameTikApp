@@ -20,7 +20,7 @@
 
 ### Aplikasi mobile dan rilis otomatis
 
-- Proyek Capacitor 7.6.11 di `mobile/` untuk Android dan iOS, appId `com.duycuf.livegame`, nama **Live Game**, ikon dari `public/pwa/icons/`.
+- Proyek Capacitor 7.6.11 di `mobile/` untuk Android dan iOS, appId `com.duycuf.livegame`, nama **GameTikApp**, ikon dari `public/pwa/icons/`.
 - Layar pembuka lokal berbahasa Indonesia untuk mengisi alamat server dan token host opsional, tersimpan di SharedPreferences.
 - Jembatan native `LiveApp` Android untuk ganti server dan memasang APK pembaruan hanya dari rilis GitHub repo ini.
 - `public/pwa/app-update.js` memeriksa rilis GitHub di `/games` dan panel host, menampilkan tombol **Perbarui aplikasi**, dan diam di browser/iOS.
@@ -35,7 +35,7 @@
 
 ### Metadata dan tes
 
-- `package.json` menjadi `tiktok-live-kit` versi `2.0.0` dengan script mobile dan metadata repo.
+- `package.json` menjadi `gametikapp` versi `2.0.0` dengan script mobile dan metadata repo.
 - `config.json` bawaan memakai tema `mbg-sawit` dan username TikTok kosong; pengaturan lokal `data/settings.json` tetap menang.
 - Tes baru untuk MBG vs SAWIT, updater aplikasi, dan validasi alamat server mobile.
 

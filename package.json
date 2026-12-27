@@ -1,16 +1,16 @@
 {
-  "name": "tiktok-live-kit",
+  "name": "gametikapp",
   "version": "2.0.0",
   "description": "Game LIVE interaktif untuk TikTok LIVE: MBG vs SAWIT 3D dan Vote Kebiasaan sehari-hari, lengkap dengan overlay, panel host, PWA, serta aplikasi Android dan iOS.",
   "type": "module",
   "private": true,
   "repository": {
     "type": "git",
-    "url": "https://github.com/duycuf/tiktok-live-kit.git"
+    "url": "https://github.com/rzzroza/GameTikApp.git"
   },
-  "homepage": "https://github.com/duycuf/tiktok-live-kit#readme",
+  "homepage": "https://github.com/rzzroza/GameTikApp#readme",
   "bugs": {
-    "url": "https://github.com/duycuf/tiktok-live-kit/issues"
+    "url": "https://github.com/rzzroza/GameTikApp/issues"
   },
   "keywords": [
     "tiktok-live",

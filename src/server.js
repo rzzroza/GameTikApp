@@ -297,7 +297,7 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
-  if (p === '/api/health') return json(res, { status: 'ok', app: 'tiktok-live-kit', theme: theme.id, live: manager.status.state });
+  if (p === '/api/health') return json(res, { status: 'ok', app: 'gametikapp', theme: theme.id, live: manager.status.state });
   if (p === '/api/export.csv') {
     res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="top-${theme.id}-${new Date().toISOString().slice(0, 10)}.csv"` });
     return res.end(session.csv());

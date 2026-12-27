@@ -1,6 +1,6 @@
 {
   "appId": "com.duycuf.livegame",
-  "appName": "Live Game",
+  "appName": "GameTikApp",
   "webDir": "mobile/www",
   "loggingBehavior": "none",
   "server": {

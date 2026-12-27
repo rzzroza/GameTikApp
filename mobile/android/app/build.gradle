@@ -2,7 +2,7 @@ apply plugin: 'com.android.application'
 
 def appVersionCode = (findProperty('appVersionCode') ?: System.getenv('APP_VERSION_CODE') ?: '1').toString().toInteger()
 def appVersionName = (findProperty('appVersionName') ?: System.getenv('APP_VERSION_NAME') ?: '2.0.0-build.0').toString()
-def appRepo = (findProperty('appRepo') ?: System.getenv('APP_REPO') ?: 'duycuf/tiktok-live-kit').toString()
+def appRepo = (findProperty('appRepo') ?: System.getenv('APP_REPO') ?: 'rzzroza/GameTikApp').toString()
 
 android {
     namespace "com.duycuf.livegame"

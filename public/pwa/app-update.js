@@ -149,7 +149,7 @@ function init() {
     try {
       const result = String(bridge.installUpdate(latest.apk.url, latest.apk.name) || '');
       ui.status.textContent = result === 'izin'
-        ? 'Izinkan pemasangan dari Live Game di pengaturan, lalu tekan Perbarui aplikasi lagi.'
+        ? 'Izinkan pemasangan dari GameTikApp di pengaturan, lalu tekan Perbarui aplikasi lagi.'
         : result === 'invalid'
           ? 'Alamat pembaruan tidak valid.'
           : 'Mengunduh pembaruan…';

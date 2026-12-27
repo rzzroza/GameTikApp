@@ -1,4 +1,4 @@
-# Arah desain Live Game
+# Arah desain GameTikApp
 
 Dokumen ini merangkum arah visual, tipografi, gerak, dan perilaku antarmuka untuk dua game TikTok LIVE serta shell PWA/aplikasi mobile.
 

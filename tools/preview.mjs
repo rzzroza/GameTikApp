@@ -11,7 +11,7 @@ const child = spawn(process.execPath, ['src/server.js'], {
   env: {
     ...process.env,
     KIT_PREVIEW: '1',
-    KIT_DATA_DIR: process.env.KIT_DATA_DIR || path.join(os.tmpdir(), 'tiktok-live-kit-preview'),
+    KIT_DATA_DIR: process.env.KIT_DATA_DIR || path.join(os.tmpdir(), 'gametikapp-preview'),
   },
 });
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => child.kill(sig));

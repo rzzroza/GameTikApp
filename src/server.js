@@ -535,7 +535,11 @@ const server = http.createServer(async (req, res) => {
   if (p.startsWith('/themes/')) {
     const [id, ...rest] = p.slice(8).split('/');
     const t = listThemes(THEME_DIRS).find((x) => x.id === id);
-    return t ? serveFile(res, t.dir, rest.join('/') || 'index.html') : res.writeHead(404).end('Not found');
+    if (!t) return res.writeHead(404).end('Not found');
+    const rel = rest.join('/');
+    // Only the active theme has matching game state; stale links go to the active overlay.
+    if (t.id !== theme.id && (rel === '' || rel === 'index.html')) return res.writeHead(302, { Location: `/overlay${url.search}` }).end();
+    return serveFile(res, t.dir, rel || 'index.html');
   }
   res.writeHead(404).end('Not found');
 });
@@ -811,7 +815,7 @@ async function shutdown(code = 0) {
   await manager.stop();
   process.exit(code);
 }
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
+process.on('SIGINT', () => shutdown());
+process.on('SIGTERM', () => shutdown());
 process.on('uncaughtException', (err) => console.error('[error tidak tertangani]', err));
 process.on('unhandledRejection', (err) => console.error('[promise gagal]', err));

@@ -47,6 +47,7 @@
 ### Pembersihan dan keamanan
 
 - Hapus dashboard lama; halaman Game kini bagian dari shell aplikasi.
+- Tautan **Lihat overlay** hanya tampil untuk game aktif; `/themes/<id>/index.html` milik game nonaktif dialihkan ke `/overlay` agar overlay tidak merender state game lain.
 - Hapus panel tes manual dan duplikasi pengaturan; kontrol tes server tetap dipertahankan untuk kebutuhan tes otomatis.
 - Hapus keystore lama yang sebelumnya di-commit; `.gitignore` menambah `.codegraph/` dan keystore release.
 - Service worker versi 2 hanya menyimpan shell `/home` dan `/pwa/*`; data live tidak pernah di-cache.

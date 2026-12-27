@@ -208,13 +208,16 @@
           pick.disabled = false;
         }
       });
-      const open = document.createElement('a');
-      open.className = 'btn';
-      open.href = theme.active ? '/overlay' : `/themes/${encodeURIComponent(theme.id)}/index.html`;
-      open.target = '_blank';
-      open.rel = 'noopener';
-      open.textContent = 'Lihat overlay';
-      actions.append(pick, open);
+      actions.append(pick);
+      if (theme.active) {
+        const open = document.createElement('a');
+        open.className = 'btn';
+        open.href = '/overlay';
+        open.target = '_blank';
+        open.rel = 'noopener';
+        open.textContent = 'Lihat overlay';
+        actions.append(open);
+      }
       el.append(badge, h, desc, actions);
       return el;
     };

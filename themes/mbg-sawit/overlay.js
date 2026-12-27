@@ -1210,7 +1210,7 @@ function render() {
 }
 
 function setGame(next) {
-  if (!next) return;
+  if (!next || !next.stalls) return;
   game = next;
   if (!primed) {
     primed = true;

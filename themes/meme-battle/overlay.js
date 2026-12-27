@@ -584,7 +584,7 @@
   setInterval(tick, 120);
 
   function setGame(next) {
-    if (!next) return;
+    if (!next || !Number.isFinite(next.rounds) || typeof next.phase !== 'string') return;
     offset = Number(next.now || Date.now()) - Date.now();
     game = next;
     render();

@@ -70,7 +70,7 @@ Token didefinisikan di `:root` pada `public/pwa/app.css` (`--bg`, `--surface`, `
 - Navigasi bawah tetap menampilkan Beranda, Game, Panel, Live, Server, dan Setelan. Bantuan dan Privasi dibuka dari header atau kartu terkait. Overlay berdiri sendiri tanpa navigasi aplikasi.
 - Back Android kembali ke halaman sebelumnya atau Beranda, tidak langsung menutup aplikasi dari halaman panel, live, atau halaman lain.
 - Beranda menampilkan status server dan live, pemeriksaan perangkat, panduan awal 4 langkah, dan banner pembaruan bila ada rilis baru.
-- Game menampilkan kartu per tema dengan nama, deskripsi, badge aktif, tombol **Pakai untuk live**, dan tautan pratinjau overlay. Satu kolom di HP, dua kolom mulai 720px, tombol minimal 44px.
+- Game menampilkan kartu per tema dengan nama, deskripsi, badge aktif, dan tombol **Pakai untuk live**; hanya kartu game aktif yang punya tautan **Lihat overlay**. Satu kolom di HP, dua kolom mulai 720px, tombol minimal 44px.
 - Panel menyematkan `host.html` game aktif lewat `/panel?embed=1`. `/control` diarahkan ke `/panel`; tema tanpa `host.html` diarahkan ke `/games`.
 - Panel host memakai `/pwa/app.css` yang sama dan dibagi menjadi tab: Ringkasan, Kontrol, Gift custom (MBG vs SAWIT) atau Statistik (Vote Kebiasaan), dan Aktivitas. Kontrol tes manual dihapus; pengaturan suara dan tampilan ditautkan ke `/settings`.
 - Live memuat status koneksi, form username TikTok (Sambung/Putus), serta tombol buka overlay dan cek area aman.

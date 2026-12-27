@@ -203,6 +203,35 @@ test('mbg-sawit: cached top lists stay sorted and refresh after new activity', (
   assert.equal(s.topGifters[0].id, 'd');
 });
 
+test('overlay: inactive theme links redirect to the active overlay and mismatched game state is ignored', async () => {
+  await withServer({ THEME: 'mbg-sawit' }, async (port) => {
+    for (const [p, want] of [
+      ['/themes/meme-battle/index.html', '/overlay'],
+      ['/themes/meme-battle/', '/overlay'],
+      ['/themes/meme-battle/index.html?safe=1', '/overlay?safe=1'],
+    ]) {
+      const res = await request(port, { path: p });
+      assert.equal(res.status, 302, `${p} redirects`);
+      assert.equal(res.headers.location, want, `${p} location`);
+    }
+    const active = await request(port, { path: '/themes/mbg-sawit/index.html' });
+    assert.equal(active.status, 200, 'active overlay is served');
+    const asset = await request(port, { path: '/themes/meme-battle/overlay.js' });
+    assert.equal(asset.status, 200, 'inactive theme assets still load');
+    const overlay = await request(port, { path: '/overlay' });
+    assert.equal(overlay.status, 302);
+    assert.match(overlay.headers.location, /^\/themes\/mbg-sawit\//);
+  });
+
+  const app = fs.readFileSync(path.join(ROOT, 'public/pwa/app.js'), 'utf8');
+  assert.doesNotMatch(app, /\/themes\/\$\{encodeURIComponent\(theme\.id\)\}\/index\.html/);
+  assert.match(app, /if \(theme\.active\) \{[\s\S]{0,220}open\.href = '\/overlay'/);
+  const dark = fs.readFileSync(path.join(ROOT, 'themes/meme-battle/overlay.js'), 'utf8');
+  assert.match(dark, /function setGame\(next\) \{\s*if \(!next \|\| !Number\.isFinite\(next\.rounds\) \|\| typeof next\.phase !== 'string'\) return;/);
+  const mbg = fs.readFileSync(path.join(ROOT, 'themes/mbg-sawit/overlay.js'), 'utf8');
+  assert.match(mbg, /function setGame\(next\) \{\s*if \(!next \|\| !next\.stalls\) return;/);
+});
+
 test('front-end: redirects, backoff, shell-only SW fallback, touch targets, labels and docs', () => {
   const sw = fs.readFileSync(path.join(ROOT, 'public/pwa/sw.js'), 'utf8');
   assert.match(sw, /shellNav/);

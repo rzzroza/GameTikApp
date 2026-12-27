@@ -14,6 +14,12 @@
     "allowMixedContent": true,
     "backgroundColor": "#17131F"
   },
+  "plugins": {
+    "Nodejs": {
+      "nodeDir": "nodejs",
+      "startMode": "manual"
+    }
+  },
   "ios": {
     "path": "mobile/ios",
     "contentInset": "never",

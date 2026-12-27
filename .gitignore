@@ -6,7 +6,10 @@ data/
 .DS_Store
 **/assets/raw/
 
+# generated embedded Node runtime for the mobile app
+mobile/www/nodejs/
+dist/
+
 # local-only planning notes and editor settings
-docs/PLAN.md
 .superpowers/
 .claude/

@@ -29,8 +29,9 @@
     "dev": "node --watch src/server.js",
     "test": "node --test",
     "mobile:config": "node tools/write-app-config.mjs",
-    "mobile:copy": "node tools/write-app-config.mjs && cap copy",
-    "mobile:sync": "node tools/write-app-config.mjs && cap sync",
+    "mobile:prepare": "node tools/prepare-mobile-node.mjs",
+    "mobile:copy": "node tools/write-app-config.mjs && node tools/prepare-mobile-node.mjs && cap copy",
+    "mobile:sync": "node tools/write-app-config.mjs && node tools/prepare-mobile-node.mjs && cap sync",
     "assets:cut": "uv run --no-project --with pillow --with numpy python tools/cut-sheet.py",
     "assets:alpha": "uv run --no-project --with pillow --with numpy python tools/black-to-alpha.py"
   },
@@ -45,10 +46,11 @@
     "ws": "^8.22.0"
   },
   "devDependencies": {
-    "@capacitor/android": "7.6.11",
-    "@capacitor/cli": "7.6.11",
-    "@capacitor/core": "7.6.11",
-    "@capacitor/ios": "7.6.11"
+    "@capacitor/android": "8.7.2",
+    "@capacitor/cli": "8.7.2",
+    "@capacitor/core": "8.7.2",
+    "@capacitor/ios": "8.7.2",
+    "@capawesome/capacitor-nodejs": "0.3.1"
   },
   "license": "MIT"
 }

@@ -46,13 +46,13 @@ Server Node (src/server.js)
         +--> aplikasi Android / PWA iOS (WebView ke server)
 ```
 
-Server adalah satu-satunya sumber state dan halaman web. Aplikasi mobile hanya jendela WebView yang terhubung ke server pengguna; server Node tidak dibundel ke dalam APK/IPA.
+Server adalah satu-satunya sumber state dan halaman web. Di Android dan iOS, server Node yang sama dijalankan otomatis di dalam aplikasi (lewat `@capawesome/capacitor-nodejs`) memakai folder data aplikasi, sehingga aplikasi bisa langsung dipakai tanpa VPS, PC, atau Termux. Mode server eksternal (VPS/LAN) tetap tersedia lewat **Gunakan server lain**.
 
 ## Struktur repo
 
 | Path | Isi |
 |---|---|
-| `src/server.js` | HTTP/WebSocket, koneksi TikTok LIVE, rute `/games`, `/panel`, `/overlay` |
+| `src/server.js` | HTTP/WebSocket, koneksi TikTok LIVE, rute `/games`, `/panel`, `/overlay`, ekspor `ready` untuk server tertanam |
 | `src/core/` | Pipeline event, sesi, progresi, telemetri, TTS, aturan umum, `mbg-sawit.js`, `meme-battle.js` |
 | `src/providers/` | Sumber event: konektor langsung, TikFinity, demo, manager reconnect |
 | `themes/mbg-sawit/` | Overlay 3D, host panel, konten menu dan bobot sawit, theme, aset |
@@ -61,9 +61,8 @@ Server adalah satu-satunya sumber state dan halaman web. Aplikasi mobile hanya j
 | `public/games.html` | Dashboard pemilih game |
 | `public/sdk/` | SDK overlay: `kit.js`, `scene.js`, `scene3d.js`, `stage3d.js`, `fx.js`, `audio.js`, `voice-fx.js`, `host-life.js`, `hud.js`, `live-board.js`, `host-stats.js` |
 | `public/pwa/` | Manifest, service worker, tombol pasang PWA, pemeriksa pembaruan aplikasi |
-| `mobile/` | Proyek Capacitor Android dan iOS, layar pembuka lokal, keystore sideload |
-| `tools/` | `make-audio.mjs`, `write-app-config.mjs`, `preview.mjs`, utilitas aset |
-| `docs/` | Panduan tema, aset, go-live, ide tema, dan aplikasi mobile (`docs/MOBILE-APP.md`) |
+| `mobile/` | Proyek Capacitor Android dan iOS, server Node tertanam (`mobile/runtime`, `mobile/www/nodejs`), layar pembuka lokal, keystore sideload |
+| `tools/` | `make-audio.mjs`, `write-app-config.mjs`, `prepare-mobile-node.mjs`, `preview.mjs`, utilitas aset |
 | `.github/workflows/` | `ci.yml` (tes) dan `mobile.yml` (APK, Release, IPA unsigned) |
 | `test/` | Tes aturan game, server, PWA, aplikasi mobile, dan soak |
 
@@ -237,13 +236,14 @@ Gift dikenali dari `id` atau `names` (huruf kecil, spasi dirapikan). Kunci efek 
 
 ## Aplikasi Android dan iOS
 
-Aplikasi mobile adalah WebView yang terhubung ke server game. Server tetap berjalan di VPS, komputer, atau Termux.
+Aplikasi mobile membawa server Node dan halaman game di dalamnya. Saat dibuka, aplikasi menyalakan server lokal (`127.0.0.1:3939`) lalu membuka `/games`; data pengaturan dan sesi disimpan di folder data aplikasi.
 
-- **Android**: unduh APK terbaru dari halaman [Releases](https://github.com/rzzroza/GameTikApp/releases/latest), pasang, lalu isi alamat server di layar pembuka **GameTikApp**. Tombol **Perbarui aplikasi** muncul bila ada build lebih baru. Tombol **Ganti server** membuka ulang layar pembuka tanpa menghapus pengaturan server.
-- **iOS**: gunakan PWA lewat Safari (**Bagikan > Tambah ke Layar Utama**). IPA unsigned tersedia sebagai artifact workflow **Mobile app** di GitHub Actions untuk dipasang dengan AltStore atau Sideloadly.
-- **Keamanan**: aplikasi tidak memuat server Node. Pembaruan hanya menerima aset APK rilis dari repo ini. Tombol pembaruan tidak tampil di overlay.
+- **Android**: unduh APK terbaru dari halaman [Releases](https://github.com/rzzroza/GameTikApp/releases/latest), pasang, lalu buka **GameTikApp**. Tombol **Perbarui aplikasi** muncul bila ada build lebih baru. Tombol **Ganti server** membuka ulang layar pembuka tanpa menghapus pengaturan server.
+- **iOS**: IPA unsigned tersedia sebagai artifact workflow **Mobile app** di GitHub Actions untuk dipasang dengan AltStore atau Sideloadly. PWA lewat Safari tetap bisa dipakai untuk server eksternal.
+- **Server lain**: pilih **Gunakan server lain** di layar pembuka untuk memakai server VPS/LAN seperti sebelumnya, lalu **Kembali ke server lokal** untuk memakai server tertanam lagi. Token host disimpan terpisah per server.
+- **Keamanan**: pembaruan hanya menerima aset APK rilis dari repo ini. Tombol pembaruan dan ganti server tidak tampil di overlay.
 
-Detail server LAN, Termux, HTTPS VPS, pembaruan APK, IPA unsigned, dan keystore sideload ada di [docs/MOBILE-APP.md](docs/MOBILE-APP.md).
+Untuk pengembangan native: JDK 21 dan Android SDK untuk Android, macOS dengan Xcode 15 atau lebih baru untuk iOS. Runtime Node iOS diunduh oleh `node node_modules/@capawesome/capacitor-nodejs/scripts/postinstall.js` di macOS. Keystore sideload ada di `mobile/android/keystore/sideload.keystore` (hanya untuk sideload, bukan Play Store).
 
 ### Build dan rilis
 
@@ -260,7 +260,8 @@ Untuk pengembangan lokal:
 
 ```bash
 pnpm mobile:config  # tulis mobile/www/config.js dari APP_SERVER_URL
-pnpm mobile:sync    # tulis config + npx cap sync
+pnpm mobile:prepare # siapkan server Node tertanam di mobile/www/nodejs
+pnpm mobile:sync    # tulis config, siapkan server Node, lalu npx cap sync
 ```
 
 ## Deploy dan live dari HP
@@ -285,7 +286,20 @@ Live tanpa OBS dan PC memakai fitur **Mobile gaming / Bagikan layar** di aplikas
 
 Catatan: opsi Mobile gaming tidak tersedia di semua akun/region. Audio TTS diputar browser dan belum tentu ikut terekam saat bagikan layar. Di Termux, jalankan `pkg install nodejs`, lalu `pnpm install && pnpm start`.
 
-Panduan OBS/LIVE Studio lengkap ada di [docs/GO-LIVE.md](docs/GO-LIVE.md).
+### Live dengan OBS atau LIVE Studio
+
+1. Buka `/overlay?safe` untuk memastikan teks aman, atau `/overlay` untuk layar penuh.
+2. Tambahkan jendela browser overlay ke OBS atau LIVE Studio. Untuk OBS ke LIVE Studio, pakai OBS Virtual Camera.
+3. Buka `/panel` di perangkat lain untuk mengatur koneksi TikTok LIVE, suara, dan tes. Server harus tetap berjalan selama live.
+
+### Live dari HP dengan server tertanam
+
+1. Buka aplikasi **GameTikApp**; server lokal menyala otomatis dan halaman `/games` terbuka.
+2. Buka `/panel`, isi username TikTok, lalu klik **Sambung**.
+3. Buka `/overlay` di perangkat kedua di jaringan yang sama (isi `host: "0.0.0.0"` dan `allowLan: true` di pengaturan server lokal) atau tampilkan overlay di perangkat yang sama.
+4. Untuk live tanpa OBS, pakai **LIVE > Mobile gaming / Bagikan layar** di aplikasi TikTok, lalu kembali ke `/overlay` dan tekan **Layar penuh + suara**.
+
+Di iOS, server tertanam ada di IPA unsigned; PWA hanya membuka server eksternal.
 
 ## Pengembangan
 
@@ -298,8 +312,9 @@ Panduan OBS/LIVE Studio lengkap ada di [docs/GO-LIVE.md](docs/GO-LIVE.md).
 | `pnpm preview` | Autopilot lokal dengan folder data sementara |
 | `pnpm test` | Menjalankan seluruh tes `node --test` |
 | `pnpm mobile:config` | Menulis `mobile/www/config.js` dari `APP_SERVER_URL` |
-| `pnpm mobile:copy` | Tulis config lalu `cap copy` |
-| `pnpm mobile:sync` | Tulis config lalu `cap sync` |
+| `pnpm mobile:prepare` | Menyiapkan server Node tertanam di `mobile/www/nodejs` |
+| `pnpm mobile:copy` | Tulis config, siapkan server, lalu `cap copy` |
+| `pnpm mobile:sync` | Tulis config, siapkan server, lalu `cap sync` |
 | `pnpm assets:cut` | Memotong sprite sheet dengan `tools/cut-sheet.py` |
 | `pnpm assets:alpha` | Menghapus latar belakang gambar dengan `tools/black-to-alpha.py` |
 
@@ -324,7 +339,7 @@ Cakupan utama:
 - Jangan mengubah `src/` atau `public/sdk/` untuk kebutuhan satu theme; taruh logika khusus di `theme.js`.
 - Data penonton selalu masuk DOM lewat `textContent` atau escaping, bukan `innerHTML`.
 - Jangan commit `data/`, `assets/raw/`, token, atau key.
-- Panduan lengkap: [docs/THEME.md](docs/THEME.md), [docs/IDEA.md](docs/IDEA.md), [docs/ASSETS-GUIDE.md](docs/ASSETS-GUIDE.md), dan [DESIGN.md](DESIGN.md).
+- Semua kunci theme dijelaskan di `themes/template/theme.json`, `themes/template-3d/theme.json`, dan `DESIGN.md`.
 
 ## Troubleshooting
 
@@ -338,7 +353,7 @@ Cakupan utama:
 | Suara tidak keluar di HP | Tekan **Layar penuh + suara** sekali; naikkan volume media; pastikan server bisa mengakses internet untuk TTS. |
 | Layar terpotong di desktop | Game memakai rasio 9:16; gunakan layar portrait atau jendela sempit. |
 | `403 Forbidden host` | Buka lewat `localhost`/`127.0.0.1`, isi `allowLan: true` untuk LAN, atau akses lewat domain HTTPS di belakang reverse proxy. |
-| Aplikasi Android tidak membuka server | Lihat [docs/MOBILE-APP.md](docs/MOBILE-APP.md), terutama bagian server LAN dan token host. |
+| Aplikasi Android/iOS tidak membuka server lokal | Pastikan build memuat `mobile/www/nodejs` (jalankan `pnpm mobile:prepare` sebelum build). Tekan **Coba lagi** atau **Gunakan server lain**. |
 
 ## Kredit dan lisensi
 

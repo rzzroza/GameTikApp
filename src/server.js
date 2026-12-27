@@ -297,7 +297,10 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
-  if (p === '/api/health') return json(res, { status: 'ok', app: 'gametikapp', theme: theme.id, live: manager.status.state });
+  if (p === '/api/health') {
+    res.setHeader('Cache-Control', 'no-store');
+    return json(res, { status: 'ok', app: 'gametikapp', theme: theme.id, live: manager.status.state });
+  }
   if (p === '/api/export.csv') {
     res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="top-${theme.id}-${new Date().toISOString().slice(0, 10)}.csv"` });
     return res.end(session.csv());
@@ -332,6 +335,8 @@ const wss = new WebSocketServer({
   server, path: '/ws', maxPayload: 256 * 1024,
   verifyClient: ({ origin, req }) => hostOk(req.headers.host) && sameOrigin(origin, req.headers.host),
 });
+// WebSocketServer ikut memancarkan error server HTTP; tanpa listener ini error listen melempar uncaught sebelum handler server berjalan.
+wss.on('error', () => {});
 
 const send = (ws, msg) => { if (ws.readyState === 1) ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg)); };
 function broadcast(msg, role) {
@@ -548,6 +553,16 @@ for (const h of HOSTS.slice(1)) { // extra addresses: same handler, same WebSock
   extra.listen(PORT, h, () => console.log(`  - Juga tersedia di http://${h}:${PORT}/overlay`));
 }
 
+let settleReady;
+// Dipakai server tertanam (mobile/runtime) untuk menunggu port benar-benar siap.
+export const ready = new Promise((resolve) => { settleReady = resolve; });
+server.once('listening', () => settleReady(true));
+server.on('error', (e) => {
+  console.error(`[jaringan] server tidak bisa berjalan di ${HOSTS[0]}:${PORT} (${e.code || e.message})`);
+  settleReady(false);
+  // biarkan server tertanam mengirim pesan gagal sebelum proses ditutup
+  setImmediate(() => shutdown(1));
+});
 server.listen(PORT, HOSTS[0], () => {
   console.log(`\n  TikTok Live Kit · theme: ${theme.name}`);
   console.log(`  - Panel host: http://localhost:${PORT}/`);
@@ -556,14 +571,14 @@ server.listen(PORT, HOSTS[0], () => {
   else if (config.autoConnect) console.log('  - Live TikTok: isi username di panel host (/) untuk mulai menerima komentar & gift.');
 });
 
-async function shutdown() {
+async function shutdown(code = 0) {
   clearInterval(heartbeat);
   clearInterval(periodicTimer);
   demo.stop();
   session.save();
   progression.flush();
   await manager.stop();
-  process.exit(0);
+  process.exit(code);
 }
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

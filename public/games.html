@@ -3,53 +3,42 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#F4E8D7">
+<meta name="theme-color" content="#141312">
 <title>Pilih Game LIVE</title>
 <link rel="icon" href="data:,">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/pwa/app.css">
 <style>
-  :root {
-    --paper: #F4E8D7;
-    --paper-2: #FFF9EF;
-    --ink: #17131F;
-    --ink-soft: #4C4357;
-    --accent: #FF5B45;
-    --display: 'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, sans-serif;
-    --body: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  }
-  * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
-  body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.5; }
-  a { color: inherit; }
-  button { font: inherit; cursor: pointer; }
-  :focus-visible { outline: 4px solid var(--accent); outline-offset: 2px; }
-  .wrap { max-width: 980px; margin: 0 auto; padding: 0 20px 36px; }
-  .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 26px 0 18px; border-bottom: 3px solid var(--ink); }
-  h1 { margin: 0; font-family: var(--display); font-size: clamp(28px, 6vw, 40px); font-weight: 800; letter-spacing: -.5px; line-height: 1; }
-  h1 span { display: inline-block; background: var(--accent); border: 3px solid var(--ink); border-radius: 8px; padding: 0 8px 2px; box-shadow: 3px 3px 0 var(--ink); }
-  .sub { margin: 8px 0 0; color: var(--ink-soft); font-weight: 700; font-size: 15px; }
-  .links { display: flex; flex-wrap: wrap; gap: 8px; }
-  .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; border: 2px solid var(--ink); border-radius: 8px; background: var(--paper); color: var(--ink); padding: 9px 16px; font-size: 15px; font-weight: 800; text-decoration: none; transition: background .12s ease, color .12s ease; }
-  .btn:hover { background: var(--ink); color: var(--paper); }
-  .btn.primary { background: var(--accent); }
-  .btn.primary:hover { background: var(--ink); color: var(--paper); }
-  .btn.dark { background: var(--ink); color: var(--paper); }
-  .btn.dark:hover { background: var(--accent); color: var(--ink); }
-  .btn:disabled { opacity: .5; cursor: not-allowed; }
-  .grid { display: grid; gap: 16px; grid-template-columns: 1fr; margin-top: 22px; }
+  .wrap { max-width: 980px; }
+  .grid { display: grid; gap: 14px; grid-template-columns: 1fr; margin-top: 20px; }
   @media (min-width: 720px) { .grid { grid-template-columns: 1fr 1fr; } }
-  .card { display: flex; flex-direction: column; gap: 10px; background: var(--paper-2); border: 2px solid var(--ink); border-radius: 12px; padding: 18px; box-shadow: 5px 5px 0 var(--ink); min-width: 0; }
-  .card.active { background: var(--accent); }
-  .card h2 { margin: 0; font-family: var(--display); font-size: 24px; font-weight: 800; line-height: 1.15; }
-  .card p { margin: 0; font-size: 15px; font-weight: 600; color: var(--ink-soft); overflow-wrap: anywhere; }
-  .card.active p { color: var(--ink); }
-  .badge { align-self: flex-start; font-size: 13px; font-weight: 800; border: 2px solid var(--ink); border-radius: 6px; padding: 2px 8px; background: var(--paper-2); }
-  .card .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 6px; }
-  .status { margin-top: 18px; min-height: 24px; font-weight: 800; font-size: 15px; }
-  .note { margin-top: 18px; color: var(--ink-soft); font-size: 14px; font-weight: 600; }
-  .loading { margin-top: 22px; color: var(--ink-soft); font-weight: 700; }
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 20px;
+    min-width: 0;
+  }
+  .card.active { border-color: rgba(255, 91, 69, .45); }
+  .card h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.015em; line-height: 1.2; }
+  .card p { margin: 0; font-size: 14px; color: var(--ink-soft); overflow-wrap: anywhere; }
+  .badge {
+    align-self: flex-start;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    padding: 2px 9px;
+    color: var(--ink-soft);
+  }
+  .card.active .badge { border-color: rgba(255, 91, 69, .45); color: #FF9A8A; }
+  .card .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 8px; }
+  .status { margin-top: 16px; min-height: 22px; font-size: 14px; color: var(--ink-soft); }
+  .note { margin-top: 18px; }
+  .loading { margin-top: 20px; color: var(--ink-muted); font-size: 14px; }
+  [data-app-tools] { margin-top: 16px; }
 </style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -61,7 +50,7 @@
 <body>
 <div class="wrap">
   <header class="topbar">
-    <div>
+    <div class="brand">
       <h1>PILIH <span>GAME</span> LIVE</h1>
       <p class="sub">Satu game aktif untuk overlay dan panel host. Ganti kapan saja saat live sepi.</p>
     </div>
@@ -71,11 +60,11 @@
     </nav>
   </header>
 
-  <main>
+  <main style="display:block">
     <div class="status" id="status" role="status" aria-live="polite"></div>
     <div class="grid" id="grid"><p class="loading">Memuat daftar game…</p></div>
     <p class="note">Game baru cukup ditambahkan sebagai folder di <strong>themes/</strong> dengan <strong>theme.json</strong> dan <strong>index.html</strong>, lalu muncul otomatis di halaman ini. Game yang sedang tampil di overlay ditandai <strong>Sedang dipakai</strong>.</p>
-    <div class="row" data-app-tools style="margin-top:16px;align-items:center"></div>
+    <div class="row center" data-app-tools></div>
   </main>
 </div>
 <script>
@@ -125,7 +114,7 @@ function card(theme) {
   pick.disabled = Boolean(theme.active);
   pick.addEventListener('click', () => activate(theme, pick));
   const open = document.createElement('a');
-  open.className = 'btn dark';
+  open.className = 'btn';
   open.href = theme.active ? '/overlay' : `/themes/${encodeURIComponent(theme.id)}/index.html`;
   open.target = '_blank';
   open.rel = 'noopener';

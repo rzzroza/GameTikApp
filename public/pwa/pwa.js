@@ -10,7 +10,7 @@
     btn.id = 'pwaInstall';
     btn.type = 'button';
     btn.textContent = 'Pasang aplikasi';
-    btn.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:9999;min-height:46px;padding:10px 16px;border:2px solid #17131F;border-radius:8px;background:#FF5B45;color:#17131F;font:800 15px system-ui,sans-serif;box-shadow:4px 4px 0 #17131F;cursor:pointer';
+    btn.className = 'pwa-install';
     btn.addEventListener('click', async () => {
       if (!deferred) return;
       const prompt = deferred;
@@ -38,7 +38,7 @@
       addEventListener('DOMContentLoaded', () => {
         const note = document.createElement('p');
         note.textContent = 'Pasang ke layar utama: tekan Bagikan lalu Tambah ke Layar Utama.';
-        note.style.cssText = 'margin:18px 0 0;padding:12px 14px;border:2px solid #17131F;border-radius:10px;background:#FFF9EF;font:700 15px system-ui,sans-serif;color:#17131F';
+        note.className = 'pwa-note';
         const anchor = document.querySelector('.note');
         if (anchor) anchor.before(note); else document.body.append(note);
       }, { once: true });
@@ -47,6 +47,11 @@
 
   if (!('serviceWorker' in navigator)) return;
   if (!/^https?:$/.test(location.protocol)) return;
+  if (location.hostname === '127.0.0.1') {
+    // server lokal aplikasi di WebView tidak perlu service worker
+    navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister())).catch(() => {});
+    return;
+  }
   addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
   });

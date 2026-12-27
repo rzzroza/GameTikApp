@@ -1,7 +1,7 @@
 // Service worker kecil: hanya halaman shell, ikon, dan skrip PWA.
 // Data live (api, ws, tts, overlay, themes) selalu dari jaringan.
-const CACHE = 'live-kit-v2';
-const SHELL = ['/games', '/pwa/pwa.js', '/pwa/app-update.js', '/pwa/manifest.webmanifest', '/pwa/icons/icon-192.png', '/pwa/icons/icon-512.png', '/pwa/icons/icon-maskable-512.png'];
+const CACHE = 'live-kit-v3';
+const SHELL = ['/games', '/pwa/app.css', '/pwa/pwa.js', '/pwa/app-update.js', '/pwa/manifest.webmanifest', '/pwa/icons/icon-192.png', '/pwa/icons/icon-512.png', '/pwa/icons/icon-maskable-512.png'];
 const SKIP = ['/api/', '/ws', '/tts/', '/overlay', '/themes/', '/sdk/', '/panel'];
 
 self.addEventListener('install', (event) => {

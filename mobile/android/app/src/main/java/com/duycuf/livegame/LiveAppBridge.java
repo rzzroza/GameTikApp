@@ -79,6 +79,11 @@ public class LiveAppBridge {
     }
 
     @JavascriptInterface
+    public boolean clearServer() {
+        return prefs().edit().remove(KEY_URL).remove(KEY_TOKEN).commit();
+    }
+
+    @JavascriptInterface
     public void openServerSetup() {
         main.post(() -> {
             WebView webView = bridge.getWebView();

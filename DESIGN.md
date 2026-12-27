@@ -4,31 +4,38 @@ Dokumen ini merangkum arah visual, tipografi, gerak, dan perilaku antarmuka untu
 
 ## Identitas visual
 
-Gaya yang dipakai adalah poster zine stiker risograph: bidang kertas matte, garis tinta tebal, bayangan offset keras tanpa blur, dan satu warna aksen untuk momen penting. Dial: ENERGY 3 / RHYTHM 2 / MOTION 2.
+Halaman aplikasi (dashboard `/games`, panel host, layar pembuka aplikasi, dan ikon) memakai papan kontrol gelap yang tenang dan profesional. Bidang grafit netral, garis tipis, tipografi sans sistem yang rapat, dan satu aksen koral untuk momen penting. Dial: ENERGY 2 / RHYTHM 1 / MOTION 1. Overlay game tetap memakai gaya panggung dan warna temanya sendiri.
 
 ### Palet
 
 | Token | Nilai | Alasan |
 |---|---|---|
-| Paper | `#F4E8D7` | Kertas hangat menonjol di atas UI TikTok LIVE yang gelap. |
-| Paper light | `#FFF9EF` | Satu tingkat di atas kertas agar kartu dan panel maju tanpa blur atau glow. |
-| Ink | `#17131F` | Semua teks, outline, dan bayangan offset. Kontras tinggi. |
-| Accent | `#FF5B45` | Satu momen kunci dalam satu waktu: 5 detik terakhir, kartu menang, tombol aksi, badge game aktif. |
+| Background | `#141312` | Grafit hampir hitam, nyaman di ruangan gelap tanpa glow. |
+| Surface | `#1B1A18` | Kartu dan panel naik satu tingkat lewat garis tipis, bukan bayangan. |
+| Surface 2 | `#23211E` | Kontrol, statistik, dan baris daftar. |
+| Ink | `#F2EDE3` | Teks utama hangat dengan kontras tinggi. |
+| Ink soft | `#B8B1A6` | Teks sekunder dan label. |
+| Muted | `#938C81` | Catatan dan satuan. |
+| Accent | `#FF5B45` | Tombol utama, status penting, dan penanda game aktif. |
+| Ok | `#7FBF95` | Status tersambung. |
+| Danger | `#E4695A` | Kesalahan koneksi atau server. |
 
-Teks memakai tinta di atas kertas (15:1) atau tinta di atas aksen (5.95:1). Aksen tidak dipakai sebagai teks di atas kertas (2.82:1).
+Aksen dipakai hemat: satu tombol utama per area, garis kartu aktif, dan penanda fokus. Teks di atas aksen memakai `#141312`.
 
 ### Tipografi
 
-- Display: Bricolage Grotesque 700/800 untuk judul, skor, dan angka besar.
-- Body dan UI: Plus Jakarta Sans 500/700/800, buatan Indonesia dan terbaca di panel host.
-- Teks kanvas overlay tidak pernah di bawah 20px.
+- UI memakai font sans sistem (`ui-sans-serif`, `system-ui`, `-apple-system`, `Segoe UI`, `Roboto`) agar instan dimuat di HP, desktop, dan WebView tanpa ketergantungan jaringan.
+- Judul 24-34px berbobot 600 dengan tracking rapat, isi 14-16px, label 12-13px.
+- Angka statistik memakai `font-variant-numeric: tabular-nums`.
+- Teks kanvas overlay tidak pernah di bawah 20px; overlay tema bisa memakai font tema masing-masing.
 
 ### Motif
 
-- Bingkai tinta tebal, bayangan offset keras, sedikit kemiringan pada tag.
-- Tanpa pola latar, glow, atau gradien dekoratif.
-- ISI overlay dijaga di safe zone `Kit.safe`: atas 240px, kiri-kanan 100px, separuh kiri mulai y 1250, bawah mulai y 1760. `?safe` menandai zona terlarang.
+- Garis tipis `rgba(242, 237, 227, .10)` dan sudut membulat 10-14px; tanpa bayangan offset, tanpa badge stiker, tanpa gradien dekoratif.
+- Tombol utama koral, tombol sekunder permukaan, tombol tenang transparan.
+- Fokus keyboard berupa outline koral 2px.
 - Ikon UI berupa bentuk, badge, dan tipografi tanpa emoji.
+- ISI overlay dijaga di safe zone `Kit.safe`: atas 240px, kiri-kanan 100px, separuh kiri mulai y 1250, bawah mulai y 1760. `?safe` menandai zona terlarang.
 
 ## Host dan suara
 
@@ -54,9 +61,9 @@ Teks memakai tinta di atas kertas (15:1) atau tinta di atas aksen (5.95:1). Akse
 
 ## Dashboard dan panel host
 
-- `/` mengarah ke `/games`: kartu per tema dengan nama, deskripsi, badge aktif, tombol **Pakai untuk live**, dan tautan pratinjau. Satu kolom di HP, dua kolom mulai 720px, tombol minimal 46px.
+- `/` mengarah ke `/games`: kartu per tema berdasar `/pwa/app.css` dengan nama, deskripsi, badge aktif, tombol **Pakai untuk live**, dan tautan pratinjau. Satu kolom di HP, dua kolom mulai 720px, tombol minimal 44px.
 - `/panel` menampilkan `host.html` game aktif. `/control` diarahkan ke `/panel`; tema tanpa `host.html` diarahkan ke `/games`.
-- Panel host bergaya kertas-tinta yang sama: koneksi TikTok LIVE, status game, **Kontrol dan tes**, pengaturan suara, **Tempel Live** dan statistik live (Vote Kebiasaan), editor gift custom MBG vs SAWIT.
+- Panel host memakai `/pwa/app.css` yang sama: koneksi TikTok LIVE, status game, **Kontrol dan tes**, pengaturan suara, **Tempel Live** dan statistik live (Vote Kebiasaan), editor gift custom MBG vs SAWIT.
 
 ## Tempel Live
 
@@ -70,7 +77,7 @@ Teks memakai tinta di atas kertas (15:1) atau tinta di atas aksen (5.95:1). Akse
 
 - PWA: `public/pwa/manifest.webmanifest` (`start_url: /games`, `display: standalone`, lang `id`, ikon 192/512/maskable), service worker `public/pwa/sw.js` hanya menyimpan shell `/games` dan `/pwa/*`; `/api/`, `/ws`, `/tts/`, `/overlay`, `/themes/`, `/sdk/`, dan `/panel` tidak pernah di-cache.
 - `public/pwa/pwa.js` mendaftarkan service worker, menampilkan tombol **Pasang aplikasi** hanya saat browser menawarkannya, memberi petunjuk Tambah ke Layar Utama di iOS, dan tidak tampil di overlay (`#stage`).
-- Aplikasi Android/iOS memakai Capacitor di `mobile/`. Layar pembuka lokal (`mobile/www/index.html`) meminta alamat server dan token host opsional, lalu membuka `<server>/games`.
+- Aplikasi Android/iOS memakai Capacitor di `mobile/`. Layar pembuka lokal (`mobile/www/index.html`) menjalankan server Node tertanam otomatis lalu membuka `http://127.0.0.1:3939/games`; bila gagal atau dipilih, layar itu meminta alamat server dan token host opsional.
 - `public/pwa/app-update.js` hanya aktif di `/games` dan panel host saat jembatan `LiveApp` Android tersedia. Ia memeriksa rilis GitHub (cache 6 jam), membandingkan nomor build dengan `versionCode`, dan menampilkan tombol **Perbarui aplikasi**. Di browser/iOS skrip diam.
 - Tombol **Ganti server** dan **Perbarui aplikasi** tidak pernah muncul di overlay.
 

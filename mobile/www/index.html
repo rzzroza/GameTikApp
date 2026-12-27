@@ -3,67 +3,147 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#F4E8D7">
+<meta name="theme-color" content="#141312">
 <title>GameTikApp</title>
 <style>
   :root {
-    --paper: #F4E8D7;
-    --paper-2: #FFF9EF;
-    --ink: #17131F;
-    --ink-soft: #4C4357;
+    --bg: #141312;
+    --surface: #1B1A18;
+    --surface-2: #23211E;
+    --ink: #F2EDE3;
+    --ink-soft: #B8B1A6;
+    --ink-muted: #938C81;
     --accent: #FF5B45;
+    --line: rgba(242, 237, 227, .10);
+    --line-strong: rgba(242, 237, 227, .18);
+    --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html { -webkit-text-size-adjust: 100%; }
-  body { margin: 0; min-height: 100vh; background: var(--paper); color: var(--ink); font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5; display: flex; align-items: center; justify-content: center; padding: 24px 18px; }
-  .card { width: 100%; max-width: 480px; background: var(--paper-2); border: 3px solid var(--ink); border-radius: 16px; padding: 26px 22px; box-shadow: 6px 6px 0 var(--ink); }
-  h1 { margin: 0; font-size: clamp(28px, 8vw, 38px); font-weight: 800; letter-spacing: -.5px; line-height: 1.05; }
-  h1 span { display: inline-block; background: var(--accent); border: 3px solid var(--ink); border-radius: 8px; padding: 0 8px 3px; box-shadow: 3px 3px 0 var(--ink); }
-  .sub { margin: 14px 0 0; color: var(--ink-soft); font-weight: 700; font-size: 15px; }
-  form { display: grid; gap: 14px; margin-top: 22px; }
-  label { display: grid; gap: 6px; font-weight: 800; font-size: 15px; }
-  input { width: 100%; min-height: 50px; background: var(--paper); border: 2px solid var(--ink); border-radius: 8px; color: var(--ink); padding: 10px 12px; font: 700 16px system-ui, sans-serif; }
-  input::placeholder { color: var(--ink-soft); font-weight: 600; }
-  .hint { margin: 0; color: var(--ink-soft); font-size: 13px; font-weight: 600; }
-  .error { margin: 0; min-height: 20px; color: #B42318; font-size: 14px; font-weight: 800; }
-  button { min-height: 52px; border: 2px solid var(--ink); border-radius: 10px; background: var(--accent); color: var(--ink); font: 800 17px system-ui, sans-serif; cursor: pointer; box-shadow: 4px 4px 0 var(--ink); }
-  button:disabled { opacity: .6; cursor: not-allowed; }
-  :focus-visible { outline: 4px solid var(--accent); outline-offset: 2px; }
-  .foot { margin: 18px 0 0; color: var(--ink-soft); font-size: 13px; font-weight: 600; }
+  body {
+    margin: 0; min-height: 100dvh; background: var(--bg); color: var(--ink);
+    font-family: var(--font); font-size: 16px; line-height: 1.5;
+    display: flex; align-items: center; justify-content: center; padding: 24px 20px;
+  }
+  .shell { width: 100%; max-width: 440px; }
+  .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 32px; }
+  .mark {
+    width: 40px; height: 40px; flex: none; display: grid; place-items: center;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  }
+  .brand h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
+  .lead { margin: 0 0 24px; color: var(--ink-soft); font-size: 15px; }
+  .panel {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px;
+  }
+  .status { display: flex; align-items: flex-start; gap: 12px; }
+  .status + .actions { margin-top: 20px; }
+  .dot { width: 8px; height: 8px; flex: none; margin-top: 8px; border-radius: 50%; background: var(--accent); }
+  .dot.busy { background: var(--ink-muted); }
+  .dot.ok { background: var(--ok, #7FBF95); }
+  .dot.error { background: #E4695A; }
+  .status h2 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.35; }
+  .status p { margin: 4px 0 0; color: var(--ink-soft); font-size: 14px; overflow-wrap: anywhere; }
+  form { display: grid; gap: 16px; }
+  label { display: grid; gap: 6px; font-size: 14px; font-weight: 500; }
+  input {
+    width: 100%; min-height: 48px; background: var(--surface-2); border: 1px solid var(--line-strong);
+    border-radius: 10px; color: var(--ink); padding: 10px 12px; font: 500 16px var(--font);
+  }
+  input::placeholder { color: var(--ink-muted); }
+  .hint { margin: 0; color: var(--ink-muted); font-size: 13px; }
+  .error { margin: 0; min-height: 20px; color: #F08A7E; font-size: 14px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+  button {
+    min-height: 48px; border: 1px solid transparent; border-radius: 10px; padding: 10px 16px;
+    font: 600 15px var(--font); cursor: pointer;
+  }
+  .primary { background: var(--ink); color: var(--bg); }
+  .secondary { background: var(--surface-2); color: var(--ink); border-color: var(--line-strong); }
+  .quiet { background: transparent; color: var(--ink-soft); border-color: var(--line); }
+  .secondary:hover:not(:disabled), .quiet:hover:not(:disabled) { border-color: var(--line-strong); background: var(--surface-2); }
+  .quiet:hover:not(:disabled) { background: transparent; color: var(--ink); }
+  .primary:hover:not(:disabled) { background: #E4DDD1; }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .meta { margin: 20px 0 0; color: var(--ink-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .server-box { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
+  .foot { margin: 20px 0 0; color: var(--ink-muted); font-size: 13px; }
 </style>
 </head>
 <body>
-<main class="card">
-  <h1>LIVE <span>GAME</span></h1>
-  <p class="sub">Hubungkan aplikasi ke server game yang menjalankan TikTok LIVE.</p>
-  <form id="setupForm" novalidate>
-    <label>
-      Alamat server
-      <input id="serverUrl" name="serverUrl" type="url" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="https://game.contoh.id atau http://192.168.1.10:3939" required>
-    </label>
-    <label>
-      Token host (opsional)
-      <input id="serverToken" name="serverToken" type="password" autocomplete="off" placeholder="Kosongkan jika server tanpa token">
-      <span class="hint" id="tokenHint">Isi hanya jika server memakai token host. Kosongkan untuk memakai token yang sudah tersimpan.</span>
-    </label>
-    <p class="error" id="error" role="alert"></p>
-    <button type="submit" id="openBtn">Buka game</button>
-  </form>
-  <p class="foot" id="appInfo" hidden></p>
-  <p class="foot">Server Node harus berjalan di VPS, komputer, atau Termux. Aplikasi ini hanya jendela untuk membuka server tersebut.</p>
+<main class="shell">
+  <header class="brand">
+    <span class="mark" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 1.8 13 8l-9 6.2V1.8Z" fill="#FF5B45" stroke="#FF5B45" stroke-width="1.6" stroke-linejoin="round"/></svg>
+    </span>
+    <h1>GameTikApp</h1>
+  </header>
+  <p class="lead" id="lead">Menyiapkan server game di perangkat ini.</p>
+
+  <section class="panel" id="statusPanel" aria-live="polite">
+    <div class="status">
+      <span class="dot busy" id="statusDot" aria-hidden="true"></span>
+      <div>
+        <h2 id="statusTitle">Menjalankan server lokal</h2>
+        <p id="statusDetail">Server game dimuat otomatis di perangkat ini.</p>
+      </div>
+    </div>
+    <div class="actions" id="statusActions" hidden>
+      <button type="button" class="primary" id="retryBtn">Coba lagi</button>
+      <button type="button" class="secondary" id="otherServerBtn">Gunakan server lain</button>
+    </div>
+  </section>
+
+  <div class="server-box" id="serverBox" hidden>
+    <form id="setupForm" novalidate>
+      <label>
+        Alamat server
+        <input id="serverUrl" name="serverUrl" type="url" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="https://game.contoh.id atau http://192.168.1.10:3939" required>
+      </label>
+      <label>
+        Token host (opsional)
+        <input id="serverToken" name="serverToken" type="password" autocomplete="off" placeholder="Kosongkan jika server tanpa token">
+        <span class="hint" id="tokenHint">Isi hanya jika server memakai token host. Kosongkan untuk memakai token yang sudah tersimpan.</span>
+      </label>
+      <p class="error" id="error" role="alert"></p>
+      <div class="actions">
+        <button type="submit" class="primary" id="openBtn">Buka game</button>
+        <button type="button" class="quiet" id="localBtn" hidden>Kembali ke server lokal</button>
+      </div>
+    </form>
+  </div>
+
+  <p class="meta" id="appInfo" hidden></p>
+  <p class="foot">Di Android dan iOS server berjalan otomatis di perangkat. Di browser, jalankan server Node terlebih dahulu.</p>
 </main>
 <script src="./config.js"></script>
 <script type="module">
 import { normalizeServerUrl, serverTarget } from './url.js';
 
 const bridge = window.LiveApp || null;
+const cap = window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()
+  ? window.Capacitor : null;
+const native = Boolean(bridge || cap);
+const setupMode = new URLSearchParams(location.search).has('setup');
+
 const form = document.getElementById('setupForm');
-const urlInput = document.getElementById('serverUrl');
-const tokenInput = document.getElementById('serverToken');
+const serverBox = document.getElementById('serverBox');
+const statusPanel = document.getElementById('statusPanel');
+const statusDot = document.getElementById('statusDot');
+const statusTitle = document.getElementById('statusTitle');
+const statusDetail = document.getElementById('statusDetail');
+const statusActions = document.getElementById('statusActions');
+const retryBtn = document.getElementById('retryBtn');
+const otherServerBtn = document.getElementById('otherServerBtn');
+const serverUrlInput = document.getElementById('serverUrl');
+const serverTokenInput = document.getElementById('serverToken');
 const errorEl = document.getElementById('error');
 const openBtn = document.getElementById('openBtn');
+const localBtn = document.getElementById('localBtn');
 const infoEl = document.getElementById('appInfo');
-const setupMode = new URLSearchParams(location.search).has('setup');
+const leadEl = document.getElementById('lead');
 
 function nativeInfo() {
   if (!bridge || typeof bridge.getInfo !== 'function') return null;
@@ -84,6 +164,36 @@ function readSaved() {
     };
   } catch { return { url: '', token: '' }; }
 }
+function clearSaved() {
+  try { if (bridge && typeof bridge.clearServer === 'function') bridge.clearServer(); } catch {}
+  try {
+    localStorage.removeItem('liveServerUrl');
+    localStorage.removeItem('liveServerToken');
+  } catch {}
+}
+function showSetup(saved, message = '') {
+  statusPanel.hidden = true;
+  serverBox.hidden = false;
+  leadEl.textContent = native
+    ? 'Hubungkan aplikasi ke server game, atau pakai server lokal di perangkat ini.'
+    : 'Hubungkan aplikasi ke server game yang menjalankan TikTok LIVE.';
+  errorEl.textContent = message || '';
+  openBtn.disabled = false;
+  openBtn.textContent = 'Buka game';
+  serverUrlInput.value = saved.url || String(window.APP_SERVER_URL || '').trim();
+  serverTokenInput.value = '';
+  serverTokenInput.placeholder = saved.token ? 'Kosongkan untuk memakai token yang sudah tersimpan' : 'Kosongkan jika server tanpa token';
+  localBtn.hidden = !(native && saved.url);
+}
+function setStatus(kind, title, detail) {
+  statusDot.className = `dot ${kind}`;
+  statusTitle.textContent = title;
+  statusDetail.textContent = detail;
+}
+function showStatusError(message) {
+  setStatus('error', 'Server lokal belum siap', message || 'Periksa ruang penyimpanan lalu coba lagi.');
+  statusActions.hidden = false;
+}
 
 const info = nativeInfo();
 if (info) {
@@ -94,28 +204,107 @@ if (info) {
 const saved = readSaved();
 if (saved.url && !setupMode) {
   location.replace(serverTarget(normalizeServerUrl(saved.url) || saved.url, saved.token));
+} else if (setupMode || !native) {
+  showSetup(saved);
 } else {
-  urlInput.value = saved.url || String(window.APP_SERVER_URL || '').trim();
-  if (saved.token) tokenInput.placeholder = 'Kosongkan untuk memakai token yang sudah tersimpan';
+  bootEmbedded();
 }
+
+function bootEmbedded() {
+  statusPanel.hidden = false;
+  serverBox.hidden = true;
+  statusActions.hidden = true;
+  setStatus('busy', 'Menjalankan server lokal', 'Server game dimuat otomatis di perangkat ini.');
+  const pluginAvailable = cap && typeof cap.isPluginAvailable === 'function' && cap.isPluginAvailable('Nodejs');
+  if (!cap || typeof cap.nativePromise !== 'function' || typeof cap.addListener !== 'function' || !pluginAvailable) {
+    showStatusError('Runtime server lokal tidak tersedia di perangkat ini. Gunakan server lain.');
+    leadEl.textContent = 'Server lokal tidak tersedia.';
+    return;
+  }
+
+  let settled = false;
+  let timer = null;
+  const finish = (ok, detail = '') => {
+    if (settled) return;
+    settled = true;
+    if (timer) clearTimeout(timer);
+    if (ok) {
+      setStatus('ok', 'Server lokal siap', 'Membuka halaman game.');
+      location.replace(serverTarget(detail || 'http://127.0.0.1:3939', ''));
+    } else {
+      showStatusError(detail);
+    }
+  };
+  const ping = () => {
+    if (settled) return;
+    cap.nativePromise('Nodejs', 'send', { eventName: 'ping', args: [] }).catch(() => {});
+  };
+  const armTimeout = () => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => finish(false, 'Server lokal belum siap setelah beberapa saat. Coba lagi.'), 30000);
+  };
+
+  cap.addListener('Nodejs', 'message', (event) => {
+    if (settled || !event || typeof event !== 'object') return;
+    const payload = Array.isArray(event.args) ? event.args[0] : null;
+    if (event.eventName === 'server-ready') {
+      let url = 'http://127.0.0.1:3939';
+      if (payload && typeof payload.url === 'string') {
+        const clean = normalizeServerUrl(payload.url);
+        if (clean) url = clean;
+      }
+      finish(true, url);
+    } else if (event.eventName === 'server-error') {
+      const message = payload && typeof payload.message === 'string' ? payload.message : '';
+      finish(false, message || 'Server lokal gagal dijalankan.');
+    }
+  });
+  cap.addListener('Nodejs', 'ready', () => {
+    setStatus('busy', 'Menjalankan server lokal', 'Runtime siap. Memuat server game.');
+    ping();
+  });
+
+  armTimeout();
+  cap.nativePromise('Nodejs', 'start', {}).catch((err) => {
+    const code = String(err?.code || err?.message || '');
+    if (!code.includes('NODE_ALREADY_RUNNING')) {
+      finish(false, 'Server lokal gagal dimulai. Coba lagi atau gunakan server lain.');
+    }
+  });
+  cap.nativePromise('Nodejs', 'isReady', {}).then((res) => {
+    if (res?.ready) ping();
+  }).catch(() => {});
+}
+
+retryBtn.addEventListener('click', () => {
+  errorEl.textContent = '';
+  bootEmbedded();
+});
+otherServerBtn.addEventListener('click', () => showSetup(readSaved()));
+localBtn.addEventListener('click', () => {
+  errorEl.textContent = '';
+  clearSaved();
+  bootEmbedded();
+});
 
 form.addEventListener('submit', (event) => {
   event.preventDefault();
   errorEl.textContent = '';
-  const url = normalizeServerUrl(urlInput.value);
+  const url = normalizeServerUrl(serverUrlInput.value);
   if (url === null) {
     errorEl.textContent = 'Alamat server tidak valid. Contoh: https://game.contoh.id atau http://192.168.1.10:3939';
-    urlInput.focus();
+    serverUrlInput.focus();
     return;
   }
   if (!url) {
     errorEl.textContent = 'Isi alamat server terlebih dahulu.';
-    urlInput.focus();
+    serverUrlInput.focus();
     return;
   }
-  const token = tokenInput.value.trim() || (url === saved.url ? saved.token : '');
+  const current = readSaved();
+  const token = serverTokenInput.value.trim() || (url === current.url ? current.token : '');
   openBtn.disabled = true;
-  openBtn.textContent = 'Membuka…';
+  openBtn.textContent = 'Membuka...';
   try {
     if (bridge && typeof bridge.saveServer === 'function') {
       if (bridge.saveServer(url, token) === false) throw new Error('save failed');

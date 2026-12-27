@@ -20,13 +20,13 @@
 
 ### Aplikasi mobile dan rilis otomatis
 
-- Proyek Capacitor 7.6.11 di `mobile/` untuk Android dan iOS, appId `com.duycuf.livegame`, nama **GameTikApp**, ikon dari `public/pwa/icons/`.
-- Layar pembuka lokal berbahasa Indonesia untuk mengisi alamat server dan token host opsional, tersimpan di SharedPreferences.
-- Jembatan native `LiveApp` Android untuk ganti server dan memasang APK pembaruan hanya dari rilis GitHub repo ini.
+- Proyek Capacitor 8.7.2 di `mobile/` untuk Android dan iOS, appId `com.duycuf.livegame`, nama **GameTikApp**, ikon dan splash baru dengan mark play sederhana.
+- Server Node tertanam di Android/iOS lewat `@capawesome/capacitor-nodejs`; `tools/prepare-mobile-node.mjs` menyiapkan `mobile/www/nodejs`, `mobile/runtime/index.cjs` menyalakan server dan mengirim status siap/galat ke layar pembuka.
+- Layar pembuka lokal berbahasa Indonesia: menyalakan server lokal otomatis, tombol **Coba lagi** dan **Gunakan server lain**, serta mode server eksternal VPS/LAN dengan token host opsional.
+- Jembatan native `LiveApp` Android untuk ganti server, kembali ke server lokal, dan memasang APK pembaruan hanya dari rilis GitHub repo ini.
 - `public/pwa/app-update.js` memeriksa rilis GitHub di `/games` dan panel host, menampilkan tombol **Perbarui aplikasi**, dan diam di browser/iOS.
-- Workflow GitHub Actions: `ci.yml` menjalankan tes; `mobile.yml` membangun APK release bertanda tangan keystore sideload, membuat GitHub Release `v2.0.0-build.N`, dan membangun IPA unsigned iOS sebagai artifact.
-- iOS memakai Swift Package Manager; ATS mengizinkan server HTTP lokal pengguna.
-- Panduan lengkap di `docs/MOBILE-APP.md`.
+- Workflow GitHub Actions: `ci.yml` menjalankan tes; `mobile.yml` membangun APK release bertanda tangan keystore sideload, membuat GitHub Release `v2.0.0-build.N`, dan membangun IPA unsigned iOS di runner `macos-15-intel` sebagai artifact.
+- iOS memakai Swift Package Manager target iOS 15; ATS mengizinkan server HTTP lokal pengguna.
 
 ### PWA
 
@@ -55,4 +55,4 @@ Rilis bersama pertama.
 - **Konten otomatis**: undian chat, pengumuman berkala, prompt saat chat sepi.
 - **Tema di repo sendiri**: `KIT_THEMES_DIR`, `KIT_DATA_DIR`, `KIT_CONFIG`.
 - **Alat aset**: `pnpm assets:cut` dan `pnpm assets:alpha`.
-- **Dokumen**: `docs/THEME.md`, `docs/ASSETS-GUIDE.md`, `docs/GO-LIVE.md`, dan `AGENTS.md`.
+- **Dokumen**: `README.md`, `DESIGN.md`, dan `AGENTS.md`.

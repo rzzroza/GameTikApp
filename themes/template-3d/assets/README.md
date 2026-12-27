@@ -1,6 +1,6 @@
 # Taruh aset tema 3D di sini
 
-Tidak ada model bawaan. Jika model belum ada, mesin menggambar karakter pengganti di lantai datar. Lihat bagian "Scene 3D" di `docs/THEME.md`.
+Tidak ada model bawaan. Jika model belum ada, mesin menggambar karakter pengganti di lantai datar. Lihat README untuk skema scene 3D dan DESIGN.md untuk arah visual.
 
 | Lokasi | Dipakai untuk | Didaftarkan di |
 |---|---|---|

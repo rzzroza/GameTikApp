@@ -12,7 +12,7 @@ on:
       - 'package.json'
       - 'pnpm-lock.yaml'
       - 'tools/write-app-config.mjs'
-      - 'docs/MOBILE-APP.md'
+      - 'tools/prepare-mobile-node.mjs'
       - '.github/workflows/mobile.yml'
   workflow_dispatch:
 
@@ -59,6 +59,8 @@ jobs:
         env:
           APP_SERVER_URL: ${{ vars.APP_SERVER_URL }}
         run: node tools/write-app-config.mjs
+      - name: Siapkan server Node tertanam
+        run: node tools/prepare-mobile-node.mjs
       - name: Sinkronkan Capacitor Android
         run: npx cap sync android
       - name: Build APK release
@@ -97,7 +99,7 @@ jobs:
 
   ios:
     needs: test
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -108,10 +110,14 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Unduh runtime Node iOS
+        run: node node_modules/@capawesome/capacitor-nodejs/scripts/postinstall.js
       - name: Tulis konfigurasi awal aplikasi
         env:
           APP_SERVER_URL: ${{ vars.APP_SERVER_URL }}
         run: node tools/write-app-config.mjs
+      - name: Siapkan server Node tertanam
+        run: node tools/prepare-mobile-node.mjs
       - name: Sinkronkan Capacitor iOS
         run: npx cap sync ios
       - name: Build IPA unsigned

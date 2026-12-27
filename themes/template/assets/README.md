@@ -1,6 +1,6 @@
 # Taruh aset tema di sini
 
-Tidak ada gambar, musik, atau suara bawaan. Jika aset belum ada, mesin menggambar bentuk pengganti. Lihat `docs/ASSETS-GUIDE.md` untuk panduan membuat aset.
+Tidak ada gambar, musik, atau suara bawaan. Jika aset belum ada, mesin menggambar bentuk pengganti. Lihat bagian Aset di README dan DESIGN.md untuk panduan membuat aset.
 
 | Lokasi | Dipakai untuk | Didaftarkan di |
 |---|---|---|

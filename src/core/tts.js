@@ -7,7 +7,6 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 
@@ -124,7 +123,8 @@ export function createTTS({ dir, cacheDir, onReady, onError, maxQueue = 12, keep
   }
 
   // Indonesian voice built into Windows (System.Speech), output to a WAV file
-  function localSynth(text) {
+  async function localSynth(text) {
+    const { execFile } = await import('node:child_process');
     return new Promise((resolve, reject) => {
       const base = path.join(os.tmpdir(), `kit-tts-${process.pid}-${++seq}`);
       fs.writeFileSync(`${base}.txt`, text, 'utf8');

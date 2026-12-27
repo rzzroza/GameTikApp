@@ -98,15 +98,18 @@
   }
 
   // ---------- Background music ----------
-  let musicEl = null, playlist = [], idx = 0;
+  let musicEl = null, musicSource = null, playlist = [], idx = 0;
   async function startMusic() {
+    if (musicEl) return;
     musicStarting = true;
     try {
       playlist = (await listDir('music')).filter((f) => /\.(mp3|ogg|wav|m4a)$/i.test(f));
-      if (!playlist.length) return;
-      musicEl = new Audio();
-      musicEl.onended = () => { idx = (idx + 1) % playlist.length; playTrack(); };
-      ctx.createMediaElementSource(musicEl).connect(musicBus);
+      if (!playlist.length || !ctx) return;
+      const el = new Audio();
+      el.onended = () => { idx = (idx + 1) % playlist.length; playTrack(); };
+      musicSource = ctx.createMediaElementSource(el);
+      musicSource.connect(musicBus);
+      musicEl = el;
       playTrack();
     } finally { musicStarting = false; }
   }
@@ -127,10 +130,16 @@
     const { url, onStart, onEnd } = voiceQ.shift();
     const el = new Audio(url);
     el.crossOrigin = 'anonymous';
-    ctx.createMediaElementSource(el).connect(voiceBus);
+    const source = ctx.createMediaElementSource(el);
+    source.connect(voiceBus);
     el.onplay = () => { duckMusic(0.25); onStart?.(); };
     let done = false;
-    const finish = () => { if (done) return; done = true; duckMusic(1); speaking = false; onEnd?.(); setTimeout(nextVoice, 300); };
+    const finish = () => {
+      if (done) return; done = true;
+      try { source.disconnect(); } catch {}
+      el.onended = el.onerror = el.onplay = null;
+      duckMusic(1); speaking = false; onEnd?.(); setTimeout(nextVoice, 300);
+    };
     el.onended = el.onerror = finish;
     el.play().catch(finish);
   }

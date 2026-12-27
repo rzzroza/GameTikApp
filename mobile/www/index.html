@@ -3,20 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#141312">
+<meta name="theme-color" content="#0F0F10">
 <title>Open Stream</title>
 <style>
   :root {
-    --bg: #141312;
-    --surface: #1B1A18;
-    --surface-2: #23211E;
-    --ink: #F2EDE3;
-    --ink-soft: #B8B1A6;
-    --ink-muted: #938C81;
-    --accent: #FF5B45;
-    --line: rgba(242, 237, 227, .10);
-    --line-strong: rgba(242, 237, 227, .18);
-    --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    color-scheme: dark;
+    --bg: #0F0F10;
+    --surface: #1C1C1E;
+    --surface-2: #242426;
+    --surface-3: #2F2F32;
+    --ink: #F5F5F7;
+    --ink-soft: #B0B0B5;
+    --ink-muted: #8E8E93;
+    --accent: #FF6B5A;
+    --accent-ink: #161616;
+    --ok: #32D74B;
+    --line: rgba(255, 255, 255, .08);
+    --line-strong: rgba(255, 255, 255, .16);
+    --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, ui-sans-serif, system-ui, sans-serif;
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -29,42 +33,42 @@
   .shell { width: 100%; max-width: 440px; }
   .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 32px; }
   .mark {
-    width: 40px; height: 40px; flex: none; display: grid; place-items: center;
-    background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+    width: 44px; height: 44px; flex: none; display: grid; place-items: center;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
   }
   .brand h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
   .lead { margin: 0 0 24px; color: var(--ink-soft); font-size: 15px; }
   .panel {
-    background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px;
+    background: var(--surface); border: 0; border-radius: 22px; padding: 20px;
   }
   .status { display: flex; align-items: flex-start; gap: 12px; }
   .status + .actions { margin-top: 20px; }
   .dot { width: 8px; height: 8px; flex: none; margin-top: 8px; border-radius: 50%; background: var(--accent); }
   .dot.busy { background: var(--ink-muted); }
-  .dot.ok { background: var(--ok, #7FBF95); }
-  .dot.error { background: #E4695A; }
+  .dot.ok { background: var(--ok); }
+  .dot.error { background: #FF453A; }
   .status h2 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.35; }
   .status p { margin: 4px 0 0; color: var(--ink-soft); font-size: 14px; overflow-wrap: anywhere; }
   form { display: grid; gap: 16px; }
   label { display: grid; gap: 6px; font-size: 14px; font-weight: 500; }
   input {
-    width: 100%; min-height: 48px; background: var(--surface-2); border: 1px solid var(--line-strong);
-    border-radius: 10px; color: var(--ink); padding: 10px 12px; font: 500 16px var(--font);
+    width: 100%; min-height: 48px; background: var(--surface-2); border: 1px solid transparent;
+    border-radius: 14px; color: var(--ink); padding: 10px 12px; font: 500 16px var(--font);
   }
   input::placeholder { color: var(--ink-muted); }
   .hint { margin: 0; color: var(--ink-muted); font-size: 13px; }
-  .error { margin: 0; min-height: 20px; color: #F08A7E; font-size: 14px; }
+  .error { margin: 0; min-height: 20px; color: #FF6B61; font-size: 14px; }
   .actions { display: flex; flex-wrap: wrap; gap: 12px; }
   button {
-    min-height: 48px; border: 1px solid transparent; border-radius: 10px; padding: 10px 16px;
+    min-height: 48px; border: 1px solid transparent; border-radius: 999px; padding: 10px 18px;
     font: 600 15px var(--font); cursor: pointer;
   }
-  .primary { background: var(--ink); color: var(--bg); }
+  .primary { background: var(--ink); color: #111112; }
   .secondary { background: var(--surface-2); color: var(--ink); border-color: var(--line-strong); }
   .quiet { background: transparent; color: var(--ink-soft); border-color: var(--line); }
   .secondary:hover:not(:disabled), .quiet:hover:not(:disabled) { border-color: var(--line-strong); background: var(--surface-2); }
   .quiet:hover:not(:disabled) { background: transparent; color: var(--ink); }
-  .primary:hover:not(:disabled) { background: #E4DDD1; }
+  .primary:hover:not(:disabled) { background: #FFFFFF; }
   button:disabled { opacity: .55; cursor: not-allowed; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .meta { margin: 20px 0 0; color: var(--ink-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -76,7 +80,7 @@
 <main class="shell">
   <header class="brand">
     <span class="mark" aria-hidden="true">
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 1.8 13 8l-9 6.2V1.8Z" fill="#FF5B45" stroke="#FF5B45" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 1.8 13 8l-9 6.2V1.8Z" fill="#FF6B5A" stroke="#FF6B5A" stroke-width="1.6" stroke-linejoin="round"/></svg>
     </span>
     <h1>Open Stream</h1>
   </header>

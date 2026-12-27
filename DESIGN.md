@@ -4,39 +4,42 @@ Dokumen ini merangkum arah visual, tipografi, gerak, dan perilaku antarmuka untu
 
 ## Identitas visual
 
-Halaman aplikasi (Beranda, Game, Panel, Live, Server, Setelan, layar pembuka aplikasi, dan ikon) memakai papan kontrol gelap yang tenang dan profesional. Bidang grafit netral, garis tipis, tipografi sans sistem yang rapat, dan satu aksen koral untuk momen penting. Dial: ENERGY 2 / RHYTHM 1 / MOTION 1. Overlay game tetap memakai gaya panggung dan warna temanya sendiri.
+Halaman aplikasi (Beranda, Game, Panel, Live, Server, Setelan, layar pembuka aplikasi, dan ikon) memakai papan kontrol gelap yang tenang dan profesional. Bidang grafit netral, kartu membulat besar, tipografi sans sistem ala iOS yang rapat, dan satu aksen koral untuk momen penting. Dial: ENERGY 2 / RHYTHM 1 / MOTION 1. Overlay game tetap memakai gaya panggung dan warna temanya sendiri.
 
 ### Palet
 
 | Token | Nilai | Alasan |
 |---|---|---|
-| Background | `#141312` | Grafit hampir hitam, nyaman di ruangan gelap tanpa glow. |
-| Surface | `#1B1A18` | Kartu dan panel naik satu tingkat lewat garis tipis, bukan bayangan. |
-| Surface 2 | `#23211E` | Kontrol, statistik, dan baris daftar. |
-| Surface 3 | `#2C2925` | Hover kontrol dan penanda langkah. |
-| Ink | `#F2EDE3` | Teks utama hangat dengan kontras tinggi. |
-| Ink soft | `#B8B1A6` | Teks sekunder dan label. |
-| Muted | `#938C81` | Catatan dan satuan. |
-| Accent | `#FF5B45` | Tombol utama, status penting, dan penanda game aktif. |
-| Ok | `#7FBF95` | Status tersambung. |
-| Warn | `#D9B36C` | Status menunggu atau token belum ada. |
-| Danger | `#E4695A` | Kesalahan koneksi atau server. |
+| Background | `#0F0F10` | Grafit hampir hitam, nyaman di ruangan gelap tanpa glow. |
+| Surface | `#1C1C1E` | Kartu dan panel naik satu tingkat lewat permukaan, bukan bayangan. |
+| Surface 2 | `#242426` | Kontrol, tombol sekunder, dan baris daftar. |
+| Surface 3 | `#2F2F32` | Hover kontrol, track switch, dan penanda aktif. |
+| Ink | `#F5F5F7` | Teks utama dengan kontras tinggi. |
+| Ink soft | `#B0B0B5` | Teks sekunder dan label. |
+| Muted | `#8E8E93` | Catatan dan satuan. |
+| Accent | `#FF6B5A` | Tombol utama, status penting, dan penanda game aktif. |
+| Accent ink | `#161616` | Teks di atas aksen koral. |
+| Ok | `#32D74B` | Status tersambung dan switch aktif. |
+| Warn | `#FFD60A` | Status menunggu atau token belum ada. |
+| Danger | `#FF453A` | Kesalahan koneksi atau server. |
+| Line | `rgba(255, 255, 255, .08)` | Garis pemisah tipis. |
+| Line strong | `rgba(255, 255, 255, .16)` | Garis kontrol dan chip. |
 
-Aksen dipakai hemat: satu tombol utama per area, garis kartu aktif, dan penanda fokus. Teks di atas aksen memakai `#141312`.
+Token didefinisikan di `:root` pada `public/pwa/app.css` (`--bg`, `--surface`, `--surface-2`, `--surface-3`, `--ink`, `--ink-soft`, `--ink-muted`, `--accent`, `--accent-ink`, `--ok`, `--warn`, `--danger`, `--line`, `--line-strong`, `--control`, `--radius`, `--font`). Aksen dipakai hemat: satu tombol utama per area, garis kartu aktif, dan penanda fokus. Teks di atas aksen memakai `#161616`.
 
 ### Tipografi
 
-- UI memakai font sans sistem (`ui-sans-serif`, `system-ui`, `-apple-system`, `Segoe UI`, `Roboto`) agar instan dimuat di HP, desktop, dan WebView tanpa ketergantungan jaringan.
-- Judul 24-34px berbobot 600 dengan tracking rapat, isi 14-16px, label 12-13px.
+- UI memakai font sans sistem (`-apple-system`, `BlinkMacSystemFont`, `'SF Pro Text'`, `'Segoe UI'`, `Roboto`, `Helvetica`, `Arial`, `ui-sans-serif`, `system-ui`, `sans-serif`) agar instan dimuat di HP, desktop, dan WebView tanpa ketergantungan jaringan.
+- Judul 22-34px berbobot 600 dengan tracking rapat, isi 14-16px (bobot 400-600), label 12-13px (bobot 500-600).
 - Angka statistik memakai `font-variant-numeric: tabular-nums`.
 - Teks kanvas overlay tidak pernah di bawah 20px; overlay tema bisa memakai font tema masing-masing.
 
 ### Motif
 
-- Garis tipis `rgba(242, 237, 227, .10)` dan sudut membulat 10-14px; tanpa bayangan offset, tanpa badge stiker, tanpa gradien dekoratif.
-- Tombol utama koral, tombol sekunder permukaan, tombol tenang transparan.
-- Fokus keyboard berupa outline koral 2px.
-- Ikon UI berupa bentuk, badge, dan tipografi tanpa emoji.
+- Kartu utama bersudut `--radius: 22px`; kontrol, input, dan baris memakai sudut 10-18px; tombol dan chip memakai bentuk pil 999px. Garis tipis memakai `--line` / `--line-strong`, tanpa gradien dekoratif dan tanpa badge stiker.
+- Tombol utama terang (`--ink`) atau koral (`--accent` dengan teks `--accent-ink`), tombol sekunder `--surface-2`, tombol tenang transparan; tombol kecil dan semua target sentuh minimal 44px.
+- Fokus keyboard berupa outline koral 2px dengan offset 2px.
+- Ikon UI berupa SVG garis atau bentuk, badge, dan tipografi tanpa emoji.
 - Isi overlay dijaga di safe zone `Kit.safe`: atas 240px, kiri-kanan 100px, separuh kiri mulai y 1250, bawah mulai y 1760. `?safe` menandai zona terlarang.
 
 ## Host dan suara
@@ -57,8 +60,8 @@ Aksen dipakai hemat: satu tombol utama per area, garis kartu aktif, dan penanda 
 
 ## Layout
 
-- Vote Kebiasaan: portrait 1080x1920; desktop dan HP landscape memakai kanvas 1920x1080 dengan papan di kiri, host di kanan, empat kartu berjajar.
-- MBG vs SAWIT: panggung portrait 1080x1920 dengan adegan 3D dua warung, papan skor, daftar peran, dan ticker di belakangnya.
+- Vote Kebiasaan: portrait 1080x1920; desktop dan HP landscape memakai kanvas 1920x1080 dengan papan di kiri, dua host di kanan, dan kartu berjajar.
+- MBG vs SAWIT: panggung 3D dua warung dengan kanvas portrait 1080x1920 atau landscape 1920x1080 otomatis saat layar lebih lebar daripada tinggi (`stage.dataset.layout`), renderer dan kamera menyesuaikan ukuran, papan skor dan host berpindah ke kiri/kanan, tumpukan porsi dan sawit dibatasi 12 item per warung dan sisa hitungannya ditampilkan sebagai penanda `+N lagi`.
 - Overlay tidak pernah menampilkan tombol pembaruan, ganti server, atau kontrol host agar tidak terekam live.
 
 ## Halaman aplikasi dan navigasi
@@ -98,5 +101,8 @@ Aksen dipakai hemat: satu tombol utama per area, garis kartu aktif, dan penanda 
 - Perangkat lokal memakai akses tanpa token untuk kompatibilitas tes dan desktop. Host LAN, tunnel, dan server eksternal wajib membawa token kontrol; host jarak jauh tidak dapat mengubah pengaturan server, tunnel, token, atau port.
 - Token dikirim lewat query, header `x-control-token`, atau cookie `os_token`. Token pada query dipindahkan ke cookie HttpOnly lalu URL dibersihkan. Token tidak pernah dikirim ke perangkat jarak jauh lewat `/api/remote`.
 - Data penonton di-escape dan masuk DOM lewat `textContent`.
+- Semua respons membawa header CSP: hanya `'self'` (dan `data:`/`blob:` untuk media/gambar), skrip gaya inline diizinkan agar overlay dan tema tetap berjalan, `object-src 'none'`, `frame-ancestors 'self'`.
+- Permintaan `/api/*` yang mengubah state hanya menerima `Content-Type: application/json` dan Origin yang cocok (bila dikirim); URL dengan persen tidak valid dan body berlebih ditolak dengan 400/413.
+- `/tts/`, `/vendor/`, `/sdk/`, dan `/themes/` tetap melalui gerbang token untuk host jarak jauh; akses lokal tetap tanpa token.
 - Overlay menjaga teks minimal 20px, `?safe`, pause saat tab tersembunyi, dan batas DPR 2.6e6.
 - `/api/theme-files?theme=<id>` memungkinkan overlay memuat aset tema aktif atau tema yang diminta.

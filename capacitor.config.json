@@ -12,7 +12,7 @@
   "android": {
     "path": "mobile/android",
     "allowMixedContent": true,
-    "backgroundColor": "#141312"
+    "backgroundColor": "#0F0F10"
   },
   "plugins": {
     "Nodejs": {
@@ -24,6 +24,6 @@
     "path": "mobile/ios",
     "contentInset": "never",
     "limitsNavigationsToAppBoundDomains": false,
-    "backgroundColor": "#141312"
+    "backgroundColor": "#0F0F10"
   }
 }

@@ -28,20 +28,22 @@ export function createTelemetry({ now = Date.now, windowMs = 60000 } = {}) {
     if (!state) return;
     game.kind = state.kind || game.kind;
     const r = state.lastResult;
-    const key = r ? `${state.kind}:${r.wave ?? r.round ?? r.runNo}:${r.reason}:${r.score}` : '';
+    const waveNo = r ? Number(r.wave ?? r.round ?? r.runNo) || 0 : 0;
+    const runNo = state.matchNo ?? state.runNo ?? r?.runNo ?? '';
+    const key = r ? `${state.kind}:${runNo}:${waveNo}:${r.reason || ''}:${r.score ?? ''}` : '';
     if (r && key !== game.lastKey) {
       game.lastKey = key;
       game.finishes += 1;
       game.lastReason = r.reason || '';
       game.lastAt = now();
-      const n = Number(r.wave ?? r.runNo) || 0;
-      game.maxWave = Math.max(game.maxWave, n);
+      game.maxWave = Math.max(game.maxWave, waveNo);
     }
     if (state.totals) {
       game.gifts = Math.max(game.gifts, Number(state.totals.gifts) || 0);
       game.comments = Math.max(game.comments, Number(state.totals.comments) || 0);
     }
-    if (Number(state.wave) > game.maxWave) game.maxWave = Number(state.wave);
+    const currentWave = Number(state.wave ?? state.round) || 0;
+    if (currentWave > game.maxWave) game.maxWave = currentWave;
   }
 
   function snapshot() {

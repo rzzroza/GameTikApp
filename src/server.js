@@ -128,7 +128,7 @@ function warmDraws() {
 function emitEvent(ev) {
   warmup = false;
   telemetry.record(ev);
-  if (ev.kind === 'chat') { voice.remember(ev.user?.id, ev.text); lastChatAt = Date.now(); }
+  if (ev.kind === 'chat') { voice.remember(ev.user?.id, ev.text, voiceCfg().blockWords); lastChatAt = Date.now(); }
   if (['chat', 'gift', 'follow', 'share'].includes(ev.kind)) {
     session.pushRecent({
       kind: ev.kind, at: ev.at || Date.now(),
@@ -156,7 +156,7 @@ function activate(themeId) {
   try { saved = JSON.parse(fs.readFileSync(rulesFile(theme.id), 'utf8')); } catch {}
   rules = sanitizeRules(saved || theme.rules, actionIds);
   themeSettings = settingValues(theme, readJson(settingsFile(theme.id)));
-  session?.save();
+  session?.flush();
   progression?.save();
   progression?.flush();
   progression = createProgression({ file: path.join(DATA, `progression-${theme.id}.json`) });
@@ -287,9 +287,12 @@ const isRemoteHost = (h) => {
   const name = hostName(h);
   return name === TUNNEL_HOST || (!localHostNames.has(name) && Boolean(config.allowLan));
 };
-const remoteLoginPage = () => `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#141312"><title>Masuk kontrol jarak jauh · Open Stream</title><link rel="stylesheet" href="/pwa/app.css"></head><body><div class="wrap"><header class="topbar"><div class="brand"><h1>Open <span>Stream</span></h1><p>Kontrol jarak jauh</p></div></header><main style="display:block"><section><h2>Token kontrol diperlukan</h2><p class="note" style="margin-top:0">Masukkan token kontrol dari halaman Server di perangkat yang menjalankan live.</p><form id="remoteLogin" class="setting-grid" style="margin-top:14px"><div class="field"><label for="remoteTokenInput">Token kontrol</label><input id="remoteTokenInput" type="password" autocomplete="off" required></div><p class="note" id="remoteErr" role="alert"></p><div class="row"><button class="btn primary" type="submit">Masuk</button></div></form></section></main></div><script>document.getElementById('remoteLogin').addEventListener('submit',(e)=>{e.preventDefault();const t=document.getElementById('remoteTokenInput').value.trim();if(!t){document.getElementById('remoteErr').textContent='Isi token terlebih dahulu.';return;}const u=new URL(location.href);u.searchParams.set('token',t);location.href=u.pathname+u.search;});</script></body></html>`;
+// Local means a loopback socket AND a local Host header: a LAN client spoofing Host: localhost is still remote.
+const isLocalReq = (req) => isLocalSocket(req.socket?.remoteAddress) && !isRemoteHost(req.headers.host);
+const isRemoteReq = (req) => !isLocalReq(req);
+const remoteLoginPage = () => `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0F0F10"><title>Masuk kontrol jarak jauh · Open Stream</title><link rel="stylesheet" href="/pwa/app.css"></head><body><div class="wrap"><header class="topbar"><a class="avatar-btn" href="/" aria-label="Open Stream">OS</a><h1>Kontrol jarak jauh</h1><div class="topbar-actions"></div></header><main class="page-stack"><section class="span-2" style="grid-column:1/-1"><h2>Token kontrol diperlukan</h2><p class="note" style="margin-top:0">Masukkan token kontrol dari halaman Server di perangkat yang menjalankan live.</p><form id="remoteLogin" style="display:grid;gap:14px;margin-top:14px"><div class="field"><label for="remoteTokenInput">Token kontrol</label><input id="remoteTokenInput" type="password" autocomplete="off" required></div><p class="note" id="remoteErr" role="alert"></p><div class="row"><button class="btn primary" type="submit">Masuk</button></div></form></section></main></div><script>document.getElementById('remoteLogin').addEventListener('submit',(e)=>{e.preventDefault();const t=document.getElementById('remoteTokenInput').value.trim();if(!t){document.getElementById('remoteErr').textContent='Isi token terlebih dahulu.';return;}const u=new URL(location.href);u.searchParams.set('token',t);location.href=u.pathname+u.search;});</script></body></html>`;
 const sameOrigin = (origin, host) => {
-  if (!origin) return true; // native clients do not send Origin
+  if (!origin) return false;
   try { return new URL(origin).host.toLowerCase() === String(host || '').toLowerCase(); } catch { return false; }
 };
 const tokenEquals = (token) => {
@@ -310,7 +313,7 @@ const requestToken = (req, url) => {
   return { token: '', source: '' };
 };
 const tokenAccepted = (req, url) => {
-  if (!isRemoteHost(req.headers.host)) return true; // local server: existing tests and desktop setup
+  if (isLocalReq(req)) return true; // local server: existing tests and desktop setup
   const found = requestToken(req, url);
   return tokenEquals(found.token);
 };
@@ -328,7 +331,7 @@ const remoteInfo = () => {
 };
 const remoteInfoFor = (req) => {
   const info = remoteInfo();
-  if (isRemoteHost(req.headers.host)) delete info.token;
+  if (isRemoteReq(req)) delete info.token;
   return info;
 };
 const healthBody = () => ({
@@ -343,22 +346,40 @@ function apiJson(res, status, obj) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(obj));
 }
+// Resolves the parsed JSON body, null for invalid JSON, or false when the body exceeds limit.
 function readBody(req, limit = 8192) {
   return new Promise((resolve) => {
-    let body = '';
-    req.on('data', (c) => { body += c; if (body.length > limit) req.destroy(); });
-    req.on('end', () => { try { resolve(JSON.parse(body || '{}')); } catch { resolve(null); } });
+    let body = '', size = 0, done = false;
+    const finish = (value) => { if (done) return; done = true; resolve(value); };
+    req.on('data', (c) => {
+      if (done) return;
+      size += c.length;
+      if (size > limit) { finish(false); req.resume(); return; }
+      body += c;
+    });
+    req.on('end', () => { if (done) return; try { finish(JSON.parse(body || '{}')); } catch { finish(null); } });
+    req.on('error', () => finish(null));
+    req.on('aborted', () => finish(null));
   });
 }
+const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self' ws: wss: https://api.github.com; worker-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'";
+const csrfOk = (req) => {
+  const origin = req.headers.origin;
+  if (origin && !sameOrigin(origin, req.headers.host)) return false;
+  const ct = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+  return ct === 'application/json';
+};
 
 const server = http.createServer(async (req, res) => {
+  res.setHeader('Content-Security-Policy', CSP);
   if (!hostOk(req.headers.host)) return res.writeHead(403).end('Forbidden host');
   if (!config.allowLan && !isLocalSocket(req.socket.remoteAddress)) return res.writeHead(403).end('Kontrol jaringan sedang nonaktif');
   const url = new URL(req.url, 'http://x');
-  const p = decodeURIComponent(url.pathname);
+  let p;
+  try { p = decodeURIComponent(url.pathname); } catch { return res.writeHead(400).end('Permintaan tidak valid'); }
   const hasHost = () => fs.existsSync(path.join(theme.dir, 'host.html'));
   const tokenInfo = requestToken(req, url);
-  if (tokenInfo.source === 'query' && tokenInfo.token && isRemoteHost(req.headers.host)) {
+  if (tokenInfo.source === 'query' && tokenInfo.token && isRemoteReq(req)) {
     // Keep the token in an HttpOnly cookie and remove it from the address bar.
     const clean = new URL(url.pathname, 'http://x');
     for (const [k, v] of url.searchParams) if (k !== 'token') clean.searchParams.set(k, v);
@@ -370,6 +391,9 @@ const server = http.createServer(async (req, res) => {
   }
   if (p.startsWith('/api/') && !tokenAccepted(req, url)) {
     return apiJson(res, 401, { error: 'Token kontrol salah atau belum diisi' });
+  }
+  if (p.startsWith('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !csrfOk(req)) {
+    return apiJson(res, 403, { error: 'Permintaan lintas situs ditolak' });
   }
   if (p === '/' || p === '/index.html') return res.writeHead(302, { Location: '/home' + url.search }).end();
   if (p === '/overlay' || p === '/overlay/') return res.writeHead(302, { Location: `/themes/${theme.id}/${url.search}` }).end();
@@ -393,17 +417,17 @@ const server = http.createServer(async (req, res) => {
   if (p.startsWith('/pwa/')) return serveFile(res, path.join(ROOT, 'public'), p.slice(1));
   if (p === '/api/themes') return json(res, { active: theme.id, themes: listThemes(THEME_DIRS).filter((t) => !t.template).map(({ dir, ...t }) => ({ ...t, active: t.id === theme.id, hasOverlay: fs.existsSync(path.join(dir, 'index.html')) })) });
   if (p === '/api/theme' && req.method === 'POST') {
-    const remote = isRemoteHost(req.headers.host);
+    const remote = isRemoteReq(req);
     const explicit = Boolean(EXPLICIT_CONTROL_TOKEN && config.controlToken);
     const accepted = remote ? tokenAccepted(req, url) : (!explicit || tokenEquals(requestToken(req, url).token));
     if ((remote || explicit) && !accepted) return apiJson(res, 401, { error: 'Token host salah' });
-    let body = '';
-    req.on('data', (c) => { body += c; if (body.length > 4096) req.destroy(); });
-    req.on('end', () => {
-      try { const id = JSON.parse(body || '{}').id; if (!listThemes(THEME_DIRS).some((t) => t.id === id && !t.template)) return res.writeHead(404).end('Tema tidak ada'); CONTROL.setTheme({ id }); json(res, { ok: true, active: id }); }
-      catch { res.writeHead(400).end('Permintaan tidak valid'); }
-    });
-    return;
+    const body = await readBody(req, 4096);
+    if (body === false) return apiJson(res, 413, { error: 'Permintaan terlalu besar' });
+    if (!body) return res.writeHead(400).end('Permintaan tidak valid');
+    const id = body.id;
+    if (!listThemes(THEME_DIRS).some((t) => t.id === id && !t.template)) return res.writeHead(404).end('Tema tidak ada');
+    CONTROL.setTheme({ id });
+    return json(res, { ok: true, active: id });
   }
   if (p === '/api/health') {
     const h = healthBody();
@@ -438,18 +462,18 @@ const server = http.createServer(async (req, res) => {
   if (p === '/api/remote') {
     return apiJson(res, 200, {
       ...remoteInfoFor(req),
-      remote: isRemoteHost(req.headers.host),
+      remote: isRemoteReq(req),
       tokenLocked: Boolean(EXPLICIT_CONTROL_TOKEN && config.controlToken),
       port: PORT,
       lanSupported: LAN_CAPABLE,
     });
   }
   if (p === '/api/onboarding' && req.method === 'POST') {
-    if (isRemoteHost(req.headers.host)) return apiJson(res, 403, { error: 'Pengaturan server hanya dapat diubah dari perangkat utama' });
+    if (isRemoteReq(req)) return apiJson(res, 403, { error: 'Pengaturan server hanya dapat diubah dari perangkat utama' });
     saveConfig({ onboardingDone: true });
     return apiJson(res, 200, { ok: true });
   }
-  const remoteOnly = () => isRemoteHost(req.headers.host);
+  const remoteOnly = () => isRemoteReq(req);
   if (p === '/api/remote/token' && req.method === 'POST') {
     if (remoteOnly()) return apiJson(res, 403, { error: 'Pengaturan server hanya dapat diubah dari perangkat utama' });
     if (EXPLICIT_CONTROL_TOKEN && config.controlToken) return apiJson(res, 409, { error: 'Token ditetapkan lewat konfigurasi server' });
@@ -458,16 +482,18 @@ const server = http.createServer(async (req, res) => {
   }
   if (p === '/api/remote/lan' && req.method === 'POST') {
     if (remoteOnly()) return apiJson(res, 403, { error: 'Pengaturan server hanya dapat diubah dari perangkat utama' });
-    const body = (await readBody(req)) || {};
-    saveConfig({ allowLan: Boolean(body.enabled) });
+    const body = await readBody(req);
+    if (body === false) return apiJson(res, 413, { error: 'Permintaan terlalu besar' });
+    saveConfig({ allowLan: Boolean(body?.enabled) });
     return apiJson(res, 200, { ...remoteInfoFor(req), lanSupported: LAN_CAPABLE });
   }
   if (p === '/api/remote/tunnel' && req.method === 'POST') {
     if (remoteOnly()) return apiJson(res, 403, { error: 'Pengaturan server hanya dapat diubah dari perangkat utama' });
-    const body = (await readBody(req)) || {};
+    const body = await readBody(req);
+    if (body === false) return apiJson(res, 413, { error: 'Permintaan terlalu besar' });
     try {
-      if (body.action === 'stop') tunnelHub.stop();
-      else if (body.action === 'start') await tunnelHub.start();
+      if (body?.action === 'stop') tunnelHub.stop();
+      else if (body?.action === 'start') await tunnelHub.start();
       else return apiJson(res, 400, { error: 'Aksi tunnel tidak dikenal' });
       return apiJson(res, 200, remoteInfoFor(req));
     } catch (err) {
@@ -476,8 +502,9 @@ const server = http.createServer(async (req, res) => {
   }
   if (p === '/api/server/port' && req.method === 'POST') {
     if (remoteOnly()) return apiJson(res, 403, { error: 'Pengaturan server hanya dapat diubah dari perangkat utama' });
-    const body = (await readBody(req)) || {};
-    const next = Number(body.port);
+    const body = await readBody(req);
+    if (body === false) return apiJson(res, 413, { error: 'Permintaan terlalu besar' });
+    const next = Number(body?.port);
     if (!Number.isInteger(next) || next < 1024 || next > 65535) return apiJson(res, 400, { error: 'Port harus 1024 sampai 65535' });
     saveConfig({ port: next });
     return apiJson(res, 200, { ok: true, port: next, restart: next !== PORT });
@@ -495,14 +522,14 @@ const server = http.createServer(async (req, res) => {
     try { files = fs.readdirSync(path.join(dirFor, 'assets', dir)).filter((f) => /\.(mp3|ogg|wav|m4a|png|jpe?g|webp|gif|mp4|webm|json)$/i.test(f)).sort(); } catch {}
     return json(res, { files });
   }
+  if (p.startsWith('/sdk/') || p.startsWith('/themes/') || p.startsWith('/vendor/') || p.startsWith('/tts/')) {
+    if (isRemoteReq(req) && !tokenAccepted(req, url)) return res.writeHead(401).end('Token kontrol diperlukan');
+  }
   if (p.startsWith('/tts/')) return serveFile(res, path.join(DATA, 'tts'), p.slice(5));
   if (p === '/vendor/lottie.min.js') return serveFile(res, path.join(ROOT, 'node_modules', 'lottie-web', 'build', 'player'), 'lottie.min.js');
   // Three.js untuk theme 3D (scene.json "renderer": "3d"): /vendor/three/three.module.js, /vendor/three/addons/... (examples/jsm)
   if (p.startsWith('/vendor/three/addons/')) return serveFile(res, path.join(ROOT, 'node_modules', 'three', 'examples', 'jsm'), p.slice(21));
   if (p.startsWith('/vendor/three/')) return serveFile(res, path.join(ROOT, 'node_modules', 'three', 'build'), p.slice(14));
-  if (p.startsWith('/sdk/') || p.startsWith('/themes/') || p.startsWith('/vendor/') || p.startsWith('/tts/')) {
-    if (isRemoteHost(req.headers.host) && !tokenAccepted(req, url)) return res.writeHead(401).end('Token kontrol diperlukan');
-  }
   if (p === '/control' || p === '/control/' || p.startsWith('/control/')) return res.writeHead(302, { Location: '/panel' }).end();
   if (p.startsWith('/sdk/')) return serveFile(res, path.join(ROOT, 'public', 'sdk'), p.slice(5));
   if (p.startsWith('/themes/')) {
@@ -521,8 +548,12 @@ const wss = new WebSocketServer({
     if (!hostOk(req.headers.host)) return false;
     if (!config.allowLan && !isLocalSocket(req.socket.remoteAddress)) return false;
     const tunnel = hostName(req.headers.host) === TUNNEL_HOST;
-    if (!tunnel && !sameOrigin(origin, req.headers.host)) return false;
-    if (!isRemoteHost(req.headers.host)) return true;
+    const local = isLocalReq(req);
+    if (!tunnel) {
+      if (!origin) { if (!local) return false; } // native/local clients may omit Origin; remote must send a matching one
+      else if (!sameOrigin(origin, req.headers.host)) return false;
+    }
+    if (local) return true;
     const url = new URL(req.url, 'http://x');
     return tokenAccepted(req, url);
   },
@@ -695,7 +726,7 @@ const CONTROL = {
 wss.on('connection', (ws, req) => {
   ws.role = null;
   ws.alive = true;
-  ws.remote = isRemoteHost(req?.headers?.host);
+  ws.remote = isRemoteReq(req);
   ws.tokenOk = tokenAccepted(req, new URL(req?.url || '/', 'http://x'));
   ws.budget = { at: Date.now(), n: 0 };
   ws.on('pong', () => { ws.alive = true; });
@@ -775,7 +806,7 @@ async function shutdown(code = 0) {
   clearInterval(periodicTimer);
   tunnelHub.stop();
   demo.stop();
-  session.save();
+  session.flush();
   progression.flush();
   await manager.stop();
   process.exit(code);

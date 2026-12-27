@@ -49,6 +49,8 @@
     nav.id = 'appNav';
     nav.className = 'app-nav';
     nav.setAttribute('aria-label', 'Navigasi utama');
+    const inner = document.createElement('div');
+    inner.className = 'app-nav-inner';
     for (const [href, label, path] of ROUTES) {
       const a = document.createElement('a');
       a.href = href;
@@ -65,8 +67,9 @@
       const span = document.createElement('span');
       span.textContent = label;
       a.append(svg, span);
-      nav.append(a);
+      inner.append(a);
     }
+    nav.append(inner);
     document.body.append(nav);
   }
 
@@ -75,8 +78,9 @@
     let done = Boolean(serverDone);
     try { done = done || localStorage.getItem(FIRST_RUN_KEY) === '1'; } catch {}
     const card = $('firstRun');
-    if (!card || done) return;
-    card.hidden = false;
+    if (!card) return;
+    card.hidden = done;
+    if (done) return;
     const dismiss = $('firstRunDone');
     if (dismiss) dismiss.addEventListener('click', async () => {
       try { localStorage.setItem(FIRST_RUN_KEY, '1'); } catch {}
@@ -177,7 +181,7 @@
     const say = (t) => setText('status', t);
     const card = (theme) => {
       const el = document.createElement('article');
-      el.className = 'card' + (theme.active ? ' active' : '');
+      el.className = 'game-card' + (theme.active ? ' active' : '');
       const badge = document.createElement('span');
       badge.className = 'badge';
       badge.textContent = theme.active ? 'Sedang dipakai' : 'Siap dipakai';
@@ -227,12 +231,12 @@
   }
 
   function openControlWs(onMessage) {
-    let ws;
+    let ws, retryMs = 1000;
     const connect = () => {
       ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-      ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', role: 'control', token: token() }));
+      ws.onopen = () => { retryMs = 1000; ws.send(JSON.stringify({ type: 'hello', role: 'control', token: token() })); };
       ws.onmessage = (m) => { let msg; try { msg = JSON.parse(m.data); } catch { return; } onMessage(msg, send); };
-      ws.onclose = () => setTimeout(connect, 1500);
+      ws.onclose = () => { setTimeout(connect, retryMs); retryMs = Math.min(15000, retryMs * 2); };
     };
     const send = (msg) => { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); };
     connect();
@@ -305,25 +309,37 @@
     let send = null;
     let definitions = [];
     let values = {};
+    const rangeUnit = (def) => def.unit || (['voiceVolume', 'voiceSoftness', 'musicVolume', 'sfxVolume', 'liveBoardOpacity'].includes(def.id) ? '%' : ['hostCommentEvery', 'liveBoardInterval'].includes(def.id) ? ' detik' : '');
     const renderOutputs = () => {
       for (const def of definitions) {
         if (def.type !== 'range') continue;
         const out = document.querySelector(`output[data-out="${def.id}"]`);
-        if (out) out.textContent = `${values[def.id] ?? def.default}${def.id === 'voiceVolume' || def.id === 'voiceSoftness' || def.id === 'liveBoardOpacity' ? '%' : def.id === 'hostCommentEvery' || def.id === 'liveBoardInterval' ? ' detik' : ''}`;
+        if (out) out.textContent = `${values[def.id] ?? def.default}${rangeUnit(def)}`;
       }
     };
     const groupOf = (def) => {
       const id = def.id;
       if (/^(voice|gameHostVoice|commentHostVoice|hostComment|hostAntiCollision|gameVoice)/.test(id)) return 'Suara host';
-      if (id.startsWith('liveBoard')) return 'Tempel Live';
+      if (id === 'liveBoardEnabled') return 'Tempel Live';
+      if (id.startsWith('liveBoard')) {
+        return /^liveBoard(Like|Gift|Comment|Follow|Share|Active|Totals|Recent|Goal)$/.test(id)
+          ? 'Kategori Tempel Live'
+          : 'Tampilan Tempel Live';
+      }
       return 'Tampilan dan overlay';
+    };
+    let savedTimer = null;
+    const saySaved = () => {
+      setText('settingsMessage', 'Tersimpan.');
+      clearTimeout(savedTimer);
+      savedTimer = setTimeout(() => setText('settingsMessage', ''), 1800);
     };
     const control = (def) => {
       const id = `set_${def.id}`;
       if (def.type === 'toggle') {
         const label = document.createElement('label'); label.className = 'check';
         const input = document.createElement('input'); input.type = 'checkbox'; input.id = id; input.checked = Boolean(values[def.id]);
-        input.addEventListener('change', () => { values[def.id] = input.checked; send({ type: 'saveSettings', values: { [def.id]: input.checked } }); });
+        input.addEventListener('change', () => { values[def.id] = input.checked; send({ type: 'saveSettings', values: { [def.id]: input.checked } }); saySaved(); });
         const span = document.createElement('span'); span.textContent = def.label || def.id;
         label.append(input, span);
         return label;
@@ -336,7 +352,7 @@
           const o = document.createElement('option'); o.value = opt.value; o.textContent = opt.label || opt.value; select.append(o);
         }
         select.value = values[def.id] ?? def.default;
-        select.addEventListener('change', () => { values[def.id] = select.value; send({ type: 'saveSettings', values: { [def.id]: select.value } }); });
+        select.addEventListener('change', () => { values[def.id] = select.value; send({ type: 'saveSettings', values: { [def.id]: select.value } }); saySaved(); });
         wrap.append(label, select);
         return wrap;
       }
@@ -347,7 +363,7 @@
         let timer;
         input.addEventListener('input', () => {
           values[def.id] = Number(input.value); renderOutputs();
-          clearTimeout(timer); timer = setTimeout(() => send({ type: 'saveSettings', values: { [def.id]: Number(input.value) } }), 150);
+          clearTimeout(timer); timer = setTimeout(() => { send({ type: 'saveSettings', values: { [def.id]: Number(input.value) } }); saySaved(); }, 150);
         });
         wrap.append(label, input, out);
         return wrap;
@@ -523,8 +539,22 @@
     } catch {}
   }
 
+  function initPanelFrame() {
+    const frame = $('panelFrame');
+    if (!frame) return;
+    frame.addEventListener('load', () => {
+      try { frame.contentWindow.postMessage({ type: 'os-panel-request-height' }, location.origin); } catch {}
+    });
+    window.addEventListener('message', (e) => {
+      if (e.origin !== location.origin || !e.data || e.data.type !== 'os-panel-height') return;
+      const h = Number(e.data.height);
+      if (Number.isFinite(h) && h > 240) frame.style.height = `${Math.ceil(h)}px`;
+    });
+  }
+
   function init() {
     document.body.classList.add('app');
+    initPanelFrame();
     mountNav();
     mountBackHandling();
     startNativeServer();

@@ -127,7 +127,6 @@
     const kind = opts.kind || 'male';
     const face = faceLayer(faceBox, kind, opts.voiceProfile || (kind === 'male' ? 'male' : 'female'));
     const gestureEl = opts.gestureEl || faceBox;
-    const timers = [];
     function profile() { return opts.getVoiceProfile?.() || opts.voiceProfile || null; }
     function level() { try { return window.VoiceFX?.level?.(profile()) || 0; } catch { return 0; } }
     function talking() { try { return Boolean(window.VoiceFX?.speaking?.(profile())); } catch { return false; } }
@@ -161,13 +160,10 @@
       if (!f) return;
       gestureEl.animate(f, { duration: name === 'warn' ? 520 : 820, easing: 'cubic-bezier(.2,.85,.25,1.1)', iterations: 1 });
     }
-    function pulse(name, ms = 900) {
+    function pulse(name) {
       gesture(name);
-      const t = setTimeout(() => {}, ms);
-      timers.push(t);
-      if (timers.length > 8) timers.shift();
     }
-    return { id: ++seq, pulse, gesture, face: face.st, destroy() { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVisibility); timers.forEach(clearTimeout); face.destroy(); } };
+    return { id: ++seq, pulse, gesture, face: face.st, destroy() { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVisibility); face.destroy(); } };
   }
 
   window.HostLife = { attach, FACES };

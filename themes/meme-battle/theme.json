@@ -216,12 +216,13 @@
     },
     {
       "id": "hostCommentEvery",
-      "label": "Jeda antar komentar dibacakan (detik)",
+      "label": "Jeda antar komentar dibacakan",
       "type": "range",
       "min": 5,
       "max": 60,
       "step": 5,
-      "default": 15
+      "default": 15,
+      "unit": " detik"
     },
     {
       "id": "hostAntiCollision",
@@ -242,7 +243,8 @@
       "min": 0,
       "max": 100,
       "step": 5,
-      "default": 90
+      "default": 90,
+      "unit": "%"
     },
     {
       "id": "liveBoardEnabled",
@@ -342,12 +344,13 @@
     },
     {
       "id": "liveBoardInterval",
-      "label": "Jeda ganti kategori (detik)",
+      "label": "Jeda ganti kategori",
       "type": "range",
       "min": 5,
       "max": 30,
       "step": 1,
-      "default": 8
+      "default": 8,
+      "unit": " detik"
     },
     {
       "id": "liveBoardPosition",
@@ -411,12 +414,13 @@
     },
     {
       "id": "liveBoardOpacity",
-      "label": "Kepekatan kartu (%)",
+      "label": "Kepekatan kartu",
       "type": "range",
       "min": 20,
       "max": 100,
       "step": 5,
-      "default": 100
+      "default": 100,
+      "unit": "%"
     },
     {
       "id": "voiceFx",
@@ -431,7 +435,8 @@
       "min": 0,
       "max": 100,
       "step": 5,
-      "default": 70
+      "default": 70,
+      "unit": "%"
     }
   ]
 }

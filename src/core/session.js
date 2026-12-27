@@ -4,6 +4,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+const MAX_PLAYERS = 4000;
+
 export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 * 60000 } = {}) {
   const sortedTitles = [...titles].sort((a, b) => a.minCoins - b.minCoins);
   let s = blank();
@@ -28,13 +30,39 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
   }
 
   let saveTimer = null;
+  function writeNow() {
+    if (!file) return;
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file + '.tmp', JSON.stringify(s));
+      fs.renameSync(file + '.tmp', file);
+    } catch { /* next save retries */ }
+  }
   function save() {
     if (!file || saveTimer) return;
-    saveTimer = setTimeout(() => {
-      saveTimer = null;
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFile(file + '.tmp', JSON.stringify(s), (err) => { if (!err) fs.rename(file + '.tmp', file, () => {}); });
-    }, 1500);
+    saveTimer = setTimeout(() => { saveTimer = null; writeNow(); }, 1500);
+  }
+  function flush() {
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+    writeNow();
+  }
+  function cancelSave() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; } }
+
+  let rev = 0, cacheRev = -1, lastPrune = 0;
+  const cache = new Map();
+  function touchRev() { rev++; }
+  function cached(key, build) {
+    if (cacheRev !== rev) { cache.clear(); cacheRev = rev; }
+    if (!cache.has(key)) cache.set(key, build());
+    return cache.get(key);
+  }
+  function prune(now) {
+    for (const [id, p] of Object.entries(s.players)) if (now - p.lastActive > playerTtlMs) delete s.players[id];
+    const ids = Object.keys(s.players);
+    if (ids.length <= MAX_PLAYERS) return;
+    const keep = Math.floor(MAX_PLAYERS * 0.75);
+    const list = Object.values(s.players).sort((a, b) => (b.coins + b.chats + b.likes) - (a.coins + a.chats + a.likes) || b.lastActive - a.lastActive);
+    for (let i = keep; i < list.length; i++) delete s.players[list[i].id];
   }
 
   const titleFor = (coins) => [...sortedTitles].reverse().find((t) => coins >= t.minCoins)?.label || '';
@@ -45,10 +73,12 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
     const isNew = !p || now - p.lastActive > playerTtlMs;
     if (!p) {
       p = s.players[user.id] = { id: user.id, name: user.name, avatar: user.avatar, coins: 0, likes: 0, gifts: 0, chats: 0, follows: 0, shares: 0, title: titleFor(0), joinedAt: now, lastActive: now };
+      if (Object.keys(s.players).length > MAX_PLAYERS || now - lastPrune > 60000) { lastPrune = now; prune(now); }
     }
     p.name = user.name || p.name;
     if (user.avatar) p.avatar = user.avatar;
     p.lastActive = now;
+    touchRev();
     save();
     return { player: p, isNew };
   }
@@ -56,6 +86,7 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
   /** Increment a metric; returns the goals just reached. */
   function bump(metric, n) {
     s.totals[metric] = (s.totals[metric] || 0) + n;
+    touchRev();
     const hits = [];
     for (const g of s.goals) {
       if (g.metric !== metric) continue;
@@ -70,6 +101,7 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
   function addCoins(p, coins) {
     p.coins += coins;
     p.gifts += 1;
+    touchRev();
     const t = titleFor(p.coins);
     const up = t && t !== p.title ? t : null;
     p.title = t;
@@ -79,7 +111,7 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
   const view = (p, rank) => ({ id: p.id, name: p.name, avatar: p.avatar, coins: p.coins, title: p.title, rank });
 
   function top(n = 10) {
-    return Object.values(s.players).filter((p) => p.coins > 0).sort((a, b) => b.coins - a.coins).slice(0, n).map((p, i) => view(p, i + 1));
+    return cached(`top:${n}`, () => Object.values(s.players).filter((p) => p.coins > 0).sort((a, b) => b.coins - a.coins).slice(0, n).map((p, i) => view(p, i + 1)));
   }
 
   const BOARD_METRIC = {
@@ -94,22 +126,23 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
   function topBy(metric, n = 5) {
     const valueOf = BOARD_METRIC[metric];
     if (!valueOf) return [];
-    return Object.values(s.players).map((p) => ({ p, value: valueOf(p) })).filter((x) => x.value > 0)
+    return cached(`by:${metric}:${n}`, () => Object.values(s.players).map((p) => ({ p, value: valueOf(p) })).filter((x) => x.value > 0)
       .sort((a, b) => b.value - a.value).slice(0, n)
-      .map(({ p, value }, i) => ({ id: p.id, name: p.name, value, rank: i + 1 }));
+      .map(({ p, value }, i) => ({ id: p.id, name: p.name, value, rank: i + 1 })));
   }
 
   function pushRecent(item) {
     if (!item) return;
     s.recent = [item, ...(s.recent || [])].slice(0, 12);
+    touchRev();
     save();
   }
 
   function active(max = 300) {
     const cutoff = Date.now() - playerTtlMs;
     const ranks = new Map(top(3).map((p) => [p.id, p.rank]));
-    return Object.values(s.players).filter((p) => p.lastActive >= cutoff)
-      .sort((a, b) => b.lastActive - a.lastActive).slice(0, max).map((p) => view(p, ranks.get(p.id) || 0));
+    return cached(`active:${max}`, () => Object.values(s.players).filter((p) => p.lastActive >= cutoff)
+      .sort((a, b) => b.lastActive - a.lastActive).slice(0, max).map((p) => view(p, ranks.get(p.id) || 0)));
   }
 
   function goalsView() {
@@ -119,7 +152,7 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
     });
   }
 
-  function reset() { s = blank(); save(); }
+  function reset() { s = blank(); touchRev(); save(); }
 
   function csv() {
     const rows = Object.values(s.players).filter((p) => p.coins > 0 || p.chats > 0).sort((a, b) => b.coins - a.coins);
@@ -131,7 +164,7 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
   return {
     get data() { return s; },
     get recent() { return s.recent || []; },
-    touch, bump, addCoins, top, topBy, pushRecent, active, goalsView, reset, csv, save,
+    touch, bump, addCoins, top, topBy, pushRecent, active, goalsView, reset, csv, save, flush, cancelSave,
     setViewers(n) { s.viewers = n; },
     rankOf(id) { return top(3).find((p) => p.id === id)?.rank || 0; },
   };

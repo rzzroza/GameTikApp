@@ -1,6 +1,6 @@
 // Service worker kecil: hanya halaman shell, ikon, dan skrip PWA.
 // Data live (api, ws, tts, overlay, panel, themes) selalu dari jaringan.
-const CACHE = 'openstream-shell-v2';
+const CACHE = 'openstream-shell-v3';
 const SHELL = ['/home', '/pwa/app.css', '/pwa/app.js', '/pwa/pwa.js', '/pwa/app-update.js', '/pwa/manifest.webmanifest', '/pwa/icons/icon-192.png', '/pwa/icons/icon-512.png', '/pwa/icons/icon-maskable-512.png'];
 const SKIP = ['/api/', '/ws', '/tts/', '/overlay', '/themes/', '/sdk/', '/panel'];
 
@@ -25,7 +25,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (req.mode === 'navigate') {
-    event.respondWith(fetch(req).catch(() => caches.match('/home')));
+    const shellNav = url.pathname === '/' || url.pathname === '/index.html' || url.pathname === '/home' || url.pathname === '/home/';
+    event.respondWith(shellNav ? fetch(req).catch(() => caches.match('/home')) : fetch(req));
     return;
   }
   if (SHELL.includes(url.pathname)) {

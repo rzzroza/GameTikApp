@@ -44,6 +44,28 @@ test('pwa: install button appears when the browser allows it and stays off the o
   assert.match(js, /beforeinstallprompt/);
   assert.match(js, /Pasang aplikasi/);
   assert.match(js, /isOverlay/);
+  assert.match(js, /pwaInstallSlot/);
+  assert.match(js, /window\.self !== window\.top/);
+});
+
+test('app shell: conditional cards stay hidden and host panels embed without duplicate chrome', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public/app.html'), 'utf8');
+  const js = fs.readFileSync(path.join(PWA, 'app.js'), 'utf8');
+  const pwa = fs.readFileSync(path.join(PWA, 'pwa.js'), 'utf8');
+  assert.match(html, /id="updateBanner"[^>]*data-conditional/);
+  assert.match(html, /id="firstRun"[^>]*data-conditional/);
+  assert.match(html, /hasAttribute\('data-conditional'\)/);
+  assert.match(html, /id="panelFrame"[^>]*src="\/panel\?embed=1"/);
+  assert.match(js, /os-panel-height/);
+  assert.match(pwa, /document\.getElementById\('pwaInstallSlot'\)/);
+  for (const id of ['meme-battle', 'mbg-sawit']) {
+    const host = fs.readFileSync(path.join(ROOT, 'themes', id, 'host.html'), 'utf8');
+    assert.match(host, /body\.embed/);
+    assert.match(host, /aria-pressed="true"/);
+    assert.match(host, /os-panel-height/);
+    assert.match(host, /role="group"/);
+    assert.doesNotMatch(host, /role="tab"/);
+  }
 });
 
 test('pwa: pages declare manifest, theme color, and register the service worker', () => {

@@ -66,8 +66,8 @@ export function createVoice() {
   const lastWords = new Map(); // id -> { text, at }
   const lastAt = new Map(); // line type -> last time spoken (spaced out per voice.cooldown)
 
-  function remember(userId, text) {
-    const t = String(text || '').trim();
+  function remember(userId, text, extraBlock = []) {
+    const t = readableChat(text, extraBlock);
     if (t.length >= 6) lastWords.set(userId, { text: t.slice(0, 120), at: Date.now() });
     if (lastWords.size > 2000) lastWords.delete(lastWords.keys().next().value);
   }

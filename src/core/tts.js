@@ -158,11 +158,15 @@ export function createTTS({ dir, cacheDir, onReady, onError, maxQueue = 12, keep
     const prosody = opts.prosody || {};
     let audio = null, ext = 'mp3', lastErr = null;
     const run = synthesize || synth;
+    // One line gets a shared 20s budget across phrases and retries so a flaky service never stalls speech for minutes.
+    const deadline = Date.now() + 20000;
     const once = async (t, pr) => {
       let err = null;
       for (let tryNo = 0; tryNo < 3; tryNo++) {
-        if (tryNo) await new Promise((r) => setTimeout(r, 800 * tryNo));
-        try { return await run(t, voice, 12000, pr); } catch (e) { err = e; }
+        const left = deadline - Date.now();
+        if (left <= 0) { lastErr = new Error('waktu habis'); return null; }
+        if (tryNo) { await new Promise((r) => setTimeout(r, Math.min(800 * tryNo, Math.max(0, deadline - Date.now())))); if (Date.now() >= deadline) { lastErr = new Error('waktu habis'); return null; } }
+        try { return await run(t, voice, Math.min(12000, Math.max(1, deadline - Date.now())), pr); } catch (e) { err = e; }
       }
       lastErr = err;
       return null;

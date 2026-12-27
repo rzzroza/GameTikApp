@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#141312">
+<meta name="theme-color" content="#0F0F10">
 <meta name="description" content="Open Stream: panel live TikTok dengan game otomatis, overlay 1080 x 1920, dan kontrol jarak jauh.">
 <title>Open Stream</title>
 <link rel="icon" href="data:,">
@@ -14,73 +14,44 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/pwa/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/pwa/icons/icon-192.png">
 <link rel="stylesheet" href="/pwa/app.css">
-<style>
-  .hero { display: grid; gap: 4px; margin-top: 4px; }
-  .hero h2 { margin: 0; font-size: 22px; }
-  .hero p { margin: 0; color: var(--ink-soft); font-size: 14px; }
-  .panel-frame { width: 100%; min-height: 70vh; border: 0; border-radius: 14px; background: var(--surface); }
-  .grid { display: grid; gap: 14px; grid-template-columns: 1fr; margin-top: 12px; }
-  @media (min-width: 720px) { .grid { grid-template-columns: 1fr 1fr; } }
-  .card { display: flex; flex-direction: column; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; min-width: 0; }
-  .card.active { border-color: rgba(255, 91, 69, .45); }
-  .card h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.015em; line-height: 1.2; }
-  .card p { margin: 0; font-size: 14px; color: var(--ink-soft); overflow-wrap: anywhere; }
-  .badge { align-self: flex-start; font-size: 12px; font-weight: 600; border: 1px solid var(--line-strong); border-radius: 999px; padding: 2px 9px; color: var(--ink-soft); }
-  .card.active .badge { border-color: rgba(255, 91, 69, .45); color: #FF9A8A; }
-  .card .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 8px; }
-  .status { margin-top: 8px; min-height: 22px; font-size: 14px; color: var(--ink-soft); }
-  #diagOut { margin-top: 12px; max-height: 320px; overflow: auto; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px; font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
-  #diagDetails pre { margin: 12px 0 0; max-height: 320px; overflow: auto; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px; font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .field-row { display: flex; flex-wrap: wrap; gap: 8px; }
-  .field-row .field { flex: 1 1 220px; }
-  .step-list { display: grid; gap: 10px; margin-top: 10px; padding: 0; list-style: none; }
-  .step-list li { display: flex; gap: 12px; color: var(--ink-soft); font-size: 14px; }
-  .step-list b { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; background: var(--surface-3); color: var(--ink); font-size: 12px; }
-  .doc p, .doc li { color: var(--ink-soft); font-size: 14px; line-height: 1.6; }
-  .doc h2 { margin-top: 4px; }
-  .doc section + section { margin-top: 0; }
-  .update-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-  .update-banner h2 { margin: 0; }
-  .setting-group { display: grid; gap: 14px; margin-top: 18px; }
-  .setting-group:first-child { margin-top: 0; }
-  .setting-group h3 { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink-soft); }
-  .setting-group .setting-grid { display: grid; gap: 14px; }
-</style>
 </head>
 <body>
 <div class="wrap">
   <header class="topbar">
-    <div class="brand">
-      <h1>Open <span>Stream</span></h1>
-      <p id="pageSubtitle">Live TikTok dengan game otomatis</p>
+    <a class="avatar-btn" href="/home" aria-label="Open Stream, Beranda">OS</a>
+    <h1 id="pageTitle">Beranda</h1>
+    <div class="topbar-actions">
+      <a class="icon-btn" href="/help" aria-label="Bantuan" title="Bantuan">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 1 1 4.1 2.1c-.9.6-1.6 1.1-1.6 2.1"/><path d="M12 16.8h.01"/></svg>
+      </a>
+      <a class="icon-btn" href="/privacy" aria-label="Privasi" title="Privasi">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.2c0 4.2 2.7 7.7 7 9.8 4.3-2.1 7-5.6 7-9.8V6z"/></svg>
+      </a>
     </div>
-    <nav class="links" aria-label="Pintasan">
-      <a class="btn small" href="/help">Bantuan</a>
-      <a class="btn small" href="/privacy">Privasi</a>
-    </nav>
   </header>
 
-  <main class="page-stack" style="display:grid">
+  <main class="page-stack">
     <!-- Beranda -->
     <section data-view="home" class="span-2" hidden>
       <div class="hero">
         <h2 id="homeStatus">Memuat status server…</h2>
         <p><span id="homeTheme">-</span> · <span id="homeVersion">-</span> · aktif <span id="homeUptime">-</span></p>
       </div>
-      <div class="row" style="margin-top:12px">
+      <div class="row home-conn">
         <div class="conn"><span class="dot" id="homeDot" aria-hidden="true"></span><span>TikTok LIVE</span></div>
       </div>
-      <div class="hero-actions" id="quickActions"></div>
+      <div id="quickActions"></div>
+      <div class="hero-actions" id="pwaInstallSlot" hidden></div>
     </section>
 
-    <section data-view="home" class="span-2" id="updateBanner" hidden>
+    <section data-view="home" class="span-2" id="updateBanner" data-conditional hidden>
       <div class="update-banner">
         <div>
           <h2>Pembaruan tersedia</h2>
-          <p class="note" id="updateBannerText" style="margin-top:4px"></p>
+          <p class="note" id="updateBannerText"></p>
         </div>
         <div class="row">
-          <button type="button" class="btn primary small" id="updateBannerInstall">Perbarui aplikasi</button>
+          <button type="button" class="btn small" id="updateBannerInstall">Perbarui aplikasi</button>
           <button type="button" class="btn small" id="updateBannerDismiss">Nanti</button>
         </div>
       </div>
@@ -89,13 +60,13 @@
     <section data-view="home" class="span-2" hidden>
       <h2>Pemeriksaan perangkat</h2>
       <div class="list" id="homeChecks"></div>
-      <details id="diagDetails" hidden style="margin-top:12px">
+      <details id="diagDetails" hidden>
         <summary>Detail diagnostik</summary>
         <pre></pre>
       </details>
     </section>
 
-    <section data-view="home" class="span-2" id="firstRun" hidden>
+    <section data-view="home" class="span-2" id="firstRun" data-conditional hidden>
       <h2>Mulai dalam 4 langkah</h2>
       <ol class="step-list">
         <li><b>1</b><span>Buka halaman Live, isi username TikTok kamu, lalu tekan Sambung.</span></li>
@@ -103,7 +74,7 @@
         <li><b>3</b><span>Atur suara, musik, dan tampilan di halaman Setelan.</span></li>
         <li><b>4</b><span>Buka overlay di LIVE Studio atau OBS lewat halaman Live.</span></li>
       </ol>
-      <div class="row" style="margin-top:14px">
+      <div class="hero-actions">
         <button type="button" class="btn primary" id="firstRunDone">Mengerti</button>
         <a class="btn" href="/help">Panduan lengkap</a>
       </div>
@@ -114,37 +85,39 @@
       <h2>Pilih game</h2>
       <p class="note" style="margin-top:0">Satu game aktif untuk overlay dan panel host. Ganti kapan saja saat live sepi.</p>
       <div class="status" id="status" role="status" aria-live="polite"></div>
-      <div class="grid" id="grid"><p class="loading">Memuat daftar game…</p></div>
-      <p class="note">Game baru cukup ditambahkan sebagai folder di <strong>themes/</strong> dengan <strong>theme.json</strong> dan <strong>index.html</strong>, lalu muncul otomatis di halaman ini.</p>
+      <div class="game-grid" id="grid"><p class="loading">Memuat daftar game…</p></div>
+      <p class="note subsection">Game baru cukup ditambahkan sebagai folder di <strong>themes/</strong> dengan <strong>theme.json</strong> dan <strong>index.html</strong>, lalu muncul otomatis di halaman ini.</p>
     </section>
 
     <!-- Panel -->
-    <section data-view="panel" class="span-2" hidden>
+    <section data-view="panel" class="span-2 panel-section" hidden>
       <iframe class="panel-frame" id="panelFrame" title="Panel host game" src="/panel?embed=1"></iframe>
     </section>
 
     <!-- Live -->
     <section data-view="live" class="span-2" hidden>
       <h2>Koneksi TikTok LIVE</h2>
-      <div class="row" style="margin-bottom:12px">
+      <div class="row">
         <div class="conn"><span class="dot" id="liveDot" aria-hidden="true"></span><span id="liveStatus">Belum tersambung</span></div>
       </div>
-      <form id="liveForm" class="field-row" novalidate>
+      <form id="liveForm" class="field-row" style="margin-top:14px" novalidate>
         <div class="field">
           <label for="liveUsername">Username TikTok</label>
           <input id="liveUsername" placeholder="tanpa @" autocomplete="off" spellcheck="false">
         </div>
-        <div class="row" style="align-items:end">
+        <div class="row">
           <button class="btn primary" type="submit" id="liveConnect">Sambung</button>
           <button class="btn" type="button" id="liveDisconnect">Putus</button>
         </div>
       </form>
       <p class="note" id="liveMessage" role="status">Konektor langsung tanpa key. Username disimpan server dan disambung ulang otomatis.</p>
-      <h2 style="margin-top:22px">Overlay untuk siaran</h2>
-      <p class="note" style="margin-top:0">Buka overlay di jendela terpisah lalu tangkap jendelanya di LIVE Studio atau OBS. Overlay 1080 × 1920 tanpa kontrol aplikasi.</p>
-      <div class="hero-actions">
-        <a class="btn dark" href="/overlay" target="_blank" rel="noopener">Buka overlay</a>
-        <a class="btn" href="/overlay?safe=1" target="_blank" rel="noopener">Cek area aman</a>
+      <div class="subsection">
+        <h2>Overlay untuk siaran</h2>
+        <p class="note" style="margin-top:0">Buka overlay di jendela terpisah lalu tangkap jendelanya di LIVE Studio atau OBS. Overlay 1080 × 1920 tanpa kontrol aplikasi.</p>
+        <div class="hero-actions">
+          <a class="btn dark" href="/overlay" target="_blank" rel="noopener">Buka overlay</a>
+          <a class="btn" href="/overlay?safe=1" target="_blank" rel="noopener">Cek area aman</a>
+        </div>
       </div>
     </section>
 
@@ -157,7 +130,7 @@
           <label for="portInput">Port server lokal</label>
           <input id="portInput" type="number" min="1024" max="65535" step="1" inputmode="numeric" placeholder="3939">
         </div>
-        <div class="row" style="align-items:end">
+        <div class="row">
           <button type="submit" class="btn primary">Simpan port</button>
         </div>
       </form>
@@ -167,19 +140,23 @@
     <section data-view="server" hidden>
       <h2>Kontrol satu jaringan</h2>
       <p class="note" style="margin-top:0">Buka Open Stream dari HP atau laptop lain di Wi-Fi yang sama. Setiap perangkat wajib memakai token kontrol.</p>
-      <p class="list-item" style="margin-top:12px"><span>Status</span><span id="lanState">-</span></p>
-      <div class="row" style="margin-top:10px"><button type="button" class="btn" id="lanToggle">Aktifkan kontrol jaringan</button></div>
+      <div class="list">
+        <div class="list-item"><span>Status</span><span id="lanState">-</span></div>
+      </div>
+      <div class="hero-actions"><button type="button" class="btn" id="lanToggle">Aktifkan kontrol jaringan</button></div>
       <div class="list" id="lanUrls"></div>
     </section>
 
     <section data-view="server" hidden>
       <h2>Kontrol dari luar jaringan</h2>
       <p class="note" style="margin-top:0">Tunnel publik acak lewat localtunnel, hanya saat kamu menyalakannya. Hentikan bila tidak dipakai.</p>
-      <p class="list-item" style="margin-top:12px"><span>Status</span><span id="tunnelState">-</span></p>
-      <div class="row" style="margin-top:10px"><button type="button" class="btn primary" id="tunnelToggle">Mulai tunnel</button></div>
+      <div class="list">
+        <div class="list-item"><span>Status</span><span id="tunnelState">-</span></div>
+      </div>
+      <div class="hero-actions"><button type="button" class="btn" id="tunnelToggle">Mulai tunnel</button></div>
       <p class="note" id="tunnelError" role="alert"></p>
       <input class="code-box" id="tunnelUrl" readonly hidden aria-label="Alamat tunnel">
-      <div class="row" style="margin-top:8px"><button type="button" class="btn small" id="tunnelCopy" hidden>Salin alamat tunnel</button></div>
+      <div class="hero-actions"><button type="button" class="btn small" id="tunnelCopy" hidden>Salin alamat tunnel</button></div>
     </section>
 
     <section data-view="server" class="span-2" hidden>
@@ -189,17 +166,18 @@
         <label for="tokenBox">Token</label>
         <input id="tokenBox" class="code-box" readonly>
       </div>
-      <div class="row" style="margin-top:10px">
+      <div class="hero-actions">
         <button type="button" class="btn" id="tokenCopy">Salin</button>
-        <button type="button" class="btn" id="tokenRegen">Buat token baru</button>
+        <button type="button" class="btn danger" id="tokenRegen">Buat token baru</button>
       </div>
+      <p class="note">Membuat token baru memutus akses perangkat lain sampai mereka memakai token baru.</p>
       <p class="note" id="tokenLock" hidden>Token ditetapkan lewat konfigurasi server dan tidak dapat diubah dari halaman ini.</p>
       <p class="note" id="remoteError" role="alert"></p>
     </section>
 
     <section data-view="server" class="span-2" hidden>
       <h2>Diagnostik server</h2>
-      <div class="row">
+      <div class="hero-actions" style="margin-top:0">
         <button type="button" class="btn" id="diagLoad">Tampilkan diagnostik</button>
         <a class="btn" href="/api/diagnostics" target="_blank" rel="noopener">Buka JSON</a>
       </div>
@@ -210,16 +188,16 @@
     <section data-view="settings" class="span-2" hidden>
       <h2>Suara dan tampilan game</h2>
       <p class="note" style="margin-top:0">Perubahan langsung tersimpan di server dan berlaku ke overlay tanpa reload.</p>
-      <form id="settingsForm" class="setting-grid" style="margin-top:14px">
-        <div id="settingsFields" class="setting-grid"></div>
-      </form>
       <p class="note" id="settingsMessage" role="status"></p>
+      <form id="settingsForm" style="margin-top:14px">
+        <div id="settingsFields"></div>
+      </form>
     </section>
 
     <section data-view="settings" hidden>
       <h2>Aplikasi</h2>
       <p class="note" style="margin-top:0" id="appVersionInfo">Memuat info aplikasi…</p>
-      <div class="row" style="margin-top:12px">
+      <div class="hero-actions">
         <button type="button" class="btn" id="updateCheck">Periksa pembaruan</button>
         <button type="button" class="btn" id="batteryBtn" hidden>Izin baterai</button>
         <button type="button" class="btn" id="serverSwitch" hidden>Ganti server</button>
@@ -228,17 +206,18 @@
       <p class="note" id="updateStatus" role="status"></p>
       <div class="app-update-box" id="updateBox" hidden>
         <span id="updateText"></span>
-        <button type="button" class="btn primary small" id="updateInstall">Perbarui aplikasi</button>
+        <button type="button" class="btn small" id="updateInstall">Perbarui aplikasi</button>
       </div>
     </section>
 
     <section data-view="settings" hidden>
       <h2>Data lokal</h2>
       <p class="note" style="margin-top:0">Token, status panduan awal, dan cache pembaruan disimpan di perangkat ini saja.</p>
-      <div class="row" style="margin-top:12px">
-        <button type="button" class="btn" id="clearLocal">Hapus data lokal</button>
+      <div class="hero-actions">
+        <button type="button" class="btn danger" id="clearLocal">Hapus data lokal</button>
         <a class="btn" href="/privacy">Kebijakan privasi</a>
       </div>
+      <p class="note">Yang dihapus hanya token dan panduan awal di perangkat ini; data game di server tetap aman.</p>
     </section>
 
     <!-- Bantuan -->
@@ -251,10 +230,14 @@
         <li><b>4</b><span>Di halaman Live, buka overlay lalu tangkap jendelanya di LIVE Studio atau OBS. Ukuran hasil 1080 × 1920, tanpa kontrol aplikasi.</span></li>
         <li><b>5</b><span>Di halaman Server, nyalakan kontrol satu jaringan atau tunnel bila ingin mengatur live dari perangkat lain dengan token kontrol.</span></li>
       </ol>
-      <h2 style="margin-top:20px">Live dari HP</h2>
-      <p>Aplikasi Android dan iOS menjalankan server game di dalam perangkat. Aktifkan izin baterai agar server tetap hidup saat layar mati. Bila ingin mengontrol dari perangkat lain, nyalakan kontrol satu jaringan di Wi-Fi yang sama.</p>
-      <h2 style="margin-top:20px">Masalah umum</h2>
-      <p>Jika komentar tidak masuk, pastikan akun sedang live dan username ditulis tanpa @. Jika suara tidak terdengar, periksa volume suara host di Setelan dan pastikan tab overlay tidak dibisukan. Overlay berhenti bergerak saat tab tersembunyi untuk menghemat baterai.</p>
+      <div class="subsection">
+        <h2>Live dari HP</h2>
+        <p>Aplikasi Android dan iOS menjalankan server game di dalam perangkat. Aktifkan izin baterai agar server tetap hidup saat layar mati. Bila ingin mengontrol dari perangkat lain, nyalakan kontrol satu jaringan di Wi-Fi yang sama.</p>
+      </div>
+      <div class="subsection">
+        <h2>Masalah umum</h2>
+        <p>Jika komentar tidak masuk, pastikan akun sedang live dan username ditulis tanpa @. Jika suara tidak terdengar, periksa volume suara host di Setelan dan pastikan tab overlay tidak dibisukan. Overlay berhenti bergerak saat tab tersembunyi untuk menghemat baterai.</p>
+      </div>
       <div class="hero-actions"><a class="btn" href="/home">Kembali ke Beranda</a><a class="btn" href="/privacy">Privasi</a></div>
     </section>
 
@@ -262,12 +245,18 @@
     <section data-view="privacy" class="span-2 doc" hidden>
       <h2>Kebijakan privasi</h2>
       <p>Open Stream menyimpan data sesi live, aturan game, progresi pemain, pengaturan theme, pengaturan server, token kontrol, dan cache suara di perangkat atau server yang kamu jalankan sendiri. Data itu tidak dikirim ke pengembang Open Stream.</p>
-      <h2 style="margin-top:20px">Data yang meninggalkan perangkat</h2>
-      <p>Saat kamu menyambungkan live, username TikTok dan event live diproses lewat koneksi ke layanan TikTok. Saat suara host diputar, teks kalimat dikirim ke layanan text-to-speech Microsoft Edge untuk menghasilkan audio, lalu audio disimpan sementara di cache server. Pemeriksaan pembaruan meminta rilis terbaru dari GitHub. Tunnel opsional memakai layanan localtunnel saat kamu menyalakannya.</p>
-      <h2 style="margin-top:20px">Kontrol jarak jauh</h2>
-      <p>Server hanya menerima perangkat lain bila kamu mengaktifkan kontrol satu jaringan atau tunnel. Semua permintaan jarak jauh wajib membawa token kontrol. Matikan keduanya di halaman Server bila tidak dipakai.</p>
-      <h2 style="margin-top:20px">Menghapus data</h2>
-      <p>Halaman Setelan menyediakan tombol hapus data lokal. Data sesi dan cache di server dapat dihapus dengan menghapus folder data server. Token kontrol bisa dibuat ulang kapan saja di halaman Server.</p>
+      <div class="subsection">
+        <h2>Data yang meninggalkan perangkat</h2>
+        <p>Saat kamu menyambungkan live, username TikTok dan event live diproses lewat koneksi ke layanan TikTok. Saat suara host diputar, teks kalimat dikirim ke layanan text-to-speech Microsoft Edge untuk menghasilkan audio, lalu audio disimpan sementara di cache server. Pemeriksaan pembaruan meminta rilis terbaru dari GitHub. Tunnel opsional memakai layanan localtunnel saat kamu menyalakannya.</p>
+      </div>
+      <div class="subsection">
+        <h2>Kontrol jarak jauh</h2>
+        <p>Server hanya menerima perangkat lain bila kamu mengaktifkan kontrol satu jaringan atau tunnel. Semua permintaan jarak jauh wajib membawa token kontrol. Matikan keduanya di halaman Server bila tidak dipakai.</p>
+      </div>
+      <div class="subsection">
+        <h2>Menghapus data</h2>
+        <p>Halaman Setelan menyediakan tombol hapus data lokal. Data sesi dan cache di server dapat dihapus dengan menghapus folder data server. Token kontrol bisa dibuat ulang kapan saja di halaman Server.</p>
+      </div>
       <div class="hero-actions"><a class="btn" href="/home">Kembali ke Beranda</a><a class="btn" href="/help">Bantuan</a></div>
     </section>
   </main>
@@ -278,14 +267,18 @@
 <script>
 (function () {
   var page = (location.pathname.replace(/\/+$/, '') || '/home').slice(1) || 'home';
-  if (page === 'games') page = 'games';
   var views = document.querySelectorAll('[data-view]');
   var known = false;
-  views.forEach(function (el) { if (el.dataset.view === page) { el.hidden = false; known = true; } });
-  if (!known) views.forEach(function (el) { if (el.dataset.view === 'home') el.hidden = false; });
+  views.forEach(function (el) {
+    if (el.hasAttribute('data-conditional')) return;
+    if (el.dataset.view === page) { el.hidden = false; known = true; }
+  });
+  if (!known) views.forEach(function (el) {
+    if (!el.hasAttribute('data-conditional') && el.dataset.view === 'home') el.hidden = false;
+  });
   var titles = { home: 'Beranda', games: 'Game', panel: 'Panel host', live: 'Live', server: 'Server', settings: 'Setelan', help: 'Bantuan', privacy: 'Privasi' };
-  var sub = document.getElementById('pageSubtitle');
-  if (sub) sub.textContent = titles[page] || 'Live TikTok dengan game otomatis';
+  var title = document.getElementById('pageTitle');
+  if (title) title.textContent = titles[page] || 'Beranda';
   document.title = (titles[page] ? titles[page] + ' · ' : '') + 'Open Stream';
 })();
 </script>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#141312">
+<meta name="theme-color" content="#0F0F10">
 <title>MBG vs SAWIT · Panel</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/pwa/app.css">
@@ -14,19 +14,11 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/pwa/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/pwa/icons/icon-192.png">
 <style>
-  .panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 18px 0 12px; }
-  .panel-head h1 { font-size: clamp(22px, 4.5vw, 30px); }
-  .panel-head p { margin: 4px 0 0; color: var(--ink-soft); font-size: 13px; }
-  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-  .tab { min-height: 40px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--ink-soft); font: 600 13px var(--font); cursor: pointer; }
-  .tab[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: transparent; }
-  .panel-body { display: grid; gap: 14px; margin-top: 14px; }
-  .panel-body section[hidden] { display: none; }
-  .cols { display: grid; gap: 14px; }
-  @media (min-width: 760px) { .panel-cols { grid-template-columns: 1fr 1fr; align-items: start; } }
+  body.embed { background: var(--bg); }
 </style>
 </head>
 <body>
+<script>if (window.self !== window.top || new URLSearchParams(location.search).has('embed')) document.body.classList.add('embed');</script>
 <div class="wrap">
   <header class="panel-head">
     <div>
@@ -40,11 +32,11 @@
     </div>
   </header>
 
-  <div class="tabs" role="tablist" aria-label="Bagian panel">
-    <button class="tab" type="button" role="tab" data-tab="ringkasan" aria-selected="true">Ringkasan</button>
-    <button class="tab" type="button" role="tab" data-tab="kontrol" aria-selected="false">Kontrol</button>
-    <button class="tab" type="button" role="tab" data-tab="gift" aria-selected="false">Gift custom</button>
-    <button class="tab" type="button" role="tab" data-tab="aktivitas" aria-selected="false">Aktivitas</button>
+  <div class="tabs" role="group" aria-label="Bagian panel">
+    <button class="tab" type="button" aria-pressed="true" data-tab="ringkasan">Ringkasan</button>
+    <button class="tab" type="button" aria-pressed="false" data-tab="kontrol">Kontrol</button>
+    <button class="tab" type="button" aria-pressed="false" data-tab="gift">Gift custom</button>
+    <button class="tab" type="button" aria-pressed="false" data-tab="aktivitas">Aktivitas</button>
   </div>
 
   <main class="panel-body">
@@ -116,12 +108,12 @@
 const $ = (id) => document.getElementById(id);
 const ACTION_LABEL = { portion: 'Tambah porsi/item', double: 'Dobel', special: 'Spesial', sabotage: 'Sabotase lawan' };
 const TAG = { join: 'Pindah', role: 'Peran', gift: 'Gift', sabotage: 'Sabotase', info: 'Info' };
-let ws, game = null, liveState = null, giftsDraft = [], feedKey = '', giftsEdited = false;
+let ws, retryMs = 1500, game = null, liveState = null, giftsDraft = [], feedKey = '', giftsEdited = false;
 
 document.querySelectorAll('[data-tab]').forEach((tab) => {
   tab.addEventListener('click', () => {
     const name = tab.dataset.tab;
-    document.querySelectorAll('[data-tab]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
+    document.querySelectorAll('[data-tab]').forEach((t) => t.setAttribute('aria-pressed', String(t.dataset.tab === name)));
     document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== name; });
   });
 });
@@ -139,8 +131,8 @@ try { if (hostToken) localStorage.setItem('liveHostToken', hostToken); } catch {
 
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', role: 'control', token: hostToken }));
-  ws.onclose = () => { log('Koneksi ke server terputus, mencoba lagi…'); setTimeout(connect, 1500); };
+  ws.onopen = () => { retryMs = 1500; ws.send(JSON.stringify({ type: 'hello', role: 'control', token: hostToken })); };
+  ws.onclose = () => { log('Koneksi ke server terputus, mencoba lagi…'); setTimeout(connect, retryMs); retryMs = Math.min(15000, retryMs * 2); };
   ws.onmessage = (m) => {
     let msg; try { msg = JSON.parse(m.data); } catch { return; }
     if (msg.type === 'init') {
@@ -278,6 +270,18 @@ $('saveGifts').onclick = () => {
   log(`Gift custom disimpan (${clean.length}).`);
 };
 connect();
+
+function notifyHeight() {
+  if (window.self === window.top) return;
+  const height = Math.ceil(document.documentElement.scrollHeight);
+  try { window.parent.postMessage({ type: 'os-panel-height', height }, location.origin); } catch {}
+}
+if (window.self !== window.top) {
+  new ResizeObserver(notifyHeight).observe(document.body);
+  window.addEventListener('load', notifyHeight);
+  window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data?.type === 'os-panel-request-height') notifyHeight(); });
+  notifyHeight();
+}
 </script>
 <script src="/pwa/pwa.js"></script>
 </body>

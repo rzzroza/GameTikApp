@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#141312">
+<meta name="theme-color" content="#0F0F10">
 <title>Vote Kebiasaan sehari-hari · Panel</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/pwa/app.css">
@@ -14,34 +14,28 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/pwa/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/pwa/icons/icon-192.png">
 <style>
-  .panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 18px 0 12px; }
-  .panel-head h1 { font-size: clamp(22px, 4.5vw, 30px); }
-  .panel-head p { margin: 4px 0 0; color: var(--ink-soft); font-size: 13px; }
-  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-  .tab { min-height: 40px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--ink-soft); font: 600 13px var(--font); cursor: pointer; }
-  .tab[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: transparent; }
-  .panel-body { display: grid; gap: 14px; margin-top: 14px; }
-  .cols { display: grid; gap: 14px; }
-  @media (min-width: 760px) { .panel-cols { grid-template-columns: 1fr 1fr; align-items: start; } }
   .status-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-  .phase { font-size: clamp(22px, 4.5vw, 27px); font-weight: 600; letter-spacing: -.015em; line-height: 1.15; }
-  .meta { margin-top: 6px; color: var(--ink-soft); font-size: 14px; overflow-wrap: anywhere; }
-  .clock { flex: none; min-width: 78px; text-align: center; background: var(--ink); color: var(--bg); border-radius: 10px; padding: 8px 10px; }
-  .clock b { display: block; font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
-  .clock span { font-size: 11px; font-weight: 500; }
+  .phase { font-size: clamp(1.375rem, 4.5vw, 1.6875rem); font-weight: 600; letter-spacing: -.015em; line-height: 1.15; }
+  .meta { margin-top: 6px; color: var(--ink-soft); font-size: .875rem; overflow-wrap: anywhere; }
+  .clock { flex: none; min-width: 78px; text-align: center; background: var(--ink); color: var(--bg); border-radius: 14px; padding: 8px 10px; }
+  .clock b { display: block; font-size: 1.75rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
+  .clock span { font-size: .75rem; font-weight: 500; }
   .clock.urgent { background: var(--accent); color: var(--accent-ink); }
   .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
   @media (min-width: 560px) { .cards { grid-template-columns: repeat(4, 1fr); } }
-  .card { display: flex; flex-direction: column; gap: 6px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 10px; text-align: left; min-width: 0; }
-  .card .n { color: var(--ink-muted); font-size: 12px; font-weight: 500; }
-  .card .t { font-size: 14px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
-  .card .v { margin-top: auto; padding-top: 8px; color: var(--ink-soft); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; border-top: 1px solid var(--line); }
-  .card.win { border-color: rgba(255, 91, 69, .5); background: rgba(255, 91, 69, .08); }
+  .card { display: flex; flex-direction: column; gap: 6px; background: var(--surface-2); border: 1px solid transparent; border-radius: 14px; padding: 12px 10px; text-align: left; min-width: 0; }
+  .card .n { color: var(--ink-muted); font-size: .75rem; font-weight: 500; }
+  .card .t { font-size: .875rem; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
+  .card .v { margin-top: auto; padding-top: 8px; color: var(--ink-soft); font-size: .8125rem; font-weight: 600; font-variant-numeric: tabular-nums; border-top: 1px solid var(--line); }
+  .card.win { border-color: rgba(255, 107, 90, .5); background: rgba(255, 107, 90, .08); }
   .card.win .v { color: #FF9A8A; }
-  .score { display: grid; gap: 6px; max-height: 320px; overflow: auto; }
+</style>
+<style>
+  body.embed { background: var(--bg); }
 </style>
 </head>
 <body>
+<script>if (window.self !== window.top || new URLSearchParams(location.search).has('embed')) document.body.classList.add('embed');</script>
 <div class="wrap">
   <header class="panel-head">
     <div>
@@ -55,11 +49,11 @@
     </div>
   </header>
 
-  <div class="tabs" role="tablist" aria-label="Bagian panel">
-    <button class="tab" type="button" role="tab" data-tab="ringkasan" aria-selected="true">Ringkasan</button>
-    <button class="tab" type="button" role="tab" data-tab="kontrol" aria-selected="false">Kontrol</button>
-    <button class="tab" type="button" role="tab" data-tab="statistik" aria-selected="false">Statistik</button>
-    <button class="tab" type="button" role="tab" data-tab="aktivitas" aria-selected="false">Aktivitas</button>
+  <div class="tabs" role="group" aria-label="Bagian panel">
+    <button class="tab" type="button" aria-pressed="true" data-tab="ringkasan">Ringkasan</button>
+    <button class="tab" type="button" aria-pressed="false" data-tab="kontrol">Kontrol</button>
+    <button class="tab" type="button" aria-pressed="false" data-tab="statistik">Statistik</button>
+    <button class="tab" type="button" aria-pressed="false" data-tab="aktivitas">Aktivitas</button>
   </div>
 
   <main class="panel-body">
@@ -111,7 +105,7 @@
           <div class="stat" data-stat="rate"><b>0</b><span>Interaksi / menit</span></div>
           <div class="stat" data-stat="viewers"><b>0</b><span>Penonton aktif</span></div>
           <div class="stat" data-stat="finishes"><b>0</b><span>Ronde selesai</span></div>
-          <div class="stat" data-stat="maxWave"><b>0</b><span>Gelombang terjauh</span></div>
+          <div class="stat" data-stat="maxWave"><b>0</b><span>Ronde terjauh</span></div>
           <div class="stat" data-stat="points"><b>0</b><span>Total poin lintas match</span></div>
           <div class="stat" data-stat="matches"><b>0</b><span>Match selesai</span></div>
         </div>
@@ -131,14 +125,14 @@
 <script>
 const $ = (id) => document.getElementById(id);
 const PHASE = { idle: 'Menunggu', prep: 'Persiapan', vote: 'Vote dibuka!', result: 'Hasil ronde', ranking: 'Peringkat match' };
-let ws, game = null, liveState = null;
+let ws, retryMs = 1500, game = null, liveState = null;
 let serverOffset = 0;
 let cardsKey = '', rankingKey = '', feedKey = '', connectedOnce = false;
 
 document.querySelectorAll('[data-tab]').forEach((tab) => {
   tab.addEventListener('click', () => {
     const name = tab.dataset.tab;
-    document.querySelectorAll('[data-tab]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
+    document.querySelectorAll('[data-tab]').forEach((t) => t.setAttribute('aria-pressed', String(t.dataset.tab === name)));
     document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== name; });
   });
 });
@@ -156,8 +150,8 @@ try { if (hostToken) localStorage.setItem('liveHostToken', hostToken); } catch {
 
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', role: 'control', token: hostToken }));
-  ws.onclose = () => { log('Koneksi ke server terputus, mencoba lagi…'); setTimeout(connect, 1500); };
+  ws.onopen = () => { retryMs = 1500; ws.send(JSON.stringify({ type: 'hello', role: 'control', token: hostToken })); };
+  ws.onclose = () => { log('Koneksi ke server terputus, mencoba lagi…'); setTimeout(connect, retryMs); retryMs = Math.min(15000, retryMs * 2); };
   ws.onmessage = (m) => {
     let msg; try { msg = JSON.parse(m.data); } catch { return; }
     if (msg.type === 'init') {
@@ -310,6 +304,18 @@ $('pause').onclick = () => {
 };
 setInterval(() => { if (game) renderTimer(); }, 250);
 connect();
+
+function notifyHeight() {
+  if (window.self === window.top) return;
+  const height = Math.ceil(document.documentElement.scrollHeight);
+  try { window.parent.postMessage({ type: 'os-panel-height', height }, location.origin); } catch {}
+}
+if (window.self !== window.top) {
+  new ResizeObserver(notifyHeight).observe(document.body);
+  window.addEventListener('load', notifyHeight);
+  window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data?.type === 'os-panel-request-height') notifyHeight(); });
+  notifyHeight();
+}
 </script>
 <script src="/pwa/pwa.js"></script>
 </body>

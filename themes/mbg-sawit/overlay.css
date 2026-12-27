@@ -26,6 +26,7 @@ html, body { margin: 0; height: 100%; background: #0c0a12; overflow: hidden; fon
 .stall-score.mbg { border-top: 12px solid #E8A33D; }
 .stall-score.sawit { border-top: 12px solid var(--green); }
 .stall-score .label { font-family: var(--display); font-size: 22px; font-weight: 800; letter-spacing: .5px; color: var(--ink-soft); }
+.pile-more { display: inline-block; margin-left: 6px; padding: 1px 8px; border: 2px solid var(--ink); border-radius: 999px; background: #FFE7A3; color: var(--ink); font-size: 20px; letter-spacing: 0; white-space: nowrap; }
 .stall-score .big { display: flex; align-items: baseline; gap: 6px; font-family: var(--display); line-height: 1; margin-top: 2px; }
 .stall-score .big b { font-size: 56px; font-weight: 800; }
 .stall-score .big span { font-size: 24px; font-weight: 800; }
@@ -79,6 +80,22 @@ html, body { margin: 0; height: 100%; background: #0c0a12; overflow: hidden; fon
 @keyframes commentGift { 35% { transform: translateY(-20px) rotate(-7deg) scale(1.07); } 70% { transform: translateY(-4px) rotate(5deg) scale(1.02); } }
 
 .paused-badge { position: absolute; z-index: 8; left: 50%; top: 900px; transform: translateX(-50%); background: var(--ink); color: var(--paper); border: 5px solid var(--paper); border-radius: 16px; padding: 10px 30px; font-family: var(--display); font-size: 40px; font-weight: 800; letter-spacing: 2px; }
+
+/* Landscape: desktop and phone turned sideways use a 1920x1080 stage */
+#stage[data-layout="landscape"] .hud { top: 48px; left: 76px; right: 470px; gap: 10px; }
+#stage[data-layout="landscape"] .brand h1 { font-size: 50px; }
+#stage[data-layout="landscape"] .brand h1 span { font-size: 38px; }
+#stage[data-layout="landscape"] .brand .sub { margin-top: 6px; font-size: 22px; }
+#stage[data-layout="landscape"] .stall-score .big b { font-size: 46px; }
+#stage[data-layout="landscape"] .role b { font-size: 21px; }
+#stage[data-layout="landscape"] .host-game { left: auto; right: 90px; top: 70px; width: 190px; }
+#stage[data-layout="landscape"] .host-comment { left: auto; right: 90px; top: 640px; width: 190px; }
+#stage[data-layout="landscape"] .host-game .host-figure { width: 190px; height: 304px; }
+#stage[data-layout="landscape"] .host-comment .host-figure { width: 190px; height: 203px; }
+#stage[data-layout="landscape"] .host-motion { width: 174px; height: 292px; }
+#stage[data-layout="landscape"] .comment-motion { width: 190px; height: 203px; }
+#stage[data-layout="landscape"] .paused-badge { top: 480px; }
+#stage[data-layout="landscape"] .safe-zones { display: none; }
 
 .safe-zones { position: absolute; inset: 0; z-index: 99; pointer-events: none; }
 .safe-zone { position: absolute; display: flex; align-items: center; justify-content: center; text-align: center; background: rgba(255, 40, 40, .26); outline: 2px dashed rgba(255, 90, 90, .9); color: #fff; font: 700 22px var(--body); text-shadow: 0 1px 3px #000; padding: 8px; }

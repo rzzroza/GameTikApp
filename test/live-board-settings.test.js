@@ -25,6 +25,9 @@ for (const id of ['meme-battle']) {
     assert.equal(v.liveBoardTheme, 'light');
     assert.equal(v.liveBoardSize, 'medium');
     assert.equal(v.liveBoardOpacity, 100);
+    assert.equal(byId.get('liveBoardInterval').unit, ' detik');
+    assert.equal(byId.get('liveBoardOpacity').unit, '%');
+    assert.equal(byId.get('hostCommentEvery').unit, ' detik');
     assert.deepEqual(settingValues(theme, { liveBoardMode: 'nope', liveBoardRows: 99, liveBoardInterval: 500, liveBoardOpacity: -10 }), {
       ...v, liveBoardMode: 'rotate', liveBoardRows: '5', liveBoardInterval: 30, liveBoardOpacity: 20,
     });
@@ -38,6 +41,7 @@ for (const id of ['meme-battle', 'mbg-sawit']) {
     const byId = new Map(theme.settings.map((s) => [s.id, s]));
     assert.ok(byId.has('voiceFx'), `${id} is missing voiceFx`);
     assert.ok(byId.has('voiceSoftness'), `${id} is missing voiceSoftness`);
+    assert.equal(byId.get('voiceSoftness').unit, '%');
     const v = settingValues(theme, {});
     assert.equal(v.voiceFx, true);
     assert.equal(v.voiceSoftness, 70);

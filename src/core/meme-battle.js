@@ -165,6 +165,8 @@ export function createMemeBattle({ situations, cards, config, now = Date.now, se
   function scores() { return Object.fromEntries([...points.values()].map((p) => [p.id, { ...p }])); }
 
   function state() {
+    const rank = ranking();
+    const scoreMap = Object.fromEntries([...points.values()].map((p) => [p.id, { ...p }]));
     return {
       phase: st.phase, paused: st.paused, matchNo: st.matchNo, match: st.matchNo, round: st.round, rounds: cfg.rounds,
       situation: st.situation ? { id: st.situation.id, text: st.situation.text, level: st.situation.level } : null,
@@ -172,15 +174,14 @@ export function createMemeBattle({ situations, cards, config, now = Date.now, se
       counts: [...st.counts],
       totalVotes: st.counts.reduce((a, b) => a + b, 0),
       voterCount: currentVotes.size,
-      voters: [...currentVotes.values()].map((v) => ({ ...v.user })),
       usedGifts: { ...st.usedGifts },
       gifts: Object.fromEntries(Object.entries(cfg.gifts).map(([k, g]) => [k, { label: g.label || k, names: g.names || [], ids: g.ids || [], used: Boolean(st.usedGifts[k]) }])),
       needCards, maxCards, phaseEndsAt: st.phaseEndsAt, now: st.paused ? pausedAt : now(),
       timings: { prepMs: cfg.prepMs, voteMs: cfg.voteMs, resultMs: cfg.resultMs, rankingMs: cfg.rankingMs },
       lastResult: st.lastResult && { ...st.lastResult },
       feed: st.feed.map((f) => ({ ...f })),
-      lastRanking: ranking(),
-      scores: scores(),
+      lastRanking: rank,
+      scores: scoreMap,
       totalPoints: [...points.values()].reduce((a, p) => a + p.points, 0),
     };
   }
@@ -226,7 +227,7 @@ export function createMemeBattle({ situations, cards, config, now = Date.now, se
     }
     currentVotes.clear();
     const r = {
-      round: st.round, counts: [...st.counts],
+      wave: st.round, round: st.round, counts: [...st.counts],
       cards: st.cards.map((c, i) => ({ ...c, votes: st.counts[i] || 0, winner: winnerIds.includes(c.id) })),
       winnerIds, tied: winnerIds.length > 1, noVotes: max === 0, awarded,
     };

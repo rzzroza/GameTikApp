@@ -5,21 +5,25 @@
   let deferred = null;
 
   function mountButton() {
-    if (isOverlay || document.getElementById('pwaInstall')) return;
+    if (isOverlay || window.self !== window.top || document.getElementById('pwaInstall')) return;
+    const slot = document.getElementById('pwaInstallSlot');
+    if (!slot) return;
     const btn = document.createElement('button');
     btn.id = 'pwaInstall';
     btn.type = 'button';
     btn.textContent = 'Pasang aplikasi';
-    btn.className = 'pwa-install';
+    btn.className = 'btn';
     btn.addEventListener('click', async () => {
       if (!deferred) return;
       const prompt = deferred;
       deferred = null;
       btn.remove();
+      slot.hidden = true;
       prompt.prompt();
       try { await prompt.userChoice; } catch { /* pengguna menutup dialog */ }
     });
-    document.body.append(btn);
+    slot.hidden = false;
+    slot.append(btn);
   }
 
   addEventListener('beforeinstallprompt', (e) => {
@@ -28,7 +32,12 @@
     if (document.body) mountButton();
     else addEventListener('DOMContentLoaded', mountButton, { once: true });
   });
-  addEventListener('appinstalled', () => { deferred = null; document.getElementById('pwaInstall')?.remove(); });
+  addEventListener('appinstalled', () => {
+    deferred = null;
+    document.getElementById('pwaInstall')?.remove();
+    const slot = document.getElementById('pwaInstallSlot');
+    if (slot) slot.hidden = true;
+  });
 
   // iOS Safari belum punya beforeinstallprompt: beri petunjuk singkat di Beranda.
   if (location.pathname === '/home' || location.pathname === '/home/' || location.pathname === '/') {
@@ -39,8 +48,10 @@
         const note = document.createElement('p');
         note.textContent = 'Pasang ke layar utama: tekan Bagikan lalu Tambah ke Layar Utama.';
         note.className = 'pwa-note';
-        const anchor = document.querySelector('[data-view="home"]:not([hidden]) .note') || document.querySelector('.note');
-        if (anchor) anchor.before(note); else document.body.append(note);
+        note.style.margin = '0';
+        const slot = document.getElementById('pwaInstallSlot');
+        if (slot) { slot.hidden = false; slot.append(note); }
+        else document.body.append(note);
       }, { once: true });
     }
   }

@@ -73,6 +73,7 @@ export function createMbgSawit({ menu, config, now = Date.now, rng = Math.random
   let seq = 0;
   let lastPrune = 0;
   let stalls, players, recent, feed, assistant, sawitSeller, totalChats, totalGifts;
+  let topsCache = null;
   resetData();
 
   const pick = (list) => list[Math.floor((typeof rng === 'function' ? rng() : 0) * list.length) % list.length];
@@ -97,6 +98,23 @@ export function createMbgSawit({ menu, config, now = Date.now, rng = Math.random
     sawitSeller = null;
     totalChats = 0;
     totalGifts = 0;
+    topsCache = null;
+  }
+  // Top gifters and commenters in one pass, cached until players change: avoids sorting 4000 players on every event/state.
+  function topLists() {
+    if (topsCache) return topsCache;
+    const gift = [], chat = [];
+    const insert = (list, p, score, key) => {
+      let i = 0;
+      while (i < list.length && (list[i][key] > score || (list[i][key] === score && list[i].name.localeCompare(p.name) <= 0))) i++;
+      if (i < 8) list.splice(i, 0, { id: p.id, name: p.name, coins: p.coins, gifts: p.gifts, chats: p.chats, side: p.side, [key]: score });
+      if (list.length > 8) list.length = 8;
+    };
+    for (const p of players.values()) {
+      if (p.coins > 0) insert(gift, p, p.coins, 'coins');
+      if (p.chats > 0) insert(chat, p, p.chats, 'chats');
+    }
+    return (topsCache = { gift, chat });
   }
   function pushFeed(kind, text) {
     feed.unshift({ at: now(), kind, text: String(text || '').slice(0, 120) });
@@ -129,6 +147,7 @@ export function createMbgSawit({ menu, config, now = Date.now, rng = Math.random
       if (name) p.name = name.slice(0, 60);
     }
     p.lastAt = t;
+    topsCache = null;
     if (t - lastPrune > 60_000) { lastPrune = t; prune(); }
     return p;
   }
@@ -189,8 +208,9 @@ export function createMbgSawit({ menu, config, now = Date.now, rng = Math.random
   }
 
   function refreshRoles() {
-    const topGifter = [...players.values()].filter((p) => p.coins > 0)
-      .sort((a, b) => b.coins - a.coins || a.name.localeCompare(b.name))[0] || null;
+    topsCache = null;
+    const tops = topLists();
+    const topGifter = tops.gift[0] || null;
     const nextAssistant = topGifter ? { id: topGifter.id, name: topGifter.name, coins: topGifter.coins } : null;
     if ((nextAssistant?.id || '') !== (assistant?.id || '')) {
       const had = assistant;
@@ -204,8 +224,7 @@ export function createMbgSawit({ menu, config, now = Date.now, rng = Math.random
       assistant.name = topGifter.name;
     }
 
-    const topSawit = [...players.values()].filter((p) => p.chats > 0)
-      .sort((a, b) => b.chats - a.chats || a.name.localeCompare(b.name))[0] || null;
+    const topSawit = tops.chat[0] || null;
     const nextSeller = topSawit ? { id: topSawit.id, name: topSawit.name, chats: topSawit.chats } : null;
     if ((nextSeller?.id || '') !== (sawitSeller?.id || '')) {
       const had = sawitSeller;
@@ -253,6 +272,7 @@ export function createMbgSawit({ menu, config, now = Date.now, rng = Math.random
       if (!p.side) return false;
       p.chats++;
       totalChats++;
+      topsCache = null;
       const it = p.side === 'mbg' ? addMbg() : addSawit();
       pushRecent({ ...it, user: p.name, action: 'chat' });
       refreshRoles();
@@ -270,6 +290,7 @@ export function createMbgSawit({ menu, config, now = Date.now, rng = Math.random
       p.coins += coins;
       p.gifts += count;
       totalGifts += count;
+      topsCache = null;
       const found = cfg.gifts.find((g) => (id && g.id && String(g.id) === id) || (name && plain(g.name) === name));
       const line = found ? applyGift(p, found) : '';
       refreshRoles();
@@ -281,17 +302,13 @@ export function createMbgSawit({ menu, config, now = Date.now, rng = Math.random
   }
 
   function state() {
-    const list = [...players.values()];
     const menus = {};
     for (const [k, v] of Object.entries(stalls.mbg.menus)) if (v > 0) menus[k] = v;
     const weights = {};
     for (const [k, v] of Object.entries(stalls.sawit.weights)) if (v > 0) weights[k] = v;
-    const topGifters = list.filter((p) => p.coins > 0)
-      .sort((a, b) => b.coins - a.coins || a.name.localeCompare(b.name)).slice(0, 8)
-      .map((p) => ({ id: p.id, name: p.name, coins: p.coins, gifts: p.gifts }));
-    const topCommenters = list.filter((p) => p.chats > 0)
-      .sort((a, b) => b.chats - a.chats || a.name.localeCompare(b.name)).slice(0, 8)
-      .map((p) => ({ id: p.id, name: p.name, chats: p.chats, side: p.side }));
+    const tops = topLists();
+    const topGifters = tops.gift.map((p) => ({ id: p.id, name: p.name, coins: p.coins, gifts: p.gifts }));
+    const topCommenters = tops.chat.map((p) => ({ id: p.id, name: p.name, chats: p.chats, side: p.side }));
     return {
       kind: 'mbg-sawit',
       paused,

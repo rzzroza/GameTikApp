@@ -4,8 +4,8 @@ import * as THREE from 'three';
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const W = 1080, H = 1920;
-
+let W = 1080, H = 1920;
+let renderer = null, camera = null;
 let game = null;
 let prevSeq = 0;
 let lastFeedKey = '';
@@ -20,7 +20,14 @@ let soundOn = false;
 let wakeLock = null;
 
 // ---------- Stage scale + safe zones ----------
+function dprFor() {
+  return Math.min(2, window.devicePixelRatio || 1, Math.sqrt(2.6e6 / Math.max(1, W * H)));
+}
 function applyStage() {
+  const landscape = innerWidth > innerHeight;
+  W = landscape ? 1920 : 1080;
+  H = landscape ? 1080 : 1920;
+  stage.dataset.layout = landscape ? 'landscape' : 'portrait';
   stage.style.width = W + 'px';
   stage.style.height = H + 'px';
   stage.style.transformOrigin = '0 0';
@@ -28,6 +35,14 @@ function applyStage() {
   stage.style.left = (innerWidth - W * s) / 2 + 'px';
   stage.style.top = (innerHeight - H * s) / 2 + 'px';
   stage.style.transform = `scale(${s})`;
+  if (renderer) {
+    renderer.setPixelRatio(dprFor());
+    renderer.setSize(W, H, false);
+  }
+  if (camera) {
+    camera.aspect = W / H;
+    camera.updateProjectionMatrix();
+  }
 }
 applyStage();
 
@@ -57,9 +72,8 @@ function playerName(name) { return String(name || 'Penonton').slice(0, 40); }
 
 // ---------- Three.js scene ----------
 const canvas = $('scene3d');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
-const dpr = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(2.6e6 / Math.max(1, W * H)));
-renderer.setPixelRatio(dpr);
+renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(dprFor());
 renderer.setSize(W, H, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -70,7 +84,7 @@ scene.background = new THREE.Color('#13101d');
 scene.fog = new THREE.Fog('#1a142b', 22, 56);
 
 const CAM = { x: 0, y: 4.6, z: 17.5, lookX: 0, lookY: 3.0, lookZ: -1.4 };
-const camera = new THREE.PerspectiveCamera(46, W / H, 0.1, 160);
+camera = new THREE.PerspectiveCamera(46, W / H, 0.1, 160);
 camera.position.set(CAM.x, CAM.y, CAM.z);
 camera.lookAt(CAM.lookX, CAM.lookY, CAM.lookZ);
 
@@ -1096,6 +1110,12 @@ function setTicker(text, bump = false) {
   }
 }
 
+function setPileMore(el, extra) {
+  if (!el) return;
+  el.hidden = extra <= 0;
+  if (extra > 0) el.textContent = `+${extra} lagi`;
+}
+
 function render() {
   if (!game) return;
   const mbg = game.stalls?.mbg || { items: 0, menus: {} };
@@ -1130,18 +1150,22 @@ function render() {
   setTagText(sellerTag, hasSeller ? playerName(game.sawitSeller.name).toUpperCase().slice(0, 14) : 'PENJUAL SAWIT BELUM ADA', '#2e9e5b');
 
   // Piles reflect current count, capped for performance
-  const nMenu = Math.min(PILE_MAX, Object.values(mbg.menus || {}).reduce((a, b) => a + b, 0));
+  const totalMenu = Object.values(mbg.menus || {}).reduce((a, b) => a + b, 0);
+  const nMenu = Math.min(PILE_MAX, totalMenu);
   mbgItems.forEach((it, i) => {
     const on = i < nMenu;
     if (on && it.target < 0.5) it.bounce = 1;
     it.target = on ? 1 : 0.001;
   });
-  const nSawit = Math.min(PILE_MAX, sawit.items || 0);
+  const totalSawit = sawit.items || 0;
+  const nSawit = Math.min(PILE_MAX, totalSawit);
   sawitItems.forEach((it, i) => {
     const on = i < nSawit;
     if (on && it.target < 0.5) it.bounce = 1;
     it.target = on ? 1 : 0.001;
   });
+  setPileMore($('mbgMore'), totalMenu - PILE_MAX);
+  setPileMore($('sawitMore'), totalSawit - PILE_MAX);
 
   // New recent entries drive ticker, SFX, pops
   const recent = game.recent || [];

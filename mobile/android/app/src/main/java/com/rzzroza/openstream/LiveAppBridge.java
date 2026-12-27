@@ -191,6 +191,19 @@ public class LiveAppBridge {
         }
     }
 
+    private boolean isAllowedDownloadUrl(String raw) {
+        try {
+            URL u = new URL(String.valueOf(raw).trim());
+            if (!"https".equals(u.getProtocol()) || u.getUserInfo() != null) return false;
+            if (u.getPort() != -1 && u.getPort() != 443) return false;
+            String host = u.getHost().toLowerCase();
+            if ("github.com".equals(host)) return isAllowedUpdateUrl(raw);
+            return host.equals("githubusercontent.com") || host.endsWith(".githubusercontent.com");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private String sanitizeApkName(String rawUrl, String passed) {
         try {
             URL u = new URL(String.valueOf(rawUrl).trim());
@@ -219,15 +232,28 @@ public class LiveAppBridge {
         File target = new File(dir, fileName);
         File tmp = new File(dir, fileName + ".part");
         HttpURLConnection conn = null;
+        String current = rawUrl;
         try {
-            conn = (HttpURLConnection) new URL(rawUrl).openConnection();
-            conn.setInstanceFollowRedirects(true);
-            conn.setConnectTimeout(20000);
-            conn.setReadTimeout(60000);
-            conn.setRequestProperty("User-Agent", "OpenStream-Updater");
-            conn.setRequestProperty("Accept", "application/octet-stream");
-            int code = conn.getResponseCode();
-            if (code != HttpURLConnection.HTTP_OK) throw new IllegalStateException("HTTP " + code);
+            for (int hop = 0; ; hop++) {
+                if (!isAllowedDownloadUrl(current)) throw new IllegalStateException("URL tidak diizinkan");
+                conn = (HttpURLConnection) new URL(current).openConnection();
+                conn.setInstanceFollowRedirects(false);
+                conn.setConnectTimeout(20000);
+                conn.setReadTimeout(60000);
+                conn.setRequestProperty("User-Agent", "OpenStream-Updater");
+                conn.setRequestProperty("Accept", "application/octet-stream");
+                int code = conn.getResponseCode();
+                if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                    String location = conn.getHeaderField("Location");
+                    conn.disconnect();
+                    conn = null;
+                    if (location == null || location.isEmpty() || hop >= 5) throw new IllegalStateException("Pengalihan tidak valid");
+                    current = new URL(new URL(current), location).toString();
+                    continue;
+                }
+                if (code != HttpURLConnection.HTTP_OK) throw new IllegalStateException("HTTP " + code);
+                break;
+            }
             try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(tmp)) {
                 byte[] buf = new byte[16384];
                 int n;

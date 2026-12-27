@@ -23,9 +23,9 @@ export function listThemes(dirs) {
 // Kit settings added to every theme (if a theme declares the same id, the theme's version is used)
 const STANDARD_SETTINGS = [
   { id: 'voiceEnabled', label: 'Suara pembaca nama', type: 'toggle', default: true },
-  { id: 'voiceVolume', label: 'Volume suara pembaca', type: 'range', min: 0, max: 100, default: 90 },
-  { id: 'musicVolume', label: 'Volume musik latar (assets/music)', type: 'range', min: 0, max: 100, default: 30 },
-  { id: 'sfxVolume', label: 'Volume efek suara (assets/sfx)', type: 'range', min: 0, max: 100, default: 60 },
+  { id: 'voiceVolume', label: 'Volume suara pembaca', type: 'range', min: 0, max: 100, default: 90, unit: '%' },
+  { id: 'musicVolume', label: 'Volume musik latar', type: 'range', min: 0, max: 100, default: 30, unit: '%' },
+  { id: 'sfxVolume', label: 'Volume efek suara', type: 'range', min: 0, max: 100, default: 60, unit: '%' },
   { id: 'ambientFx', label: 'Efek lingkungan (asap, partikel jatuh, sinar)', type: 'toggle', default: true },
   { id: 'cameraFx', label: 'Zoom kamera ke pengirim gift besar', type: 'toggle', default: true },
   { id: 'chroma', label: 'Latar hijau untuk chroma key OBS', type: 'toggle', default: false },

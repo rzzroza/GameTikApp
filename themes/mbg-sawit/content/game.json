@@ -1,0 +1,7 @@
+{
+  "weights": [1, 2, 3, 4, 5, 10],
+  "gifts": [
+    { "id": "5655", "name": "Rose", "action": "portion", "amount": 3, "label": "Rose: 3 porsi" },
+    { "id": "5487", "name": "Finger Heart", "action": "sabotage", "amount": 2, "label": "Finger Heart: sabotase 2 item" }
+  ]
+}

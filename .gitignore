@@ -8,4 +8,5 @@ data/
 
 # local-only planning notes and editor settings
 docs/PLAN.md
+.superpowers/
 .claude/

@@ -11,7 +11,7 @@ const IDS = [
   'liveBoardInterval', 'liveBoardPosition', 'liveBoardTheme', 'liveBoardSize', 'liveBoardOpacity',
 ];
 
-for (const id of ['meme-battle', 'serbu-komentar', 'lari-kilat', 'arena-neon']) {
+for (const id of ['meme-battle']) {
   test(`tempel live settings exist with valid defaults in ${id}`, () => {
     const theme = loadTheme(path.join(ROOT, 'themes'), id);
     const byId = new Map(theme.settings.map((s) => [s.id, s]));
@@ -32,7 +32,7 @@ for (const id of ['meme-battle', 'serbu-komentar', 'lari-kilat', 'arena-neon']) 
 }
 
 
-for (const id of ['meme-battle', 'serbu-komentar', 'lari-kilat', 'arena-neon']) {
+for (const id of ['meme-battle', 'mbg-sawit']) {
   test(`voice effect settings exist with valid defaults in ${id}`, () => {
     const theme = loadTheme(path.join(ROOT, 'themes'), id);
     const byId = new Map(theme.settings.map((s) => [s.id, s]));
@@ -51,5 +51,5 @@ test('template themes are hidden from the public list', async () => {
   for (const t of listThemes(path.join(ROOT, 'themes'))) {
     if (t.id.startsWith('template')) assert.equal(t.template, true, `${t.id} must be marked template`);
   }
-  for (const id of ['lari-kilat', 'arena-neon']) assert.ok(listThemes(path.join(ROOT, 'themes')).some((t) => t.id === id && !t.template));
+  for (const id of ['meme-battle', 'mbg-sawit']) assert.ok(listThemes(path.join(ROOT, 'themes')).some((t) => t.id === id && !t.template));
 });

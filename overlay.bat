@@ -1,11 +1,11 @@
 @echo off
-rem Mo overlay thanh mot cua so doc rieng de LIVE Studio "Quay man hinh cua so".
-rem - Uu tien Chrome (LIVE Studio liet ke duoc cua so Chrome), khong co thi dung Edge.
-rem - Ho so trinh duyet rieng: cac tuy chon duoi day moi co tac dung du trinh duyet dang mo.
-rem - Khong cho Windows lam "ngu" cua so khi bi che (hinh khong bi dung).
-rem - Tu phat tieng, khong can bam vao trang.
-rem - Cong go loi 9333 (chi may nay truy cap) de kiem tra am thanh, hinh ben trong cua so khi can.
-rem Chay run.bat truoc de server dang chay. Doi cong: set OVERLAY_URL=http://localhost:<cong>/overlay
+rem Buka overlay sebagai jendela vertikal terpisah untuk LIVE Studio "Tangkap jendela".
+rem - Utamakan Chrome (LIVE Studio bisa mendaftar jendela Chrome), pakai Edge bila tidak ada.
+rem - Profil browser terpisah: opsi di bawah tetap berlaku walau browser sedang terbuka.
+rem - Cegah Windows menidurkan jendela saat tertutup (gambar tidak berhenti).
+rem - Suara langsung berbunyi tanpa klik di halaman.
+rem - Port debug 9333 (hanya mesin ini) untuk memeriksa suara dan gambar jendela bila perlu.
+rem Jalankan run.bat dulu supaya server hidup. Ganti port: set OVERLAY_URL=http://localhost:<port>/overlay
 
 if not defined OVERLAY_URL set "OVERLAY_URL=http://localhost:3939/overlay"
 set "BROWSER=msedge"

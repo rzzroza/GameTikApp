@@ -1,0 +1,23 @@
+{
+  "appId": "com.duycuf.livegame",
+  "appName": "Live Game",
+  "webDir": "mobile/www",
+  "loggingBehavior": "none",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true,
+    "allowNavigation": ["*"],
+    "errorPath": "index.html?setup=1"
+  },
+  "android": {
+    "path": "mobile/android",
+    "allowMixedContent": true,
+    "backgroundColor": "#17131F"
+  },
+  "ios": {
+    "path": "mobile/ios",
+    "contentInset": "never",
+    "limitsNavigationsToAppBoundDomains": false,
+    "backgroundColor": "#17131F"
+  }
+}

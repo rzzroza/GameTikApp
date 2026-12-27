@@ -44,6 +44,7 @@
       if (msg.type === 'init') {
         Live.theme = msg.theme;
         Live.state = msg.state;
+        Live.game = msg.game || null;
         Live.settings = msg.settings || {};
         Live.connected = true;
         banner(false);
@@ -51,7 +52,7 @@
         Live.emit('state', msg.state);
         if (msg.game) Live.emit('game', msg.game);
       } else if (msg.type === 'event') Live.emit(msg.ev.kind, msg.ev);
-      else if (msg.type === 'game') Live.emit('game', msg.state);
+      else if (msg.type === 'game') { Live.game = msg.state; Live.emit('game', msg.state); }
       else if (msg.type === 'state') { Live.state = msg; Live.emit('state', msg); }
       else if (msg.type === 'reset') Live.emit('reset', {});
       else if (msg.type === 'guide') Live.emit('guide', msg);

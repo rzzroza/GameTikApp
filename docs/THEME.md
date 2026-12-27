@@ -1,6 +1,5 @@
 # Making a theme
 
-**English** | [Tiếng Việt](THEME.vi.md)
 
 A theme is a folder: images and sounds in `assets/`, scene layout in `scene.json`, content and rules in `theme.json`, custom parts (if needed) in `theme.js`. The core handles the live connection, dedupe, gift combos, gift rules, leaderboard, titles, goals and voice. Most themes **need no code**: just JSON.
 
@@ -18,7 +17,7 @@ themes/<theme-name>/
 1. Copy `themes/template` to `themes/<new-name>` (English, kebab-case). To keep the theme in its own repo, see "Keeping a theme in its own repo" in the README.
 2. Put the background in `assets/`, open the overlay with `?scene` to see the measuring grid, then tune `scene.json` until people stand on the floor at the right size.
 3. Edit `theme.json`: actions per gift tier, chat commands, voice.
-4. Open the control panel, pick the theme; in the **Test** tab (*Thử nghiệm*) click the effect buttons and drop a crowd to see a busy scene.
+4. Open `/games` to pick the theme, then `/panel` to test effects, comments, and gifts.
 
 Folders starting with `_` or `.` are ignored (use them for drafts).
 
@@ -27,7 +26,7 @@ Folders starting with `_` or `.` are ignored (use them for drafts).
 | URL | Purpose |
 |---|---|
 | `/overlay` | The page for OBS / LIVE Studio (1080 × 1920) |
-| `/overlay?mute` | Muted (preview inside the control panel) |
+| `/overlay?mute` | Muted preview |
 | `/overlay?scene` | Draws the measuring grid: horizon, floor, aisle, obstacles, seats, anchor points |
 | `/overlay?safe` | Shades in red the areas covered by TikTok's UI or cropped on tall phones (`Kit.safe`) |
 
@@ -106,7 +105,7 @@ Step text accepts `{ten}` (name) `{qua}` (gift) `{count}` `{total}` `{label}`.
 "goals":  [{ "id": "likes", "metric": "likes", "label": "Likes", "every": 1000 }]
 ```
 
-Gift matching order: **gift ID** → **name / alias** (accent-insensitive) → **price tier**. Rules can be edited in the control panel and are saved to `data/rules-<id>.json`.
+Gift matching order: **gift ID** → **name / alias** (accent-insensitive) → **price tier**. Rules can be edited on the host panel and are saved to `data/rules-<id>.json`.
 
 ### Chat draws (fortune sticks, card draws, readings...)
 
@@ -120,22 +119,22 @@ A chat command with `"draw": "fortune"` makes the server draw one item (one fixe
 
 ```jsonc
 "voice": {
-  "enabled": true, "voice": "vi-VN-NamMinhNeural",            // or vi-VN-HoaiMyNeural
-  "gift": ["Cảm ơn {ten} đã tặng {qua}{lan}. {loi}."], "bigGift": [...],
-  "join": ["Chào {ten}!"], "chat": ["{ten} nhắn: {chat}."],   // comments are filtered for profanity, links, emoji
+  "enabled": true, "voice": "id-ID-GadisNeural",            // or id-ID-ArdiNeural
+  "gift": ["Terima kasih {ten} sudah mengirim {qua}{lan}. {loi}."], "bigGift": [...],
+  "join": ["Halo {ten}!"], "chat": ["{ten} bilang: {chat}."],   // comments are filtered for profanity, links, emoji
   "follow": [...], "title": [...], "goal": [...],
-  "command:wish": ["{ten} gửi lời chúc: {loi}."],            // a line per chat command (by action id)
-  "draw": ["{ten} rút được {title}. {text}"], "drawAgain": [...],
+  "command:wish": ["{ten} mengirim doa: {loi}."],            // a line per chat command (by action id)
+  "draw": ["{ten} mendapat {title}. {text}"], "drawAgain": [...],
   "cooldown": { "join": 18000, "chat": 10000 },               // gap per line kind (ms)
   "delay": { "draw": 2300 },                                  // wait so the voice matches when the visual appears
-  "fallbackWords": ["Chúc gia đình bình an"],                // {loi} when the person hasn't chatted yet
-  "fallback": "local"                                         // (optional) if the service fails, use Windows' built-in Vietnamese voice
+  "fallbackWords": ["Semoga harimu menyenangkan"],           // {loi} when the person hasn't chatted yet
+  "fallback": "local"                                         // (optional) if the service fails, use Windows' built-in Indonesian voice
 }
 ```
 
 Variables: `{ten}` name, `{qua}` gift, `{lan}` ", N times", `{xu}` coins, `{hanh_dong}` action label, `{danh_hieu}` title, `{muc_tieu}` goal, `{gia_tri}` goal value, `{loi}` the person's last words, `{chat}` the comment.
 
-The voice uses Microsoft's free TTS service (needs internet, sometimes slow); only the two Vietnamese voices are supported. Gift, draw and title lines go first; greetings and comment read-outs only play when the queue is free. Fixed lines (draws, periodic chants, prompts) are **pre-rendered and cached in `data/tts-cache`**: next time they play instantly.
+The voice uses Microsoft's free TTS service (needs internet, sometimes slow); the game themes use Indonesian neural voices only. Gift, draw and title lines go first; greetings and comment read-outs only play when the queue is free. Fixed lines (draws, periodic chants, prompts) are **pre-rendered and cached in `data/tts-cache`**: next time they play instantly.
 
 ### Automatic content
 
@@ -237,7 +236,7 @@ Steps for actions (2D themes ignore `stage` and turn `fx3d` into the closest 2D 
 
 ### Green screen for OBS
 
-Turn on **Green screen** (*Nền xanh để ghép trong OBS*) in the control panel's theme settings, or open the overlay with `?chroma`. The background becomes pure `#00ff00` (`scene.json` `"chroma"` to change it); in 3D the floor, world model, fog, glow, beams, lasers and screens are hidden so only people, tags and effects remain. In OBS add a **Chroma Key** filter to the Browser source. Works for 2D themes too.
+Open the overlay with `?chroma` (or set the green screen option where available). The background becomes pure `#00ff00` (`scene.json` `"chroma"` to change it); in 3D the floor, world model, fog, glow, beams, lasers and screens are hidden so only people, tags and effects remain. In OBS add a **Chroma Key** filter to the Browser source. Works for 2D themes too.
 
 ## theme.js: custom parts
 

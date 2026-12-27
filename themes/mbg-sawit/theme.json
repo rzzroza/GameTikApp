@@ -1,0 +1,267 @@
+{
+  "name": "MBG vs SAWIT",
+  "description": "Game 3D dua warung untuk TikTok LIVE: Warung MBG di kiri dan Warung SAWIT di kanan. Komentar apa saja memberi satu menu MBG atau sawit acak, penonton bisa pindah warung kapan saja, tanpa ronde dan tanpa pemenang.",
+  "width": 1080,
+  "height": 1920,
+  "actions": [
+    {
+      "id": "default",
+      "label": "Gift",
+      "steps": []
+    },
+    {
+      "id": "mbg",
+      "label": "Menambah porsi MBG",
+      "steps": []
+    },
+    {
+      "id": "sawit",
+      "label": "Menambah sawit",
+      "steps": []
+    }
+  ],
+  "rules": {
+    "joinMode": "all",
+    "joinKeywords": [
+      "halo",
+      "hai",
+      "assalamualaikum"
+    ],
+    "bigGiftCoins": 100,
+    "giftTiers": [
+      {
+        "minCoins": 1,
+        "action": "default",
+        "label": "Gift"
+      }
+    ],
+    "giftOverrides": [],
+    "chatCommands": []
+  },
+  "characters": [],
+  "animations": {},
+  "npcs": [],
+  "titles": [],
+  "goals": [],
+  "voice": {
+    "enabled": true,
+    "voice": "id-ID-GadisNeural",
+    "prosody": {
+      "pitch": "+3%",
+      "rate": 0.98
+    },
+    "fallback": "local",
+    "giftMinCoins": 1,
+    "gift": [
+      "Terima kasih {ten} sudah kirim {qua}!",
+      "Makasih banyak, {ten}! {qua} sudah masuk ke warung.",
+      "Wah, {ten} kirim {qua}. Terima kasih ya!"
+    ],
+    "bigGift": [
+      "Terima kasih banyak {ten} untuk {qua} yang besar ini!",
+      "Luar biasa! {ten} kirim {qua}. Makasih banyak ya!"
+    ],
+    "join": [],
+    "chat": [
+      "{ten} bilang, {chat}",
+      "Dari {ten}, {chat}",
+      "Eh, {ten} komentar, {chat}",
+      "Ada {ten} bilang, {chat}"
+    ],
+    "follow": [],
+    "share": [],
+    "title": [],
+    "goal": [],
+    "draw": [],
+    "cooldown": {
+      "join": 20000,
+      "chat": 15000
+    },
+    "delay": {},
+    "fallbackWords": [],
+    "voices": {
+      "female": {
+        "voice": "id-ID-GadisNeural",
+        "prosody": {
+          "pitch": "+3%",
+          "rate": 0.98
+        }
+      },
+      "male": {
+        "voice": "id-ID-ArdiNeural",
+        "prosody": {
+          "pitch": "-4%",
+          "rate": 0.96
+        }
+      }
+    }
+  },
+  "periodic": {
+    "everyMinutes": 4,
+    "quietSeconds": 20,
+    "title": "INFO",
+    "items": []
+  },
+  "prompts": {
+    "everySeconds": 90,
+    "quietSeconds": 25,
+    "items": [
+      {
+        "text": "Ketik mbg untuk ikut Warung MBG, atau sawit untuk ikut Warung SAWIT!",
+        "speak": false
+      },
+      {
+        "text": "Komentar apa saja dapat satu menu MBG atau sawit acak. Pindah warung kapan saja!",
+        "speak": false
+      }
+    ]
+  },
+  "hud": {
+    "title": false,
+    "counters": false,
+    "giftCard": false,
+    "tiers": false,
+    "board": false,
+    "ticker": false,
+    "goal": false,
+    "guide": false
+  },
+  "colors": {},
+  "sounds": {
+    "click": {
+      "cooldown": 80
+    },
+    "vote": {
+      "cooldown": 120
+    },
+    "heart": {
+      "cooldown": 900
+    },
+    "rose": {
+      "cooldown": 900
+    },
+    "hit": {
+      "cooldown": 300
+    },
+    "coin": {
+      "cooldown": 70
+    }
+  },
+  "text": {},
+  "reactions": {},
+  "settings": [
+    {
+      "id": "voiceEnabled",
+      "label": "Suara host aktif",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "gameHostVoice",
+      "label": "Suara Host Game",
+      "type": "select",
+      "options": [
+        {
+          "value": "male",
+          "label": "Laki-laki (Ardi)"
+        },
+        {
+          "value": "female",
+          "label": "Perempuan (Gadis)"
+        }
+      ],
+      "default": "male"
+    },
+    {
+      "id": "commentHostVoice",
+      "label": "Suara Host Komentar dan Gift",
+      "type": "select",
+      "options": [
+        {
+          "value": "female",
+          "label": "Perempuan (Gadis)"
+        },
+        {
+          "value": "male",
+          "label": "Laki-laki (Ardi)"
+        }
+      ],
+      "default": "female"
+    },
+    {
+      "id": "hostComment",
+      "label": "Host membaca komentar penonton",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "hostCommentEvery",
+      "label": "Jeda antar komentar dibacakan (detik)",
+      "type": "range",
+      "min": 5,
+      "max": 60,
+      "step": 5,
+      "default": 15
+    },
+    {
+      "id": "hostAntiCollision",
+      "label": "Anti-bentrok suara: komentar dilewati saat suara game atau gift sedang berbunyi",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "gameVoice",
+      "label": "Suara pengumuman game dan gift",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "voiceVolume",
+      "label": "Volume suara host",
+      "type": "range",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "default": 90
+    },
+    {
+      "id": "voiceFx",
+      "label": "Efek suara host (lembut dan hangat)",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "voiceSoftness",
+      "label": "Tingkat kelembutan suara host",
+      "type": "range",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "default": 70
+    },
+    {
+      "id": "fpsTarget",
+      "label": "Batas FPS overlay 3D",
+      "type": "select",
+      "options": [
+        {
+          "value": "30",
+          "label": "30 FPS (hemat)"
+        },
+        {
+          "value": "60",
+          "label": "60 FPS (seimbang)"
+        },
+        {
+          "value": "90",
+          "label": "90 FPS (halus)"
+        },
+        {
+          "value": "120",
+          "label": "120 FPS (maksimal)"
+        }
+      ],
+      "default": "60"
+    }
+  ]
+}

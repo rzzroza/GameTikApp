@@ -18,9 +18,7 @@ import { createDraws } from './core/draws.js';
 import { createProgression } from './core/progression.js';
 import { createTelemetry } from './core/telemetry.js';
 import { createMemeBattle, loadMemeBattleContent, parseVote } from './core/meme-battle.js';
-import { createSerbuKomentar, loadSerbuKomentarContent } from './core/serbu-komentar.js';
-import { createLariKilat, loadLariKilatContent } from './core/lari-kilat.js';
-import { createArenaNeon, loadArenaNeonContent } from './core/arena-neon.js';
+import { createMbgSawit, loadMbgSawitContent } from './core/mbg-sawit.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // A project repo (e.g. one live channel) can use this kit while keeping its themes + data elsewhere:
@@ -136,6 +134,7 @@ function emitEvent(ev) {
 }
 const rulesFile = (id) => path.join(DATA, `rules-${id}.json`);
 const settingsFile = (id) => path.join(DATA, `theme-settings-${id}.json`);
+const giftsFile = (id) => path.join(DATA, `game-gifts-${id}.json`);
 
 function activate(themeId) {
   theme = loadTheme(THEME_DIRS, themeId);
@@ -168,18 +167,19 @@ function activate(themeId) {
   warmup = !liveConnected;
   try {
     const hasMeme = fs.existsSync(path.join(theme.dir, 'content', 'game.json'));
-    const hasArena = fs.existsSync(path.join(theme.dir, 'content', 'arena.json'));
-    const hasLari = fs.existsSync(path.join(theme.dir, 'content', 'lari.json'));
-    const hasNeon = fs.existsSync(path.join(theme.dir, 'content', 'neon.json'));
+    const hasMbg = fs.existsSync(path.join(theme.dir, 'content', 'menu.json'));
     const common = {
       rng: Math.random,
       onChange: () => pushGame(),
       onSpeak: (text, meta) => { if (!meta?.silent && !warmup) speak(text, { about: meta?.about || 'game' }); },
     };
-    if (hasMeme) { game = createMemeBattle({ ...loadMemeBattleContent(theme.dir), ...common }); gameKind = 'vote'; }
-    else if (hasArena) { game = createSerbuKomentar({ ...loadSerbuKomentarContent(theme.dir), ...common }); gameKind = 'serbu'; }
-    else if (hasLari) { game = createLariKilat({ ...loadLariKilatContent(theme.dir), ...common }); gameKind = 'lari'; }
-    else if (hasNeon) { game = createArenaNeon({ ...loadArenaNeonContent(theme.dir), ...common }); gameKind = 'arena'; }
+    if (hasMbg) {
+      const content = loadMbgSawitContent(theme.dir);
+      const savedGifts = readJson(giftsFile(theme.id)).gifts;
+      if (Array.isArray(savedGifts)) content.config.gifts = savedGifts;
+      game = createMbgSawit({ ...content, ...common });
+      gameKind = 'mbg';
+    } else if (hasMeme) { game = createMemeBattle({ ...loadMemeBattleContent(theme.dir), ...common }); gameKind = 'vote'; }
     if (game) game.start(); // autopilot: runs without a host
   } catch (err) { console.warn(`[${theme.id}] gagal memuat game:`, err.message); game = null; }
   console.log(`[theme] ${theme.name} (${theme.id})`);
@@ -273,7 +273,7 @@ const server = http.createServer((req, res) => {
   if (p === '/' || p === '/index.html') return res.writeHead(302, { Location: '/games' }).end();
   if (p === '/panel' || p === '/panel/') {
     if (hasHost()) return serveFile(res, theme.dir, 'host.html');
-    return res.writeHead(302, { Location: '/control/' }).end();
+    return res.writeHead(302, { Location: `/games${url.search}` }).end();
   }
   if (p === '/overlay' || p === '/overlay/') return res.writeHead(302, { Location: `/themes/${theme.id}/${url.search}` }).end();
   if (p === '/games' || p === '/games/') return serveFile(res, path.join(ROOT, 'public'), 'games.html');
@@ -316,11 +316,7 @@ const server = http.createServer((req, res) => {
   // Three.js untuk theme 3D (scene.json "renderer": "3d"): /vendor/three/three.module.js, /vendor/three/addons/... (examples/jsm)
   if (p.startsWith('/vendor/three/addons/')) return serveFile(res, path.join(ROOT, 'node_modules', 'three', 'examples', 'jsm'), p.slice(21));
   if (p.startsWith('/vendor/three/')) return serveFile(res, path.join(ROOT, 'node_modules', 'three', 'build'), p.slice(14));
-  if (p === '/control' || p === '/control/') {
-    if (hasHost()) return res.writeHead(302, { Location: '/panel' }).end();
-    return serveFile(res, path.join(ROOT, 'public', 'control'), 'index.html');
-  }
-  if (p.startsWith('/control/')) return serveFile(res, path.join(ROOT, 'public', 'control'), p.slice(9) || 'index.html');
+  if (p === '/control' || p === '/control/' || p.startsWith('/control/')) return res.writeHead(302, { Location: '/panel' }).end();
   if (p.startsWith('/sdk/')) return serveFile(res, path.join(ROOT, 'public', 'sdk'), p.slice(5));
   if (p.startsWith('/themes/')) {
     const [id, ...rest] = p.slice(8).split('/');
@@ -417,21 +413,35 @@ const CONTROL = {
     broadcast({ type: 'event', ev });
     speak(voice.line(voiceCfg(), { ...ev, test: false }), { for: p.id });
   },
-  reset() { session.reset(); engine.reset(); telemetry.reset(); broadcast({ type: 'reset' }); pushState(); },
+  reset() { session.reset(); engine.reset(); telemetry.reset(); game?.reset?.(); broadcast({ type: 'reset' }); pushState(); pushGame(); },
   gameControl(m) {
     if (!game) return;
     warmup = false;
-    if (m.action === 'newMatch') game.newMatch();
-    else if (m.action === 'skip') game.skipPhase();
+    if (m.action === 'newMatch') game.newMatch?.();
+    else if (m.action === 'skip') game.skipPhase?.();
     else if (m.action === 'pause') game.pause?.();
     else if (m.action === 'resume') game.resume?.();
     else if (m.action === 'start') game.start?.();
     pushGame();
   },
+  saveGameGifts(m) {
+    if (gameKind !== 'mbg' || !game?.setGifts) return;
+    const gifts = game.setGifts(m.gifts);
+    fs.mkdirSync(DATA, { recursive: true });
+    fs.writeFileSync(giftsFile(theme.id), JSON.stringify({ gifts }, null, 2));
+  },
   gameTest(m) {
     if (!game) return;
     warmup = false;
-    if (['serbu', 'lari', 'arena'].includes(game.state().kind)) return game.test(m.kind);
+    if (gameKind === 'mbg') {
+      const user = { id: `tes-${m.kind || 'chat'}-${Date.now()}`, uniqueId: 'tes', name: m.name || 'Penonton Tes', avatar: '' };
+      if (m.kind === 'gift') {
+        engine.ingest({ kind: 'gift', user, gift: { id: String(m.giftId || '5655'), name: m.giftName || 'Rose', unitCoins: Math.max(1, Number(m.coins) || 1), streakable: false, repeatCount: 1, repeatEnd: true, groupId: '', image: '' }, total: Math.max(1, Number(m.coins) || 1), count: 1 }, { simulated: true });
+      } else {
+        engine.ingest({ kind: 'chat', user, text: m.kind === 'sawit' ? 'sawit' : 'mbg' }, { simulated: true });
+      }
+      return;
+    }
     const cards = game.state().cards;
     if (m.kind === 'votes') {
       const n = Math.max(1, Math.min(30, Number(m.n) || 5));
@@ -471,7 +481,7 @@ const CONTROL = {
     if (['female', 'male'].includes(m.commentHostVoice)) themeSettings.commentHostVoice = m.commentHostVoice;
     themeSettings.gameVoice = true;
     if (m.about === 'chat' || m.about === 'gift') { themeSettings.hostComment = true; themeSettings.hostAntiCollision = false; }
-    speak(String(m.text || 'Halo semuanya, ini tes suara Vote Kebiasaan sehari-hari').slice(0, 200), { about: m.about === 'chat' || m.about === 'gift' ? m.about : 'game' });
+    speak(String(m.text || 'Halo semuanya, ini tes suara host game').slice(0, 200), { about: m.about === 'chat' || m.about === 'gift' ? m.about : 'game' });
     Object.assign(themeSettings, was);
   },
   periodicNow() { const items = theme.periodic?.items || []; if (items.length) firePeriodic(items[periodicIdx++ % items.length]); },

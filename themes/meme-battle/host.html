@@ -124,6 +124,7 @@
       <a class="btn" href="/games">Pilih game</a>
       <div class="conn"><span class="dot" id="dot" aria-hidden="true"></span><span id="live">Belum tersambung</span></div>
     </div>
+    <div class="row" data-app-tools style="align-items:center;flex-basis:100%"></div>
   </header>
 
   <main>
@@ -289,7 +290,7 @@
             <output id="liveBoardOpacityOut" for="liveBoardOpacity">100%</output>
           </div>
         </div>
-        <p class="note">Pengaturan ini hanya berlaku untuk game ini. Data mengikuti sesi live berjalan; reset lewat tombol Sesi baru di panel kontrol. Mode bertumpuk menampilkan semua kategori aktif sekaligus dan bisa memenuhi layar, jadi pilih 3 baris bila layar sempit.</p>
+        <p class="note">Pengaturan ini hanya berlaku untuk game ini. Data mengikuti sesi live berjalan. Mode bertumpuk menampilkan semua kategori aktif sekaligus dan bisa memenuhi layar, jadi pilih 3 baris bila layar sempit.</p>
       </section>
 
       <section aria-labelledby="controlTitle">
@@ -376,9 +377,12 @@ function log(text) {
   while (el.children.length > 30) el.lastChild.remove();
 }
 
+const hostToken = new URLSearchParams(location.search).get('token') || (() => { try { return localStorage.getItem('liveHostToken') || ''; } catch { return ''; } })();
+try { if (hostToken) localStorage.setItem('liveHostToken', hostToken); } catch {}
+if (hostToken) document.querySelector('a[href="/games"]')?.setAttribute('href', `/games?token=${encodeURIComponent(hostToken)}`);
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', role: 'control', token: new URLSearchParams(location.search).get('token') || '' }));
+  ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', role: 'control', token: hostToken }));
   ws.onclose = () => { log('Koneksi ke server terputus, mencoba lagi…'); setTimeout(connect, 1500); };
   ws.onmessage = (m) => {
     let msg; try { msg = JSON.parse(m.data); } catch { return; }
@@ -555,5 +559,6 @@ setInterval(() => { if (game) { renderTimer(); } }, 250);
 connect();
 </script>
 <script src="/pwa/pwa.js"></script>
+<script type="module" src="/pwa/app-update.js"></script>
 </body>
 </html>

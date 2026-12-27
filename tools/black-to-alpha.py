@@ -14,7 +14,7 @@ from PIL import Image
 ap = argparse.ArgumentParser()
 ap.add_argument('src')
 ap.add_argument('out')
-ap.add_argument('--max', type=int, default=0, help='cạnh dài nhất sau khi thu nhỏ (0 = giữ cỡ gốc)')
+ap.add_argument('--max', type=int, default=0, help='sisi terpanjang setelah diperkecil (0 = ukuran asli)')
 ap.add_argument('--corner', type=float, default=0.07)
 a = ap.parse_args()
 

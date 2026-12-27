@@ -30,11 +30,11 @@ async function connect(port, role) {
   return { ws, msgs, next, send: (m) => ws.send(JSON.stringify(m)) };
 }
 
-test('server: autopilot meme-battle via WebSocket, host panel at /, overlay state on reload', async () => {
+test('server: autopilot meme-battle via WebSocket, host panel at /panel, overlay state on reload', async () => {
   const port = 4000 + Math.floor(Math.random() * 2000);
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mb-data-'));
   const child = spawn(process.execPath, ['src/server.js'], {
-    cwd: ROOT, env: { ...process.env, PORT: String(port), KIT_DATA_DIR: dataDir }, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: ROOT, env: { ...process.env, PORT: String(port), KIT_DATA_DIR: dataDir, THEME: 'meme-battle' }, stdio: ['ignore', 'pipe', 'pipe'],
   });
   let out = '';
   child.stdout.on('data', (d) => { out += d; });
@@ -99,13 +99,12 @@ test('server: autopilot meme-battle via WebSocket, host panel at /, overlay stat
     const games = await fetch(`http://127.0.0.1:${port}/games`);
     assert.equal(games.status, 200);
     assert.match(await games.text(), /PILIH/);
-    const ownFiles = await (await fetch(`http://127.0.0.1:${port}/api/theme-files?dir=music&theme=lari-kilat`)).json();
-    assert.ok(ownFiles.files.includes('lagu-lari-kilat.mp3'), 'theme-files lists the requested theme assets');
+    const ownFiles = await (await fetch(`http://127.0.0.1:${port}/api/theme-files?dir=music&theme=meme-battle`)).json();
+    assert.ok(ownFiles.files.includes('lagu-meme-battle.mp3'), 'theme-files lists the requested theme assets');
     const activeFiles = await (await fetch(`http://127.0.0.1:${port}/api/theme-files?dir=music`)).json();
     assert.ok(activeFiles.files.includes('lagu-meme-battle.mp3'));
     const themes = await (await fetch(`http://127.0.0.1:${port}/api/themes`)).json();
     assert.ok(themes.themes.some((t) => t.id === 'meme-battle' && t.active));
-    assert.ok(themes.themes.some((t) => t.id === 'serbu-komentar' && !t.active));
     const host = await fetch(`http://127.0.0.1:${port}/panel`);
     assert.equal(host.status, 200);
     const html = await host.text();
@@ -118,28 +117,9 @@ test('server: autopilot meme-battle via WebSocket, host panel at /, overlay stat
     assert.equal(ov.status, 302);
     assert.match(ov.headers.get('location'), /^\/themes\/meme-battle\//);
 
-    // switching the live game through the dashboard endpoint and back
-    const pick = await fetch(`http://127.0.0.1:${port}/api/theme`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'serbu-komentar' }) });
-    assert.equal(pick.status, 200);
-    const ovNew = await fetch(`http://127.0.0.1:${port}/overlay`, { redirect: 'manual' });
-    assert.match(ovNew.headers.get('location'), /^\/themes\/serbu-komentar\//);
-    // game 2 over the same WebSocket: its own arena state, panel host, and test route
-    const arena = await connect(port, 'overlay');
-    const aInit = await arena.next((m) => m.type === 'init');
-    assert.equal(aInit.game.kind, 'serbu');
-    assert.ok(['wave', 'rest'].includes(aInit.game.phase));
-    const aHost = await fetch(`http://127.0.0.1:${port}/panel`);
-    assert.match(await aHost.text(), /Serbu Komentar/i);
-    control.send({ type: 'gameControl', action: 'newMatch' });
-    await arena.next((m) => m.type === 'game' && m.state.kind === 'serbu' && m.state.wave === 1);
-    control.send({ type: 'gameTest', kind: 'comments' });
-    const aChat = await arena.next((m) => m.type === 'game' && m.state.kind === 'serbu' && m.state.enemies.length > 0);
-    assert.ok(aChat.state.enemies.every((e) => e.kind === 'chat'));
-    control.send({ type: 'gameTest', kind: 'rose' });
-    const aGift = await arena.next((m) => m.type === 'game' && m.state.kind === 'serbu' && m.state.enemies.some((e) => e.kind === 'gift'));
-    assert.ok(aGift.state.enemies.some((e) => e.label === 'Bos Rose'));
-    arena.ws.close();
-
+    // switching to an unknown game is refused; the vote game stays active
+    const unknown = await fetch(`http://127.0.0.1:${port}/api/theme`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'tidak-ada' }) });
+    assert.equal(unknown.status, 404);
     const back = await fetch(`http://127.0.0.1:${port}/api/theme`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'meme-battle' }) });
     assert.equal(back.status, 200);
 
@@ -178,9 +158,9 @@ test('server: controlToken protects host WebSocket and theme switch', async () =
     assert.equal(msgs[0]?.type, 'error');
     ws.close();
 
-    const denied = await fetch(`http://127.0.0.1:${port}/api/theme`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'serbu-komentar' }) });
+    const denied = await fetch(`http://127.0.0.1:${port}/api/theme`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'meme-battle' }) });
     assert.equal(denied.status, 401);
-    const allowed = await fetch(`http://127.0.0.1:${port}/api/theme`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-control-token': 'rahasia-host' }, body: JSON.stringify({ id: 'serbu-komentar' }) });
+    const allowed = await fetch(`http://127.0.0.1:${port}/api/theme`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-control-token': 'rahasia-host' }, body: JSON.stringify({ id: 'meme-battle' }) });
     assert.equal(allowed.status, 200);
 
     const ok = await connect(port, 'overlay');

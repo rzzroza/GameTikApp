@@ -1,14 +1,36 @@
 {
-  "name": "meme-battle",
-  "version": "1.0.1",
-  "description": "Meme Battle: game voting meme autopilot untuk TikTok LIVE di atas TikTok Live Kit",
+  "name": "tiktok-live-kit",
+  "version": "2.0.0",
+  "description": "Game LIVE interaktif untuk TikTok LIVE: MBG vs SAWIT 3D dan Vote Kebiasaan sehari-hari, lengkap dengan overlay, panel host, PWA, serta aplikasi Android dan iOS.",
   "type": "module",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/duycuf/tiktok-live-kit.git"
+  },
+  "homepage": "https://github.com/duycuf/tiktok-live-kit#readme",
+  "bugs": {
+    "url": "https://github.com/duycuf/tiktok-live-kit/issues"
+  },
+  "keywords": [
+    "tiktok-live",
+    "tiktok",
+    "live-streaming",
+    "interactive-game",
+    "overlay",
+    "threejs",
+    "capacitor",
+    "android",
+    "ios"
+  ],
   "scripts": {
     "start": "node src/server.js",
     "preview": "node tools/preview.mjs",
     "dev": "node --watch src/server.js",
     "test": "node --test",
+    "mobile:config": "node tools/write-app-config.mjs",
+    "mobile:copy": "node tools/write-app-config.mjs && cap copy",
+    "mobile:sync": "node tools/write-app-config.mjs && cap sync",
     "assets:cut": "uv run --no-project --with pillow --with numpy python tools/cut-sheet.py",
     "assets:alpha": "uv run --no-project --with pillow --with numpy python tools/black-to-alpha.py"
   },
@@ -21,6 +43,12 @@
     "three": "0.186.1",
     "tiktok-live-connector": "^2.5.0",
     "ws": "^8.22.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "7.6.11",
+    "@capacitor/cli": "7.6.11",
+    "@capacitor/core": "7.6.11",
+    "@capacitor/ios": "7.6.11"
   },
   "license": "MIT"
 }

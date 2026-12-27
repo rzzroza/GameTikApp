@@ -1,12 +1,10 @@
 # Going live
 
-**English** | [Tiếng Việt](GO-LIVE.vi.md)
 
-The technical part of putting a theme on a TikTok LIVE. Account requirements and TikTok's content rules: see TikTok / LIVE Studio.
+The technical part of putting a game on a TikTok LIVE. Account requirements and TikTok's content rules: see TikTok / LIVE Studio.
 
 ```
-TikTok LIVE ──(gifts, likes, chat)──> TikFinity Desktop ──ws://127.0.0.1:21213──┐
-            └──(fallback) direct connection ─────────────────────────────────────┤
+TikTok LIVE ──(gifts, likes, chat)──> direct connector (tiktok-live-connector) ──┐
                                                                                   ▼
                                                             Kit (run.bat, port 3939)
                                                                                   │
@@ -32,12 +30,12 @@ If LIVE Studio says the account has no access, the account isn't eligible to str
 | Node.js 20+ | https://nodejs.org (`run.bat` tells you if it's missing) |
 | Chrome | Setup A: opens the overlay window for LIVE Studio to capture (Studio lists Chrome windows) |
 | TikTok LIVE Studio or OBS | Streaming app |
-| TikFinity **Desktop** (recommended) | The installed app (the web version does not expose port 21213). Without it, use the direct connection |
+| A live TikTok account | The direct connector reads gifts, likes, chat, follows and shares from the live room without any extra desktop app or key |
 
 ## 2. Run the kit
 
 1. Run `run.bat` (installs dependencies the first time). The black window is the server: **keep it open for the whole live**.
-2. The control panel opens at http://localhost:3939: pick a theme, check connection status, test effects, toggle the demo. Its **Guide** tab (*Hướng dẫn*) sums up this page.
+2. Open http://localhost:3939/games to pick the active game. The host panel at http://localhost:3939/panel shows the connection status, voice settings, game controls and test buttons.
 
 ## 3. Put the overlay into the streaming app
 
@@ -56,26 +54,27 @@ If LIVE Studio says the account has no access, the account isn't eligible to str
 
 Next time: run `run.bat`, open OBS (start the virtual camera for B). If the overlay is blank, right-click the source → Refresh.
 
-To put the characters over your own camera or video: turn on **Green screen** (*Nền xanh để ghép trong OBS*) in the control panel's theme settings, then add a **Chroma Key** filter to the Browser source.
+To put the characters over your own camera or video: open the overlay with `?chroma` (pure green background), then add a **Chroma Key** filter to the Browser source.
 
 Stream at 30 FPS: the overlay already caps its frame rate (`scene.json` `"fps": 30`), leaving the CPU to the streaming app's encoder.
 
 ## 4. Connect live data (gifts, likes, chat)
 
-The control panel is in Vietnamese; button names are given in brackets.
+The host panel UI is in Indonesian.
 
-**Via TikFinity Desktop**: open TikFinity, sign in, enter the channel's exact @handle in the username box (without @), wait for TikFinity to say it's connected to the live. Control panel: choose **TikFinity Desktop** → **Connect** (*Kết nối*).
+1. In the host panel open **Koneksi TikTok LIVE**.
+2. Type the channel's TikTok username (without `@`) and click **Sambung**, after the channel is live.
+3. A filled status dot **Tersambung** and events appearing in the activity/feed mean data is flowing. If the server loses the connection it retries automatically.
+4. Click **Putus** to stop reading the live room.
 
-**Direct**: in the control panel choose **Direct** (*Trực tiếp*), type the channel name → **Connect** (after the channel is live).
-
-**Auto** (*Tự động*): uses TikFinity if it's there, otherwise connects directly. On disconnect it retries (backing off up to 30 seconds).
-
-A green status dot and a ticking "last event … ago" line mean data is flowing.
+The direct connector uses TikTok's public room lookup and the unofficial `tiktok-live-connector` library. The username is saved on the server (and picked up automatically on restart when `autoConnect` is on); no key or TikFinity Desktop is required.
 
 ## 5. Before going on air
 
-- In the **Test** tab (*Thử nghiệm*): try the effects and the gift buttons, use **Test voice** (*Đọc thử*), drop a 60 or 400-person crowd to check the machine copes.
-- Auto mode (*Tự chạy*) shows a crowded scene; **turn it off** (*Tắt*) and click **New session** (*Phiên mới*, **Stats** tab) before the real live (connecting to a real live also stops the demo).
+- In the host panel **Kontrol dan tes** section, try the test buttons and voice test buttons to check the machine copes:
+  - MBG vs SAWIT: **Tes komentar**, **Tes MBG**, **Tes SAWIT**, **Tes Rose**.
+  - Vote Kebiasaan sehari-hari: **Tes 5 vote**, **Tes Rose**, **Tes Finger Heart** (active during the vote phase).
+- Voice tests: **Tes Host Game**, **Tes Host Komentar**, **Tes ucapan gift**.
 - Open `/overlay?safe` to check text and panels are inside the safe zone.
 - Fixed lines (draws, periodic chants, prompts) are pre-rendered a few minutes after the server starts: start the kit well before the live.
 
@@ -87,11 +86,11 @@ A green status dot and a ticking "last event … ago" line mean data is flowing.
 | The overlay window isn't in Studio's list | Studio doesn't list Edge app windows: use Chrome (`overlay.bat` prefers Chrome) |
 | Overlay is silent | The `overlay.bat` window plays sound on its own; in a normal browser tab click once. Enable desktop audio in Studio |
 | Overlay is empty, no scene | Usually opened while the server was restarting; the page reloads itself after 12 seconds, or press F5 |
-| "TikFinity not found at ws://127.0.0.1:21213" | TikFinity Desktop isn't open / not connected to the live, or you're using the web version. Or switch to Direct |
-| Direct connection can't get the Room ID | The channel isn't live yet, or the channel name is wrong |
-| TikFinity says `user_not_found` | Enter the @handle, not the display name |
-| Voice is slow or patchy | Microsoft's TTS service is flaky: fixed lines are pre-rendered; set `"voice": { "fallback": "local" }` in the theme to use Windows' built-in Vietnamese voice when it fails outright |
+| Host panel says "Belum tersambung" or "@username belum live" | Check the username (without `@`), make sure the account is live, then click **Sambung** again and read the message in **Aktivitas** |
+| Direct connection can't find the room | The channel isn't live yet, or the username is wrong; wait a moment and retry — the server also retries automatically with backoff |
+| Voice is slow or patchy | Microsoft's TTS service is flaky: fixed lines are pre-rendered; set `"voice": { "fallback": "local" }` in the theme to use Windows' built-in Indonesian voice when it fails outright |
 | Text and panels cropped on phones | Keep them in the safe zone (`?safe`), at least 100px from the edges |
-| Closed the black window by mistake | Run `run.bat` again, click Connect again, re-select the source in Studio if the picture is gone (OBS: refresh the browser source) |
+| Closed the black window by mistake | Run `run.bat` again, click **Sambung** again, re-select the source in Studio if the picture is gone (OBS: refresh the browser source) |
 | B: Studio shows the picture but no sound | The virtual camera has no sound: set the OBS browser source to *Monitor and Output* and enable desktop audio in Studio |
 | B: "OBS Virtual Camera" isn't in Studio's camera list | Start the virtual camera in OBS before opening Studio, or restart Studio |
+| Game comments don't register | MBG vs SAWIT needs `mbg` or `sawit` in the comment; Vote Kebiasaan reads phase-specific votes and gifts |

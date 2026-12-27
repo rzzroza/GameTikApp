@@ -1,6 +1,5 @@
 # Where the beauty comes from
 
-**English** | [Tiếng Việt](ASSETS-GUIDE.vi.md)
 
 The kit handles motion, effects, voice and game rules. **The beauty comes from assets**: background, characters, effects, sound. The kit ships no assets; this guide shows how to prepare your own, mostly with AI image tools (GPT Image, Gemini / Flow, Midjourney…).
 
@@ -96,7 +95,7 @@ Generate on green, one object per image (or a row of well-spaced objects), cut w
 - Viewers watch on phones: the 1080px frame shows at about 1/3. **Text 20px or more**, little text, short sentences.
 - Keep panels inside the **safe zone** (`/overlay?safe`): top 240px, 100px on each side, the lower left half (comments box) gets covered or cropped.
 - Translucent panels that let the scene show through; don't cover the main subject.
-- Fonts with Vietnamese support from Google Fonts (Be Vietnam Pro, Lora, Playfair Display…).
+- Fonts with Indonesian/Latin support (for example Plus Jakarta Sans or Bricolage Grotesque from Google Fonts).
 
 ## Suggested order
 

@@ -49,7 +49,7 @@
   let commentKey = '';
   let commentPinned = false;
   let lastTickSec = -1;
-  let fxCanvas = null, fxCtx = null, fxDpr = 1, fxLast = 0, fxHot = 0, fxAccum = 0;
+  let fxCanvas = null, fxCtx = null, fxDpr = 1, fxLast = 0, fxAccum = 0;
   let maleLife = null, femaleLife = null;
   const fxSparks = [];
 
@@ -178,9 +178,15 @@
     fxCanvas = document.createElement('canvas');
     fxCanvas.className = 'fx-layer';
     fxCanvas.setAttribute('aria-hidden', 'true');
+    fxCanvas.style.display = 'none';
     stage.insertBefore(fxCanvas, stage.firstChild);
     fitFx();
-    if (!fxRaf && !document.hidden) fxRaf = requestAnimationFrame(fxLoop);
+  }
+  function startFx() {
+    if (fxRaf || !fxCtx || document.hidden) return;
+    if (!fxSparks.length && !(game?.phase === 'vote' && !reduceMotion.matches)) return;
+    fxCanvas.style.display = 'block';
+    fxLast = 0; fxRaf = requestAnimationFrame(fxLoop);
   }
   function confetti(n = 34, cx = 0.5, cy = 0.42) {
     if (reduceMotion.matches) return;
@@ -196,6 +202,7 @@
       });
     }
     if (fxSparks.length > 140) fxSparks.splice(0, fxSparks.length - 140);
+    startFx();
   }
   let fxRaf = 0;
   function fxLoop(time) {
@@ -206,27 +213,6 @@
     fxLast = time;
     const c = fxCtx;
     c.clearRect(0, 0, W, H);
-    if (!reduceMotion.matches) {
-      // Two slow stage spotlights behind the board, easing between phase moods.
-      const phase = game?.phase || 'idle';
-      const speed = phase === 'vote' ? 0.00042 : 0.00024;
-      const hotTarget = phase === 'result' || phase === 'vote' ? 1 : 0;
-      fxHot += (hotTarget - fxHot) * Math.min(1, dt * 3.2);
-      fxAccum += dt;
-      for (const dir of [1, -1]) {
-        const x = W * (0.5 + dir * 0.34 * Math.sin(time * speed + (dir > 0 ? 0 : 1.7)));
-        const g = c.createRadialGradient(x, -H * 0.05, 10, x, -H * 0.05, H * 0.78);
-        g.addColorStop(0, `rgba(255, 209, 102, ${(0.16 * fxHot + 0.10 * (1 - fxHot)).toFixed(3)})`);
-        g.addColorStop(1, 'rgba(255, 209, 102, 0)');
-        c.fillStyle = g;
-        c.beginPath(); c.moveTo(x - W * 0.1, 0); c.lineTo(x + W * 0.1, 0); c.lineTo(x + W * 0.3, H * 0.72); c.lineTo(x - W * 0.3, H * 0.72); c.closePath(); c.fill();
-      }
-      if (phase === 'vote' && fxAccum > 0.12) {
-        fxAccum = 0;
-        fxSparks.push({ x: Math.random() * W, y: H * 0.84, vx: (Math.random() - 0.5) * 30, vy: -90 - Math.random() * 70, life: 2.2, max: 2.2, size: 2 + Math.random() * 3, color: ['#FF5B45', '#2BB3A3', '#FFD166'][Math.floor(Math.random() * 3)], rot: 0, vr: 0, ember: true });
-        if (fxSparks.length > 140) fxSparks.splice(0, fxSparks.length - 140);
-      }
-    }
     for (let i = fxSparks.length - 1; i >= 0; i--) {
       const p = fxSparks[i];
       p.life -= dt;
@@ -250,7 +236,22 @@
       }
       c.restore();
     }
-    fxRaf = requestAnimationFrame(fxLoop);
+    // Stop the canvas loop when nothing is on screen; confetti restarts it on demand.
+    if (!reduceMotion.matches && game?.phase === 'vote') {
+      fxAccum += dt;
+      if (fxAccum > 0.35) {
+        fxAccum = 0;
+        fxSparks.push({ x: Math.random() * W, y: H * 0.84, vx: (Math.random() - 0.5) * 30, vy: -90 - Math.random() * 70, life: 2.2, max: 2.2, size: 2 + Math.random() * 3, color: ['#FF5B45', '#2BB3A3', '#FFD166'][Math.floor(Math.random() * 3)], rot: 0, vr: 0, ember: true });
+        if (fxSparks.length > 140) fxSparks.splice(0, fxSparks.length - 140);
+      }
+    }
+    if (fxSparks.length) {
+      fxRaf = requestAnimationFrame(fxLoop);
+    } else {
+      c.clearRect(0, 0, W, H);
+      fxCanvas.style.display = 'none';
+      fxLast = 0;
+    }
   }
 
   // ---------- Host life + sound helpers ----------
@@ -505,7 +506,7 @@
       else { sfx('win'); confetti(40); }
     }
     if (isRanking && phase !== prevPhase) { sfx('rank'); sfx('finish', { volume: 0.6 }); confetti(46, 0.5, 0.3); }
-    if (isVote && phase !== prevPhase) sfx('vote');
+    if (isVote && phase !== prevPhase) { sfx('vote'); fxAccum = 0; startFx(); }
 
     if (isVote) {
       const ends = Number(game.phaseEndsAt || 0);
@@ -608,14 +609,17 @@
     try { VoiceFX.enqueue(ev.url, { profile }); } catch {}
   }
 
-  Live.on('ready', (msg) => {
+  function onReady(msg) {
     initFx();
-    if (msg.game) setGame(msg.game);
+    if (msg?.game) setGame(msg.game);
     applyAudioSettings();
     attachHostLife();
     try { Kit.audio?.init(); } catch {}
     if (Live.muted) $('startBtn').hidden = true;
-  });
+  }
+  Live.on('ready', onReady);
+  // WebSocket may deliver init while the later scripts are still loading; initialize from the cached state then.
+  if (Live.connected) onReady({ game: Live.game });
   Live.on('settings', (values) => applyAudioSettings(values));
   Live.on('game', (next) => setGame(next));
 
@@ -648,7 +652,7 @@
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { cancelAnimationFrame(fxRaf); fxRaf = 0; }
-    else if (fxCtx && !fxRaf) { fxLast = 0; fxRaf = requestAnimationFrame(fxLoop); }
+    else startFx();
     if (document.visibilityState === 'visible') { tick(); }
     if (document.visibilityState === 'visible' && soundOn) {
       try { Kit.audio?.music(true); } catch {}

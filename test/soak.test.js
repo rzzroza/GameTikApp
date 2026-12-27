@@ -1,12 +1,9 @@
-// Long virtual soak across all four games: seeded RNG, varied chat/gift traffic, growth bounds and phase cycling.
+// Long virtual soak for the vote game: seeded RNG, varied chat/gift traffic, growth bounds and phase cycling.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createMemeBattle, loadMemeBattleContent } from '../src/core/meme-battle.js';
-import { createSerbuKomentar, loadSerbuKomentarContent } from '../src/core/serbu-komentar.js';
-import { createLariKilat, loadLariKilatContent } from '../src/core/lari-kilat.js';
-import { createArenaNeon, loadArenaNeonContent } from '../src/core/arena-neon.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HOURS = Number(process.env.SOAK_HOURS) || 2;
@@ -57,9 +54,6 @@ function soak(factory, content, { secs, seed, chatEveryMs, giftEveryMs }) {
 
 const GAMES = [
   ['vote', createMemeBattle, loadMemeBattleContent(path.join(ROOT, 'themes/meme-battle'))],
-  ['serbu', createSerbuKomentar, loadSerbuKomentarContent(path.join(ROOT, 'themes/serbu-komentar'))],
-  ['lari', createLariKilat, loadLariKilatContent(path.join(ROOT, 'themes/lari-kilat'))],
-  ['arena', createArenaNeon, loadArenaNeonContent(path.join(ROOT, 'themes/arena-neon'))],
 ];
 
 for (const [name, factory, content] of GAMES) {

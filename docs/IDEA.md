@@ -1,8 +1,7 @@
 # Your theme idea
 
-**English** | [Tiếng Việt](IDEA.vi.md)
 
-The kit ships no ready-made theme. Before building one, answer the questions below: fill them in yourself, or let your AI coding agent ask them one by one (it reads [AGENTS.md](../AGENTS.md)). Short answers are fine; "not sure" is an answer too, the agent will suggest options.
+The repo includes two ready-made games (`mbg-sawit` and `meme-battle`), while `themes/template` and `themes/template-3d` are blank skeletons. Before building a new theme, answer the questions below: fill them in yourself, or let your AI coding agent ask them one by one (it reads [AGENTS.md](../AGENTS.md)). Short answers are fine; "not sure" is an answer too, the agent will suggest options.
 
 ## 1. The space
 
@@ -43,7 +42,7 @@ Any specific gift with its own action? (e.g. Rose = throws a flower)
 
 ## 6. Voice and automatic content
 
-The voice is Vietnamese only (two voices: female HoaiMy, male NamMinh).
+Game voices are Indonesian only (`id-ID-GadisNeural` and `id-ID-ArdiNeural`).
 
 - What does it say when someone **joins**, sends a **gift**, reaches a **title**?
 - **Periodic announcements** (every few minutes) and **prompts** when chat is quiet ("Type dance to join the party!")?
@@ -58,7 +57,7 @@ The voice is Vietnamese only (two voices: female HoaiMy, male NamMinh).
 ## 8. Going live
 
 - Which setup: LIVE Studio window capture, OBS → virtual camera → LIVE Studio, or OBS with a stream key? (see [GO-LIVE.md](GO-LIVE.md))
-- Live data through TikFinity Desktop or the direct connection?
+- Live data through the direct connection (username, then **Sambung** in the host panel); TikFinity and demo providers stay in server config for older setups.
 
 ## What the agent gives back
 
@@ -73,5 +72,5 @@ Chat: <commands> · <draws>
 Titles / goals: <list>
 Voice: <join / gift / title lines> · periodic: <items> · prompts: <items>
 Assets: have <…> · need <…> (prompts ready in ASSETS-GUIDE style)
-Live: <setup A / B / C>, <TikFinity / direct>
+Live: <setup A / B / C>, direct
 ```

@@ -1,0 +1,131 @@
+name: Mobile app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - 'public/**'
+      - 'themes/**'
+      - 'src/**'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'tools/write-app-config.mjs'
+      - 'docs/MOBILE-APP.md'
+      - '.github/workflows/mobile.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: pnpm install --frozen-lockfile
+      - name: Tulis konfigurasi awal aplikasi
+        env:
+          APP_SERVER_URL: ${{ vars.APP_SERVER_URL }}
+        run: node tools/write-app-config.mjs
+      - name: Sinkronkan Capacitor Android
+        run: npx cap sync android
+      - name: Build APK release
+        env:
+          APP_VERSION_CODE: ${{ github.run_number }}
+          APP_VERSION_NAME: 2.0.0-build.${{ github.run_number }}
+          APP_REPO: ${{ github.repository }}
+        run: |
+          cd mobile/android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+      - name: Siapkan APK
+        run: |
+          mkdir -p dist
+          cp mobile/android/app/build/outputs/apk/release/app-release.apk \
+            "dist/live-game-2.0.0-build.${GITHUB_RUN_NUMBER}.apk"
+      - name: Unggah artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk-build-${{ github.run_number }}
+          path: dist/live-game-2.0.0-build.${{ github.run_number }}.apk
+      - name: Buat GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v2.0.0-build.${GITHUB_RUN_NUMBER}"
+          APK="dist/live-game-2.0.0-build.${GITHUB_RUN_NUMBER}.apk"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" "$APK" \
+              --title "Live Game ${TAG}" \
+              --notes "Build otomatis dari commit ${GITHUB_SHA} oleh GitHub Actions." \
+              --latest
+          else
+            gh release upload "$TAG" "$APK" --clobber
+          fi
+
+  ios:
+    needs: test
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Tulis konfigurasi awal aplikasi
+        env:
+          APP_SERVER_URL: ${{ vars.APP_SERVER_URL }}
+        run: node tools/write-app-config.mjs
+      - name: Sinkronkan Capacitor iOS
+        run: npx cap sync ios
+      - name: Build IPA unsigned
+        run: |
+          cd mobile/ios/App
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' SYMROOT="$PWD/build" \
+            CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+            build
+          mkdir -p Payload
+          cp -R build/Release-iphoneos/App.app Payload/App.app
+          ditto -c -k --sequesterRsrc --keepParent Payload ../live-game-unsigned.ipa
+      - name: Unggah artifact IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa-build-${{ github.run_number }}
+          path: mobile/ios/live-game-unsigned.ipa

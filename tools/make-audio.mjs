@@ -1,4 +1,4 @@
-// Makes the small procedural SFX and music loops for the four games (own work, no samples, no licenses).
+// Makes the small procedural SFX and music loop for the game (own work, no samples, no licenses).
 // Usage: node tools/make-audio.mjs            -> themes/*/assets/{sfx,music}/*.mp3
 // Needs ffmpeg on PATH (only when generating; the generated files are committed).
 import fs from 'node:fs';
@@ -47,63 +47,51 @@ function noise(seed) {
 }
 
 // ---------------- SFX library ----------------
-const SFX = [
-  sfx('click', 0.05, (t) => tone(1200, t) * env(t, 0.002, 0.04) * 0.4),
-  sfx('deal', 0.22, (t) => (sweep(300, 900, 0.16, t) * 0.4 + noise(3)(t) * 0.12 * (1 - t / 0.22)) * env(t, 0.01, 0.16)),
-  sfx('tick', 0.07, (t) => tone(880, t, 'tri') * env(t, 0.002, 0.05) * 0.35),
-  sfx('vote', 0.14, (t) => (sweep(520, 880, 0.05, t, 'tri') + 0.3 * tone(1320, t)) * env(t, 0.004, 0.1)),
-  sfx('combo', 0.16, (t) => tone(990 + 220 * Math.sin(t * 40), t, 'tri') * env(t, 0.004, 0.12) * 0.6),
-  sfx('win', 0.75, (t) => {
+// Only the names the themes actually call are kept.
+const SFX = {
+  click: [0.05, (t) => tone(1200, t) * env(t, 0.002, 0.04) * 0.4],
+  deal: [0.22, (t) => (sweep(300, 900, 0.16, t) * 0.4 + noise(3)(t) * 0.12 * (1 - t / 0.22)) * env(t, 0.01, 0.16)],
+  tick: [0.07, (t) => tone(880, t, 'tri') * env(t, 0.002, 0.05) * 0.35],
+  vote: [0.14, (t) => (sweep(520, 880, 0.05, t, 'tri') + 0.3 * tone(1320, t)) * env(t, 0.004, 0.1)],
+  win: [0.75, (t) => {
     const notes = [523.25, 659.25, 783.99, 1046.5];
     let s = 0;
     notes.forEach((f, i) => { const st = i * 0.09; if (t >= st) s += (tone(f, t - st, 'tri') + 0.35 * tone(f * 2, t - st)) * env(t - st, 0.008, 0.28) * 0.35; });
     return s;
-  }),
-  sfx('tie', 0.42, (t) => (t < 0.16 ? tone(660, t, 'tri') : tone(660, t - 0.18, 'tri')) * env(t < 0.16 ? t : t - 0.18, 0.006, 0.1) * 0.55),
-  sfx('lose', 0.5, (t) => (sweep(440, 220, 0.45, t, 'saw') + 0.2 * sweep(220, 110, 0.45, t)) * env(t, 0.01, 0.4) * 0.35),
-  sfx('rose', 0.6, (t) => {
+  }],
+  tie: [0.42, (t) => (t < 0.16 ? tone(660, t, 'tri') : tone(660, t - 0.18, 'tri')) * env(t < 0.16 ? t : t - 0.18, 0.006, 0.1) * 0.55],
+  lose: [0.5, (t) => (sweep(440, 220, 0.45, t, 'saw') + 0.2 * sweep(220, 110, 0.45, t)) * env(t, 0.01, 0.4) * 0.35],
+  rose: [0.6, (t) => {
     let s = 0;
     [1318.5, 1760, 2093, 2637].forEach((f, i) => { const st = i * 0.06; if (t >= st) s += tone(f, t - st) * env(t - st, 0.003, 0.16) * 0.22; });
     return s;
-  }),
-  sfx('heart', 0.45, (t) => {
+  }],
+  heart: [0.45, (t) => {
     const st = t < 0.14 ? 0 : t < 0.32 ? 0.16 : -1;
     if (st < 0) return 0;
     const f = st === 0 ? 880 : 1174.7;
     return tone(f, t - st, 'sine') * env(t - st, 0.006, 0.14) * 0.5;
-  }),
-  sfx('rank', 0.85, (t) => {
+  }],
+  rank: [0.85, (t) => {
     let s = 0;
     [392, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => { const st = i * 0.085; if (t >= st) s += (tone(f, t - st, 'tri') + 0.2 * tone(f * 1.5, t - st)) * env(t - st, 0.008, 0.35) * 0.3; });
     return s;
-  }),
-  sfx('shot', 0.09, (t) => (sweep(1400, 380, 0.07, t, 'square') * 0.6 + noise(11)(t) * 0.2) * (1 - t / 0.09)),
-  sfx('hit', 0.1, (t) => (sweep(220, 70, 0.08, t) + noise(13)(t) * 0.35) * env(t, 0.002, 0.08) * 0.6),
-  sfx('boom', 0.5, (t) => {
-    const n = noise(17)(t), low = sweep(120, 38, 0.4, t);
-    return (low * 0.75 + n * 0.35 * (1 - t / 0.5)) * env(t, 0.004, 0.42);
-  }),
-  sfx('shield', 0.45, (t) => (tone(520 + 60 * Math.sin(t * 60), t, 'square') * 0.4 + tone(780, t, 'sine') * 0.2) * env(t, 0.01, 0.38) * 0.5),
-  sfx('wave', 0.75, (t) => {
-    const n = noise(23)(t) * env(t, 0.25, 0.4) * 0.22;
-    const chord = [261.6, 329.6, 392].reduce((a, f) => a + tone(f, t, 'tri') * 0.16, 0);
-    return n + chord * env(t, 0.05, 0.6);
-  }),
-  sfx('boss', 0.8, (t) => ([110, 138.6, 164.8].reduce((a, f) => a + tone(f, t, 'saw') * 0.22, 0) + tone(55, t, 'square') * 0.18) * env(t, 0.04, 0.6)),
-  sfx('jump', 0.2, (t) => sweep(330, 880, 0.16, t, 'tri') * env(t, 0.004, 0.15) * 0.55),
-  sfx('slide', 0.24, (t) => (noise(29)(t) * 0.3 + sweep(600, 180, 0.2, t) * 0.2) * env(t, 0.02, 0.18)),
-  sfx('coin', 0.2, (t) => {
+  }],
+  hit: [0.1, (t) => (sweep(220, 70, 0.08, t) + noise(13)(t) * 0.35) * env(t, 0.002, 0.08) * 0.6],
+  coin: [0.2, (t) => {
     if (t < 0.07) return tone(1318.5, t, 'tri') * env(t, 0.003, 0.08) * 0.5;
     return tone(1760, t - 0.07, 'tri') * env(t - 0.07, 0.003, 0.12) * 0.5;
-  }),
-  sfx('power', 0.5, (t) => sweep(440, 1320, 0.35, t, 'tri') * env(t, 0.01, 0.38) * 0.45),
-  sfx('crash', 0.45, (t) => (noise(31)(t) * 0.5 + sweep(180, 50, 0.3, t) * 0.4) * env(t, 0.003, 0.38)),
-  sfx('finish', 1.0, (t) => {
+  }],
+  finish: [1.0, (t) => {
     let s = 0;
     [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => { const st = i * 0.1; if (t >= st) s += (tone(f, t - st, 'square') * 0.18 + tone(f, t - st, 'tri') * 0.28) * env(t - st, 0.006, 0.45); });
     return s;
-  }),
-];
+  }],
+};
+const THEME_SFX = {
+  'meme-battle': ['deal', 'finish', 'heart', 'lose', 'rank', 'rose', 'tick', 'tie', 'vote', 'win'],
+  'mbg-sawit': ['click', 'coin', 'heart', 'hit', 'rose', 'vote'],
+};
 
 // ---------------- Music loops ----------------
 // Each loop is written as a grid of notes; the last bar ends with a small lift so the loop point is less abrupt.
@@ -158,32 +146,19 @@ function music({ bpm, seconds, key, prog, arp, bass, hat, lead, padVol = 0.1 }) 
 }
 
 const MAJOR = [0, 2, 4, 7, 9];
-const MINOR = [0, 2, 3, 5, 7, 8, 10];
 
 const MUSIC = {
+  'mbg-sawit': music({
+    bpm: 104, seconds: 18.46, key: MAJOR, prog: [50, 55, 57, 52], padVol: 0.09,
+    bass: [0, 0, 7, 0, 5, 0, 7, 4], hat: true,
+    arp: true,
+    lead: [[[0, 7, 2], [2, 4, 2], [4, 7, 4]], [[0, 9, 2], [2, 7, 2], [4, 4, 4]]],
+  }),
   'meme-battle': music({
     bpm: 112, seconds: 17.14, key: MAJOR, prog: [48, 53, 55, 50], padVol: 0.09,
     bass: [0, 0, 7, 0, 4, 0, 7, 5], hat: true,
     arp: true,
     lead: [[[0, 4, 2], [2, 7, 2], [4, 9, 4]], [[0, 7, 2], [2, 4, 2], [4, 2, 4]]],
-  }),
-  'serbu-komentar': music({
-    bpm: 120, seconds: 16, key: MINOR, prog: [45, 41, 43, 38], padVol: 0.11,
-    bass: [0, 0, 0, 0, 0, 0, 7, 0], hat: true,
-    arp: true,
-    lead: [[[0, 7, 2], [2, 10, 2], [4, 12, 4]], [[0, 12, 2], [2, 10, 2], [4, 7, 4]]],
-  }),
-  'lari-kilat': music({
-    bpm: 132, seconds: 14.55, key: MAJOR, prog: [50, 55, 57, 52], padVol: 0.07,
-    bass: [0, 7, 0, 7, 0, 7, 4, 7], hat: true,
-    arp: true,
-    lead: [[[0, 4, 2], [2, 7, 2], [4, 9, 2], [6, 7, 2]], [[0, 9, 2], [2, 7, 2], [4, 4, 4]]],
-  }),
-  'arena-neon': music({
-    bpm: 108, seconds: 17.78, key: MINOR, prog: [40, 36, 38, 43], padVol: 0.13,
-    bass: [0, 0, 7, 0, 0, 5, 7, 0], hat: true,
-    arp: true,
-    lead: [[[0, 7, 4], [4, 12, 4]], [[0, 10, 2], [2, 7, 2], [4, 5, 4]]],
   }),
 };
 
@@ -217,9 +192,11 @@ const encode = (name, buf, out) => {
   if (r.status !== 0) throw new Error(`ffmpeg gagal untuk ${out}: ${r.stderr}`);
 };
 
-for (const id of ['meme-battle', 'serbu-komentar', 'lari-kilat', 'arena-neon']) {
+for (const id of Object.keys(THEME_SFX)) {
   const dir = path.join(ROOT, 'themes', id, 'assets');
-  for (const s of SFX) {
+  for (const name of THEME_SFX[id]) {
+    const [seconds, fn] = SFX[name];
+    const s = sfx(name, seconds, fn);
     const p = peak(s.buf);
     const norm = s.buf.map((v) => (v / p) * 0.85);
     encode(s.name, norm, path.join(dir, 'sfx', s.name + '.mp3'));
@@ -228,6 +205,6 @@ for (const id of ['meme-battle', 'serbu-komentar', 'lari-kilat', 'arena-neon']) 
   const mp = peak(m);
   const norm = m.map((v) => (v / mp) * 0.6);
   encode('music-' + id, norm, path.join(dir, 'music', 'lagu-' + id + '.mp3'));
-  console.log(`${id}: ${SFX.length} sfx + 1 musik`);
+  console.log(`${id}: ${THEME_SFX[id].length} sfx + 1 musik`);
 }
 fs.rmSync(tmp, { recursive: true, force: true });

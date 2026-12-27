@@ -150,12 +150,12 @@ def main():
     rgb, alpha = arr[..., :3], arr[..., 3]
     if alpha.min() == 255:  # image has no transparent background: key out by background color
         rgb, alpha, bg = key_background(rgb)
-        print(f'Tách nền màu {tuple(int(v) for v in bg)}')
+        print(f'Latar warna dihapus: {tuple(int(v) for v in bg)}')
     H, W = alpha.shape
     if a.auto:
         rows = auto_regions(alpha)
         regions = [r for row in rows for r in row]
-        print(f'Tự dò: {len(rows)} hàng, số dáng mỗi hàng {[len(row) for row in rows]}')
+        print(f'Deteksi otomatis: {len(rows)} baris, jumlah pose per baris {[len(row) for row in rows]}')
     else:
         cw, ch = W / a.cols, H / a.rows
         regions = [(round(c * cw), round(r * ch), round((c + 1) * cw), round((r + 1) * ch)) for r in range(a.rows) for c in range(a.cols)]
@@ -177,7 +177,7 @@ def main():
         frames = [f.resize((max(1, round(f.width * a.scale)), max(1, round(f.height * a.scale))), Image.LANCZOS) if f else None for f in frames]
     real = [f for f in frames if f]
     if not real:
-        sys.exit('Không thấy nhân vật nào. Kiểm tra nền và số cột / hàng.')
+        sys.exit('Tidak ada karakter yang terdeteksi. Periksa latar dan jumlah kolom / baris.')
     fw = max(f.width for f in real) + 12
     fh = max(f.height for f in real) + 6
     strip = Image.new('RGBA', (fw * len(frames), fh), (0, 0, 0, 0))
@@ -195,12 +195,12 @@ def main():
     prev_path = a.preview or a.out.rsplit('.', 1)[0] + '-preview.png'
     prev.convert('RGB').save(prev_path)
 
-    print(f'{len(frames)} khung, mỗi khung {fw}x{fh}px -> {a.out}')
-    print(f'Xem soát: {prev_path}')
+    print(f'{len(frames)} frame, tiap frame {fw}x{fh}px -> {a.out}')
+    print(f'Pratinjau: {prev_path}')
     if empty:
-        print(f'Ô trống (không thấy người): {empty}')
+        print(f'Kotak kosong (tidak ada orang): {empty}')
     if a.cols == 6 and a.rows == 5 and not a.auto:
-        print('Khai báo trong theme.json "characters" (đúng thứ tự prompt master):')
+        print('Keterangan untuk theme.json "characters" (urutan prompt utama):')
         print(json.dumps({
             'sheet': a.out.replace('\\', '/'), 'frames': 30,
             'walkUp': [0, 1, 2, 3, 4, 5], 'walkDown': [6, 7, 8, 9, 10, 11], 'walkSide': [12, 13, 14, 15, 16, 17],

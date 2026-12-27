@@ -136,74 +136,35 @@
   },
   "colors": {},
   "sounds": {
-    "click": {
-      "cooldown": 80
-    },
     "deal": {
       "cooldown": 160
     },
-    "tick": {
-      "cooldown": 140
-    },
-    "vote": {
-      "cooldown": 90
+    "finish": {
+      "cooldown": 1200
     },
     "heart": {
+      "cooldown": 900
+    },
+    "lose": {
+      "cooldown": 1600
+    },
+    "rank": {
       "cooldown": 900
     },
     "rose": {
       "cooldown": 900
     },
-    "win": {
-      "cooldown": 1200
-    },
-    "lose": {
-      "cooldown": 1600
+    "tick": {
+      "cooldown": 140
     },
     "tie": {
       "cooldown": 1200
     },
-    "rank": {
-      "cooldown": 900
+    "vote": {
+      "cooldown": 90
     },
-    "finish": {
+    "win": {
       "cooldown": 1200
-    },
-    "coin": {
-      "cooldown": 70
-    },
-    "jump": {
-      "cooldown": 120
-    },
-    "slide": {
-      "cooldown": 140
-    },
-    "crash": {
-      "cooldown": 400
-    },
-    "shot": {
-      "cooldown": 70
-    },
-    "hit": {
-      "cooldown": 60
-    },
-    "boom": {
-      "cooldown": 300
-    },
-    "boss": {
-      "cooldown": 500
-    },
-    "shield": {
-      "cooldown": 600
-    },
-    "power": {
-      "cooldown": 600
-    },
-    "wave": {
-      "cooldown": 800
-    },
-    "combo": {
-      "cooldown": 140
     }
   },
   "text": {},

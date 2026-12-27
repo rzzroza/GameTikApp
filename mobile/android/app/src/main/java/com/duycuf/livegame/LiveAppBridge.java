@@ -1,0 +1,200 @@
+package com.duycuf.livegame;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+import android.widget.Toast;
+
+import androidx.core.content.FileProvider;
+
+import com.getcapacitor.Bridge;
+
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+
+public class LiveAppBridge {
+    private static final String PREFS = "live_game";
+    private static final String KEY_URL = "server_url";
+    private static final String KEY_TOKEN = "host_token";
+
+    private final Context context;
+    private final Bridge bridge;
+    private final Handler main = new Handler(Looper.getMainLooper());
+
+    LiveAppBridge(Context context, Bridge bridge) {
+        this.context = context.getApplicationContext();
+        this.bridge = bridge;
+    }
+
+    private SharedPreferences prefs() {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    @JavascriptInterface
+    public String getInfo() {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("versionCode", BuildConfig.APP_VERSION_CODE);
+            o.put("versionName", BuildConfig.APP_VERSION_NAME);
+            o.put("repo", BuildConfig.APP_REPO);
+            return o.toString();
+        } catch (Exception e) {
+            return "{}";
+        }
+    }
+
+    @JavascriptInterface
+    public String getServerUrl() {
+        return prefs().getString(KEY_URL, "");
+    }
+
+    @JavascriptInterface
+    public String getServerToken() {
+        return prefs().getString(KEY_TOKEN, "");
+    }
+
+    @JavascriptInterface
+    public boolean saveServer(String url, String token) {
+        if (!isHttpUrl(url)) return false;
+        String clean = url.trim();
+        String t = token == null ? "" : token.trim();
+        SharedPreferences.Editor edit = prefs().edit();
+        boolean sameServer = clean.equals(prefs().getString(KEY_URL, ""));
+        edit.putString(KEY_URL, clean);
+        if (!t.isEmpty()) edit.putString(KEY_TOKEN, t);
+        else if (!sameServer) edit.remove(KEY_TOKEN);
+        return edit.commit();
+    }
+
+    @JavascriptInterface
+    public void openServerSetup() {
+        main.post(() -> {
+            WebView webView = bridge.getWebView();
+            String local = bridge.getLocalUrl();
+            if (local == null) local = "https://localhost";
+            webView.loadUrl(local + "/index.html?setup=1");
+        });
+    }
+
+    @JavascriptInterface
+    public String installUpdate(String url, String name) {
+        if (!isAllowedUpdateUrl(url)) return "invalid";
+        String fileName = sanitizeApkName(url, name);
+        if (fileName == null) return "invalid";
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.getPackageManager().canRequestPackageInstalls()) {
+            try {
+                Intent intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.getPackageName()));
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(intent);
+            } catch (Exception ignored) {}
+            return "izin";
+        }
+        new Thread(() -> downloadAndInstall(url, fileName)).start();
+        return "mulai";
+    }
+
+    private boolean isHttpUrl(String raw) {
+        try {
+            URL u = new URL(String.valueOf(raw).trim());
+            String p = u.getProtocol();
+            return ("http".equals(p) || "https".equals(p)) && u.getHost() != null && !u.getHost().isEmpty()
+                && u.getUserInfo() == null;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private boolean isAllowedUpdateUrl(String raw) {
+        try {
+            URL u = new URL(String.valueOf(raw).trim());
+            String repo = BuildConfig.APP_REPO;
+            return "https".equals(u.getProtocol()) && "github.com".equalsIgnoreCase(u.getHost())
+                && repo != null && !repo.isEmpty()
+                && u.getPath().startsWith("/" + repo + "/releases/download/")
+                && u.getPath().toLowerCase().endsWith(".apk");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private String sanitizeApkName(String rawUrl, String passed) {
+        try {
+            URL u = new URL(String.valueOf(rawUrl).trim());
+            String path = u.getPath();
+            String base = path.substring(path.lastIndexOf('/') + 1);
+            if (!base.toLowerCase().endsWith(".apk")) return null;
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < base.length(); i++) {
+                char c = base.charAt(i);
+                if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_') sb.append(c);
+            }
+            String clean = sb.toString();
+            if (!clean.toLowerCase().endsWith(".apk") || clean.contains("..")) return null;
+            return clean;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void downloadAndInstall(String rawUrl, String fileName) {
+        File dir = new File(context.getCacheDir(), "updates");
+        if (!dir.exists() && !dir.mkdirs()) {
+            toast("Gagal menyiapkan folder unduhan.");
+            return;
+        }
+        File target = new File(dir, fileName);
+        File tmp = new File(dir, fileName + ".part");
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(rawUrl).openConnection();
+            conn.setInstanceFollowRedirects(true);
+            conn.setConnectTimeout(20000);
+            conn.setReadTimeout(60000);
+            conn.setRequestProperty("User-Agent", "LiveGame-Updater");
+            conn.setRequestProperty("Accept", "application/octet-stream");
+            int code = conn.getResponseCode();
+            if (code != HttpURLConnection.HTTP_OK) throw new IllegalStateException("HTTP " + code);
+            try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(tmp)) {
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            }
+            if (tmp.length() < 1024) throw new IllegalStateException("Berkas terlalu kecil");
+            if (target.exists() && !target.delete()) throw new IllegalStateException("Gagal mengganti berkas");
+            if (!tmp.renameTo(target)) throw new IllegalStateException("Gagal menyimpan berkas");
+            Uri uri = FileProvider.getUriForFile(context, context.getPackageName() + ".fileprovider", target);
+            main.post(() -> {
+                Intent intent = new Intent(Intent.ACTION_VIEW);
+                intent.setDataAndType(uri, "application/vnd.android.package-archive");
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                try {
+                    context.startActivity(intent);
+                    toast("Pembaruan siap dipasang.");
+                } catch (Exception e) {
+                    toast("Gagal membuka pemasang aplikasi.");
+                }
+            });
+        } catch (Exception e) {
+            try { if (tmp.exists()) tmp.delete(); } catch (Exception ignored) {}
+            toast("Gagal mengunduh pembaruan.");
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private void toast(String text) {
+        main.post(() -> Toast.makeText(context, text, Toast.LENGTH_LONG).show());
+    }
+}

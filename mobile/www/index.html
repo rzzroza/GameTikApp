@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#141312">
-<title>GameTikApp</title>
+<title>Open Stream</title>
 <style>
   :root {
     --bg: #141312;
@@ -78,7 +78,7 @@
     <span class="mark" aria-hidden="true">
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 1.8 13 8l-9 6.2V1.8Z" fill="#FF5B45" stroke="#FF5B45" stroke-width="1.6" stroke-linejoin="round"/></svg>
     </span>
-    <h1>GameTikApp</h1>
+    <h1>Open Stream</h1>
   </header>
   <p class="lead" id="lead">Menyiapkan server game di perangkat ini.</p>
 
@@ -100,7 +100,7 @@
     <form id="setupForm" novalidate>
       <label>
         Alamat server
-        <input id="serverUrl" name="serverUrl" type="url" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="https://game.contoh.id atau http://192.168.1.10:3939" required>
+        <input id="serverUrl" name="serverUrl" type="url" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="https://server.contoh.id atau http://192.168.1.10:3939" required>
       </label>
       <label>
         Token host (opsional)
@@ -109,7 +109,7 @@
       </label>
       <p class="error" id="error" role="alert"></p>
       <div class="actions">
-        <button type="submit" class="primary" id="openBtn">Buka game</button>
+        <button type="submit" class="primary" id="openBtn">Buka Open Stream</button>
         <button type="button" class="quiet" id="localBtn" hidden>Kembali ke server lokal</button>
       </div>
     </form>
@@ -164,13 +164,6 @@ function readSaved() {
     };
   } catch { return { url: '', token: '' }; }
 }
-function clearSaved() {
-  try { if (bridge && typeof bridge.clearServer === 'function') bridge.clearServer(); } catch {}
-  try {
-    localStorage.removeItem('liveServerUrl');
-    localStorage.removeItem('liveServerToken');
-  } catch {}
-}
 function showSetup(saved, message = '') {
   statusPanel.hidden = true;
   serverBox.hidden = false;
@@ -179,11 +172,11 @@ function showSetup(saved, message = '') {
     : 'Hubungkan aplikasi ke server game yang menjalankan TikTok LIVE.';
   errorEl.textContent = message || '';
   openBtn.disabled = false;
-  openBtn.textContent = 'Buka game';
+  openBtn.textContent = 'Buka Open Stream';
   serverUrlInput.value = saved.url || String(window.APP_SERVER_URL || '').trim();
   serverTokenInput.value = '';
   serverTokenInput.placeholder = saved.token ? 'Kosongkan untuk memakai token yang sudah tersimpan' : 'Kosongkan jika server tanpa token';
-  localBtn.hidden = !(native && saved.url);
+  localBtn.hidden = !native;
 }
 function setStatus(kind, title, detail) {
   statusDot.className = `dot ${kind}`;
@@ -198,14 +191,16 @@ function showStatusError(message) {
 const info = nativeInfo();
 if (info) {
   infoEl.hidden = false;
-  infoEl.textContent = `Versi aplikasi ${info.versionName || '-'} (build ${info.versionCode ?? '-'})`;
+  infoEl.textContent = `Open Stream ${info.versionName || '-'} (build ${info.versionCode ?? '-'}, ${info.abi || 'universal'})`;
 }
 
 const saved = readSaved();
-if (saved.url && !setupMode) {
-  location.replace(serverTarget(normalizeServerUrl(saved.url) || saved.url, saved.token));
-} else if (setupMode || !native) {
+const readMode = () => { try { return localStorage.getItem('openstreamServerMode') || (saved.url ? 'manual' : 'local'); } catch { return saved.url ? 'manual' : 'local'; } };
+const writeMode = (mode) => { try { localStorage.setItem('openstreamServerMode', mode); } catch {} };
+if (setupMode || !native) {
   showSetup(saved);
+} else if (readMode() === 'manual' && saved.url) {
+  location.replace(serverTarget(normalizeServerUrl(saved.url) || saved.url, saved.token));
 } else {
   bootEmbedded();
 }
@@ -229,9 +224,14 @@ function bootEmbedded() {
     settled = true;
     if (timer) clearTimeout(timer);
     if (ok) {
-      setStatus('ok', 'Server lokal siap', 'Membuka halaman game.');
+      setStatus('ok', 'Server lokal siap', 'Membuka Beranda Open Stream.');
       location.replace(serverTarget(detail || 'http://127.0.0.1:3939', ''));
     } else {
+      if (saved.url && !setupMode) {
+        setStatus('busy', 'Server lokal belum siap', 'Mencoba server cadangan yang tersimpan.');
+        location.replace(serverTarget(normalizeServerUrl(saved.url) || saved.url, saved.token));
+        return;
+      }
       showStatusError(detail);
     }
   };
@@ -283,7 +283,7 @@ retryBtn.addEventListener('click', () => {
 otherServerBtn.addEventListener('click', () => showSetup(readSaved()));
 localBtn.addEventListener('click', () => {
   errorEl.textContent = '';
-  clearSaved();
+  writeMode('local');
   bootEmbedded();
 });
 
@@ -292,7 +292,7 @@ form.addEventListener('submit', (event) => {
   errorEl.textContent = '';
   const url = normalizeServerUrl(serverUrlInput.value);
   if (url === null) {
-    errorEl.textContent = 'Alamat server tidak valid. Contoh: https://game.contoh.id atau http://192.168.1.10:3939';
+    errorEl.textContent = 'Alamat server tidak valid. Contoh: https://server.contoh.id atau http://192.168.1.10:3939';
     serverUrlInput.focus();
     return;
   }
@@ -315,9 +315,10 @@ form.addEventListener('submit', (event) => {
   } catch {
     errorEl.textContent = 'Gagal menyimpan alamat server. Coba lagi.';
     openBtn.disabled = false;
-    openBtn.textContent = 'Buka game';
+    openBtn.textContent = 'Buka Open Stream';
     return;
   }
+  writeMode('manual');
   location.replace(serverTarget(url, token));
 });
 </script>

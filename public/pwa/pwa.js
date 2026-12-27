@@ -30,8 +30,8 @@
   });
   addEventListener('appinstalled', () => { deferred = null; document.getElementById('pwaInstall')?.remove(); });
 
-  // iOS Safari belum punya beforeinstallprompt: beri petunjuk singkat di halaman dashboard.
-  if (location.pathname === '/games' || location.pathname === '/games/') {
+  // iOS Safari belum punya beforeinstallprompt: beri petunjuk singkat di Beranda.
+  if (location.pathname === '/home' || location.pathname === '/home/' || location.pathname === '/') {
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
     const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
     if (ios && !standalone) {
@@ -39,7 +39,7 @@
         const note = document.createElement('p');
         note.textContent = 'Pasang ke layar utama: tekan Bagikan lalu Tambah ke Layar Utama.';
         note.className = 'pwa-note';
-        const anchor = document.querySelector('.note');
+        const anchor = document.querySelector('[data-view="home"]:not([hidden]) .note') || document.querySelector('.note');
         if (anchor) anchor.before(note); else document.body.append(note);
       }, { once: true });
     }

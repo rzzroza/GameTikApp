@@ -1,10 +1,11 @@
-package com.duycuf.livegame;
+package com.rzzroza.openstream;
 
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
+import android.os.PowerManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
@@ -25,7 +26,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 public class LiveAppBridge {
-    private static final String PREFS = "live_game";
+    private static final String PREFS = "open_stream";
     private static final String KEY_URL = "server_url";
     private static final String KEY_TOKEN = "host_token";
 
@@ -49,6 +50,8 @@ public class LiveAppBridge {
             o.put("versionCode", BuildConfig.APP_VERSION_CODE);
             o.put("versionName", BuildConfig.APP_VERSION_NAME);
             o.put("repo", BuildConfig.APP_REPO);
+            String[] abis = Build.SUPPORTED_ABIS;
+            o.put("abi", abis != null && abis.length > 0 ? abis[0] : "");
             return o.toString();
         } catch (Exception e) {
             return "{}";
@@ -81,6 +84,60 @@ public class LiveAppBridge {
     @JavascriptInterface
     public boolean clearServer() {
         return prefs().edit().remove(KEY_URL).remove(KEY_TOKEN).commit();
+    }
+
+    @JavascriptInterface
+    public void bindBack() {
+        // Tombol kembali ditangani MainActivity lewat window.openStreamBack.
+    }
+
+    @JavascriptInterface
+    public void startServerService() {
+        main.post(() -> {
+            Intent intent = new Intent(context, OpenStreamService.class);
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent);
+                else context.startService(intent);
+            } catch (Exception ignored) {}
+        });
+    }
+
+    @JavascriptInterface
+    public void stopServerService() {
+        main.post(() -> {
+            try { context.stopService(new Intent(context, OpenStreamService.class)); } catch (Exception ignored) {}
+        });
+    }
+
+    @JavascriptInterface
+    public boolean isBatteryOptimized() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false;
+        PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+        return pm != null && !pm.isIgnoringBatteryOptimizations(context.getPackageName());
+    }
+
+    @JavascriptInterface
+    public void openBatterySettings() {
+        main.post(() -> {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+                    if (pm != null && pm.isIgnoringBatteryOptimizations(context.getPackageName())) {
+                        toast("Izin baterai sudah aktif.");
+                        return;
+                    }
+                    Intent request = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.getPackageName()));
+                    request.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    context.startActivity(request);
+                    return;
+                }
+            } catch (Exception ignored) {}
+            try {
+                Intent settings = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(settings);
+            } catch (Exception ignored) {}
+        });
     }
 
     @JavascriptInterface
@@ -167,7 +224,7 @@ public class LiveAppBridge {
             conn.setInstanceFollowRedirects(true);
             conn.setConnectTimeout(20000);
             conn.setReadTimeout(60000);
-            conn.setRequestProperty("User-Agent", "LiveGame-Updater");
+            conn.setRequestProperty("User-Agent", "OpenStream-Updater");
             conn.setRequestProperty("Accept", "application/octet-stream");
             int code = conn.getResponseCode();
             if (code != HttpURLConnection.HTTP_OK) throw new IllegalStateException("HTTP " + code);

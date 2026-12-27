@@ -55,6 +55,10 @@ function keepOnly(root, pkg, files) {
 export function trimNodeModules(nodeModules) {
   keepOnly(nodeModules, 'three', THREE_FILES);
   keepOnly(nodeModules, 'lottie-web', LOTTIE_FILES);
+  // localtunnel only runs in Node, not in the WebView; drop CLI-only packages that pull heavy trees.
+  for (const pkg of ['yargs', 'openurl', 'yargs-parser', 'cliui', 'escalade', 'get-caller-file', 'require-directory', 'string-width', 'strip-ansi', 'wrap-ansi', 'ansi-regex', 'ansi-styles', 'color-convert', 'color-name', 'is-fullwidth-code-point', 'emoji-regex']) {
+    fs.rmSync(path.join(nodeModules, pkg), { recursive: true, force: true });
+  }
   for (const item of ['.pnpm', '.bin', '.modules.yaml', '.pnpm-workspace-state-v1.json']) {
     fs.rmSync(path.join(nodeModules, item), { recursive: true, force: true });
   }

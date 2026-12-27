@@ -94,7 +94,7 @@ test('server: mbg-sawit state, custom gifts persistence, pause/reset and overlay
     assert.equal(reset.state.assistant, null);
     assert.equal(reset.state.sawitSeller, null);
 
-    const host = await fetch(`http://127.0.0.1:${port}/panel`);
+    const host = await fetch(`http://127.0.0.1:${port}/panel?embed=1`);
     assert.equal(host.status, 200);
     const html = await host.text();
     assert.match(html, /MBG/);

@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">GameTikApp</string>
-    <string name="title_activity_main">GameTikApp</string>
-    <string name="package_name">com.duycuf.livegame</string>
-    <string name="custom_url_scheme">com.duycuf.livegame</string>
+    <string name="app_name">Open Stream</string>
+    <string name="title_activity_main">Open Stream</string>
+    <string name="package_name">com.rzzroza.openstream</string>
+    <string name="custom_url_scheme">com.rzzroza.openstream</string>
 </resources>

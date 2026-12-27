@@ -1,16 +1,16 @@
 {
-  "name": "gametikapp",
+  "name": "openstream",
   "version": "2.0.0",
-  "description": "Game LIVE interaktif untuk TikTok LIVE: MBG vs SAWIT 3D dan Vote Kebiasaan sehari-hari, lengkap dengan overlay, panel host, PWA, serta aplikasi Android dan iOS.",
+  "description": "Open Stream: autopilot live TikTok dengan game otomatis, overlay 1080 x 1920, panel host, kontrol jarak jauh, PWA, serta aplikasi Android dan iOS.",
   "type": "module",
   "private": true,
   "repository": {
     "type": "git",
-    "url": "https://github.com/rzzroza/GameTikApp.git"
+    "url": "https://github.com/rzzroza/OpenStream.git"
   },
-  "homepage": "https://github.com/rzzroza/GameTikApp#readme",
+  "homepage": "https://github.com/rzzroza/OpenStream#readme",
   "bugs": {
-    "url": "https://github.com/rzzroza/GameTikApp/issues"
+    "url": "https://github.com/rzzroza/OpenStream/issues"
   },
   "keywords": [
     "tiktok-live",
@@ -39,6 +39,7 @@
     "node": ">=20"
   },
   "dependencies": {
+    "localtunnel": "2.0.2",
     "lottie-web": "5.12.2",
     "msedge-tts": "2.1.1",
     "three": "0.186.1",

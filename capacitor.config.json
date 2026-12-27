@@ -1,6 +1,6 @@
 {
-  "appId": "com.duycuf.livegame",
-  "appName": "GameTikApp",
+  "appId": "com.rzzroza.openstream",
+  "appName": "Open Stream",
   "webDir": "mobile/www",
   "loggingBehavior": "none",
   "server": {
@@ -12,7 +12,7 @@
   "android": {
     "path": "mobile/android",
     "allowMixedContent": true,
-    "backgroundColor": "#17131F"
+    "backgroundColor": "#141312"
   },
   "plugins": {
     "Nodejs": {
@@ -24,6 +24,6 @@
     "path": "mobile/ios",
     "contentInset": "never",
     "limitsNavigationsToAppBoundDomains": false,
-    "backgroundColor": "#17131F"
+    "backgroundColor": "#141312"
   }
 }

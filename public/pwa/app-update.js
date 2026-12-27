@@ -1,7 +1,9 @@
 // Pemeriksa pembaruan aplikasi Android. Hanya aktif di dalam aplikasi (jembatan LiveApp),
 // diam total di browser biasa dan iOS. Halaman overlay tidak pernah memuat skrip ini.
 const CACHE_MS = 6 * 60 * 60 * 1000;
-const CACHE_KEY = 'liveAppUpdate';
+const CACHE_KEY = 'osAppUpdate';
+const DISMISS_KEY = 'osUpdateDismissed';
+const ABIS = ['arm64-v8a', 'armeabi-v7a'];
 
 /** Nomor build dari tag rilis seperti v2.0.0-build.12. */
 export function buildNumberFromTag(tag) {
@@ -9,21 +11,33 @@ export function buildNumberFromTag(tag) {
   return m ? Number(m[1]) : null;
 }
 
-/** URL aset APK dari rilis ini yang boleh dipasang. */
-export function pickApkAsset(release) {
-  const assets = Array.isArray(release?.assets) ? release.assets : [];
-  for (const asset of assets) {
-    const name = String(asset?.name || '');
-    const url = String(asset?.browser_download_url || '');
-    if (/\.apk$/i.test(name) && /^https:\/\/github\.com\//i.test(url)) return { name, url };
+function isReleaseApk(asset) {
+  const name = String(asset?.name || '');
+  const url = String(asset?.browser_download_url || '');
+  return /\.apk$/i.test(name) && /^https:\/\/github\.com\//i.test(url);
+}
+
+function abiOf(name) {
+  const lower = String(name || '').toLowerCase();
+  return ABIS.find((abi) => lower.endsWith(`-${abi}.apk`)) || '';
+}
+
+/** URL aset APK dari rilis ini yang sesuai ABI perangkat, dengan fallback APK universal. */
+export function pickApkAsset(release, abi = '') {
+  const assets = Array.isArray(release?.assets) ? release.assets.filter(isReleaseApk) : [];
+  const wanted = String(abi || '').toLowerCase();
+  if (ABIS.includes(wanted)) {
+    const specific = assets.find((asset) => abiOf(asset.name) === wanted);
+    if (specific) return { name: specific.name, url: specific.browser_download_url };
   }
-  return null;
+  const universal = assets.find((asset) => !abiOf(asset.name));
+  return universal ? { name: universal.name, url: universal.browser_download_url } : null;
 }
 
 /** Bandingkan build aplikasi dengan rilis terbaru. */
-export function checkUpdate(currentBuild, release) {
+export function checkUpdate(currentBuild, release, abi = '') {
   const latestBuild = buildNumberFromTag(release?.tag_name);
-  const apk = pickApkAsset(release);
+  const apk = pickApkAsset(release, abi);
   const build = Number(currentBuild);
   return {
     available: Boolean(apk) && Number.isFinite(build) && latestBuild != null && latestBuild > build,
@@ -65,32 +79,8 @@ function writeCache(repo, release) {
   try { localStorage.setItem(`${CACHE_KEY}:${repo}`, JSON.stringify({ at: Date.now(), release })); } catch {}
 }
 
-function mountUi() {
-  const tools = document.querySelector('[data-app-tools]');
-  if (!tools) return null;
-  const make = (text, cls = '') => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = text;
-    b.className = `btn small ${cls}`.trim();
-    return b;
-  };
-  const serverBtn = make('Ganti server');
-  const checkBtn = make('Periksa pembaruan');
-  tools.append(serverBtn, checkBtn);
-  const status = document.createElement('p');
-  status.className = 'app-status';
-  status.setAttribute('role', 'status');
-  tools.append(status);
-  const box = document.createElement('div');
-  box.hidden = true;
-  box.className = 'app-update-box';
-  const text = document.createElement('span');
-  const updateBtn = make('Perbarui aplikasi', 'primary');
-  box.append(text, updateBtn);
-  tools.append(box);
-  return { serverBtn, checkBtn, status, box, text, updateBtn };
-}
+const readDismissed = () => { try { return localStorage.getItem(DISMISS_KEY) || ''; } catch { return ''; } };
+const writeDismissed = (tag) => { try { localStorage.setItem(DISMISS_KEY, tag); } catch {} };
 
 function init() {
   const bridge = window.LiveApp;
@@ -99,18 +89,40 @@ function init() {
   try { info = JSON.parse(bridge.getInfo()); } catch { return; }
   const repo = String(info?.repo || '');
   const currentBuild = Number(info?.versionCode);
+  const abi = String(info?.abi || '');
   if (!repo || !Number.isFinite(currentBuild)) return;
-  const ui = mountUi();
-  if (!ui) return;
+
+  const $ = (id) => document.getElementById(id);
+  const checkBtn = $('updateCheck');
+  const status = $('updateStatus');
+  const box = $('updateBox');
+  const text = $('updateText');
+  const installBtn = $('updateInstall');
+  const banner = $('updateBanner');
+  const bannerText = $('updateBannerText');
+  const bannerInstall = $('updateBannerInstall');
+  const bannerDismiss = $('updateBannerDismiss');
 
   let latest = null;
-  ui.serverBtn.addEventListener('click', () => {
-    try { bridge.openServerSetup(); } catch {}
-  });
+  let checked = false;
+
+  function setStatus(message) {
+    if (status) status.textContent = message || '';
+  }
+
+  function showAvailable(available) {
+    if (box) box.hidden = !available;
+    if (!banner) return;
+    const dismissed = readDismissed() === latest?.tag;
+    banner.hidden = !available || dismissed;
+    if (available && bannerText) {
+      bannerText.textContent = `Build ${latest.latestBuild} tersedia (terpasang ${currentBuild}). Pasang dari halaman Setelan atau langsung di sini.`;
+    }
+  }
 
   async function check(force) {
-    ui.checkBtn.disabled = true;
-    ui.status.textContent = 'Memeriksa pembaruan…';
+    if (checkBtn) checkBtn.disabled = true;
+    setStatus('Memeriksa pembaruan…');
     try {
       const cached = readCache(repo);
       let release;
@@ -119,42 +131,68 @@ function init() {
         release = await fetchLatestRelease(repo);
         writeCache(repo, release);
       }
-      latest = checkUpdate(currentBuild, release);
+      latest = checkUpdate(currentBuild, release, abi);
+      checked = true;
       if (!latest.available) {
-        ui.box.hidden = true;
-        ui.status.textContent = force
+        showAvailable(false);
+        setStatus(force
           ? latest.latestBuild != null
             ? `Aplikasi sudah terbaru (build ${currentBuild}).`
             : 'Belum ada rilis aplikasi yang bisa dipasang.'
-          : '';
+          : '');
         return;
       }
-      ui.status.textContent = '';
-      ui.text.textContent = `Versi baru tersedia: ${latest.tag} (build ${latest.latestBuild}, terpasang ${currentBuild}).`;
-      ui.box.hidden = false;
+      setStatus('');
+      if (text) {
+        const size = abiOf(latest.apk.name) || 'universal';
+        text.textContent = `Versi baru tersedia: ${latest.tag} (build ${latest.latestBuild}, terpasang ${currentBuild}, ${size}).`;
+      }
+      showAvailable(true);
     } catch {
-      ui.box.hidden = true;
-      ui.status.textContent = force ? 'Gagal memeriksa pembaruan. Coba lagi nanti.' : '';
+      if (!checked && box) box.hidden = true;
+      setStatus(force ? 'Gagal memeriksa pembaruan. Coba lagi nanti.' : '');
     } finally {
-      ui.checkBtn.disabled = false;
+      if (checkBtn) checkBtn.disabled = false;
     }
   }
 
-  ui.updateBtn.addEventListener('click', () => {
-    if (!latest?.apk || !isAllowedApkUrl(latest.apk.url, repo)) return;
+  function install() {
+    if (!latest?.apk || !isAllowedApkUrl(latest.apk.url, repo)) {
+      setStatus('Aset APK rilis tidak valid.');
+      return;
+    }
     try {
       const result = String(bridge.installUpdate(latest.apk.url, latest.apk.name) || '');
-      ui.status.textContent = result === 'izin'
-        ? 'Izinkan pemasangan dari GameTikApp di pengaturan, lalu tekan Perbarui aplikasi lagi.'
+      setStatus(result === 'izin'
+        ? 'Izinkan pemasangan dari Open Stream di pengaturan, lalu tekan Perbarui aplikasi lagi.'
         : result === 'invalid'
           ? 'Alamat pembaruan tidak valid.'
-          : 'Mengunduh pembaruan…';
+          : 'Mengunduh pembaruan…');
     } catch {
-      ui.status.textContent = 'Gagal membuka pembaruan. Coba lagi.';
+      setStatus('Gagal membuka pembaruan. Coba lagi.');
     }
+  }
+
+  if (checkBtn) checkBtn.addEventListener('click', () => check(true));
+  if (installBtn) installBtn.addEventListener('click', install);
+  if (bannerInstall) bannerInstall.addEventListener('click', install);
+  if (bannerDismiss) bannerDismiss.addEventListener('click', () => {
+    if (latest?.tag) writeDismissed(latest.tag);
+    if (banner) banner.hidden = true;
   });
-  ui.checkBtn.addEventListener('click', () => check(true));
+  const serverSwitch = $('serverSwitch');
+  if (serverSwitch) {
+    serverSwitch.hidden = false;
+    serverSwitch.addEventListener('click', () => {
+      try { bridge.openServerSetup(); } catch {}
+    });
+  }
+
+  window.OpenStreamUpdate = { check, install, get latest() { return latest; } };
   check(false);
 }
 
-if (typeof window !== 'undefined' && typeof document !== 'undefined') init();
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
+  else init();
+}

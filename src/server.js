@@ -1,9 +1,11 @@
-// TikTok Live Kit: shared core. Live source → pipeline → WebSocket → theme (overlay) + control panel.
+// Open Stream: shared core. Live source -> pipeline -> WebSocket -> theme (overlay) + app pages.
 
 import http from 'node:http';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import { WebSocketServer } from 'ws';
 import { createEngine } from './core/engine.js';
 import { createSession } from './core/session.js';
@@ -19,6 +21,9 @@ import { createProgression } from './core/progression.js';
 import { createTelemetry } from './core/telemetry.js';
 import { createMemeBattle, loadMemeBattleContent, parseVote } from './core/meme-battle.js';
 import { createMbgSawit, loadMbgSawitContent } from './core/mbg-sawit.js';
+import {
+  TUNNEL_HOST, loadRemoteToken, regenerateRemoteToken, lanAddresses, readCookie, createTunnelHub,
+} from './remote.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // A project repo (e.g. one live channel) can use this kit while keeping its themes + data elsewhere:
@@ -33,12 +38,20 @@ const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); }
 const settings = readJson(SETTINGS_FILE);
 const config = { ...readJson(path.join(ROOT, 'config.json')), ...(process.env.KIT_CONFIG ? readJson(path.resolve(process.env.KIT_CONFIG)) : {}), ...settings };
 if (process.env.KIT_CONTROL_TOKEN) config.controlToken = process.env.KIT_CONTROL_TOKEN;
+const PACKAGE = readJson(path.join(ROOT, 'package.json'));
+const APP_VERSION = PACKAGE.version || '0.0.0';
+const EXPLICIT_CONTROL_TOKEN = Boolean(process.env.KIT_CONTROL_TOKEN || config.controlToken);
 if (process.env.KIT_ALLOW_LAN) config.allowLan = process.env.KIT_ALLOW_LAN === '1' || process.env.KIT_ALLOW_LAN === 'true';
 if (process.env.KIT_PREVIEW) config.autoConnect = false; // `pnpm preview`: local demo without connecting to a TikTok room
-const PORT = Number(process.env.PORT || config.port || 3939);
-// host: one address or a list ("127.0.0.1,192.168.78.191" / ["127.0.0.1", "..."]): also listen on exactly those addresses
-// (e.g. a USB link to a phone) without opening up the whole network like allowLan
-const HOSTS = [].concat(process.env.HOST || config.host || '127.0.0.1').flatMap((h) => String(h).split(',')).map((h) => h.trim()).filter(Boolean);
+export const PORT = Number(process.env.PORT || config.port || 3939);
+// host: one address or a list ("127.0.0.1,192.168.78.191" / ["127.0.0.1", "..."]).
+const configuredHost = process.env.HOST || config.host || '127.0.0.1';
+const loopback = ['127.0.0.1', 'localhost'].includes(String(configuredHost));
+// Bind every interface so LAN control can be turned on from /server without restarting; requests from
+// non-local hosts still require allowLan plus the control token (see hostOk/tokenAccepted).
+const HOSTS = [].concat(loopback && !process.env.KIT_LOOPBACK_ONLY ? '0.0.0.0' : configuredHost).flatMap((h) => String(h).split(',')).map((h) => h.trim()).filter(Boolean);
+const LAN_CAPABLE = HOSTS.some((h) => h === '0.0.0.0' || h === '::');
+const require = createRequire(import.meta.url);
 
 // ---------- Theme, rules, session ----------
 let theme, rules, session, engine, themeSettings, progression;
@@ -257,26 +270,118 @@ function serveFile(res, base, rel) {
   });
 }
 
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1', ...HOSTS.filter((h) => h !== '0.0.0.0' && h !== '::')]);
-const hostOk = (h) => config.allowLan || LOCAL_HOSTS.has(String(h || '').replace(/:\d+$/, '').toLowerCase());
+const hostName = (h) => String(h || '').replace(/:\d+$/, '').toLowerCase();
+let CONTROL_TOKEN = loadRemoteToken(DATA, EXPLICIT_CONTROL_TOKEN ? config.controlToken : '');
+const remoteToken = () => (EXPLICIT_CONTROL_TOKEN && config.controlToken) || CONTROL_TOKEN;
+const localHostNames = new Set(['localhost', '127.0.0.1', '[::1]', '::1', ...HOSTS.filter((h) => h !== '0.0.0.0' && h !== '::')].map((h) => String(h).toLowerCase()));
+const isLocalSocket = (addr) => {
+  const a = String(addr || '').replace(/^::ffff:/, '');
+  return a === '127.0.0.1' || a === '::1' || a === 'localhost';
+};
+const hostOk = (h) => {
+  const name = hostName(h);
+  if (name === TUNNEL_HOST || localHostNames.has(name)) return true;
+  return Boolean(config.allowLan) && (lanAddresses().map((a) => a.toLowerCase()).includes(name) || name.endsWith('.local'));
+};
+const isRemoteHost = (h) => {
+  const name = hostName(h);
+  return name === TUNNEL_HOST || (!localHostNames.has(name) && Boolean(config.allowLan));
+};
+const remoteLoginPage = () => `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#141312"><title>Masuk kontrol jarak jauh · Open Stream</title><link rel="stylesheet" href="/pwa/app.css"></head><body><div class="wrap"><header class="topbar"><div class="brand"><h1>Open <span>Stream</span></h1><p>Kontrol jarak jauh</p></div></header><main style="display:block"><section><h2>Token kontrol diperlukan</h2><p class="note" style="margin-top:0">Masukkan token kontrol dari halaman Server di perangkat yang menjalankan live.</p><form id="remoteLogin" class="setting-grid" style="margin-top:14px"><div class="field"><label for="remoteTokenInput">Token kontrol</label><input id="remoteTokenInput" type="password" autocomplete="off" required></div><p class="note" id="remoteErr" role="alert"></p><div class="row"><button class="btn primary" type="submit">Masuk</button></div></form></section></main></div><script>document.getElementById('remoteLogin').addEventListener('submit',(e)=>{e.preventDefault();const t=document.getElementById('remoteTokenInput').value.trim();if(!t){document.getElementById('remoteErr').textContent='Isi token terlebih dahulu.';return;}const u=new URL(location.href);u.searchParams.set('token',t);location.href=u.pathname+u.search;});</script></body></html>`;
 const sameOrigin = (origin, host) => {
   if (!origin) return true; // native clients do not send Origin
   try { return new URL(origin).host.toLowerCase() === String(host || '').toLowerCase(); } catch { return false; }
 };
-const controlTokenOk = (m) => !config.controlToken || String(m?.token || '') === String(config.controlToken);
+const tokenEquals = (token) => {
+  const expected = String(remoteToken() || '');
+  const found = String(token || '');
+  if (!expected || !found) return false;
+  const a = Buffer.from(expected);
+  const b = Buffer.from(found);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+};
+const requestToken = (req, url) => {
+  const fromQuery = url.searchParams.get('token') || '';
+  if (fromQuery) return { token: fromQuery, source: 'query' };
+  const fromHeader = req.headers['x-control-token'] || '';
+  if (fromHeader) return { token: String(fromHeader), source: 'header' };
+  const fromCookie = readCookie(req.headers.cookie, 'os_token');
+  if (fromCookie) return { token: fromCookie, source: 'cookie' };
+  return { token: '', source: '' };
+};
+const tokenAccepted = (req, url) => {
+  if (!isRemoteHost(req.headers.host)) return true; // local server: existing tests and desktop setup
+  const found = requestToken(req, url);
+  return tokenEquals(found.token);
+};
+const appPages = {
+  '/home': ['home', 'Beranda'], '/games': ['games', 'Game'],
+  '/live': ['live', 'Live'], '/settings': ['settings', 'Setelan'], '/server': ['server', 'Server'],
+  '/help': ['help', 'Bantuan'], '/privacy': ['privacy', 'Privasi'],
+};
+const tunnelHub = createTunnelHub({ appPort: PORT });
+const remoteInfo = () => {
+  const lan = config.allowLan && LAN_CAPABLE
+    ? { enabled: true, urls: lanAddresses().map((ip) => `http://${ip}:${PORT}/`) }
+    : { enabled: false, urls: [] };
+  return { lan, tunnel: tunnelHub.snapshot(), token: remoteToken() };
+};
+const remoteInfoFor = (req) => {
+  const info = remoteInfo();
+  if (isRemoteHost(req.headers.host)) delete info.token;
+  return info;
+};
+const healthBody = () => ({
+  status: 'ok', app: 'openstream', name: 'Open Stream', version: APP_VERSION,
+  theme: theme.id, live: manager.status.state,
+  lan: Boolean(config.allowLan && LAN_CAPABLE), tunnel: tunnelHub.snapshot().running,
+  features: { home: true, games: true, panel: Boolean(fs.existsSync(path.join(theme.dir, 'host.html'))), live: true, settings: true, server: true, help: true, privacy: true },
+  uptimeSec: Math.round(process.uptime()),
+});
 
-const server = http.createServer((req, res) => {
+function apiJson(res, status, obj) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(obj));
+}
+function readBody(req, limit = 8192) {
+  return new Promise((resolve) => {
+    let body = '';
+    req.on('data', (c) => { body += c; if (body.length > limit) req.destroy(); });
+    req.on('end', () => { try { resolve(JSON.parse(body || '{}')); } catch { resolve(null); } });
+  });
+}
+
+const server = http.createServer(async (req, res) => {
   if (!hostOk(req.headers.host)) return res.writeHead(403).end('Forbidden host');
+  if (!config.allowLan && !isLocalSocket(req.socket.remoteAddress)) return res.writeHead(403).end('Kontrol jaringan sedang nonaktif');
   const url = new URL(req.url, 'http://x');
   const p = decodeURIComponent(url.pathname);
   const hasHost = () => fs.existsSync(path.join(theme.dir, 'host.html'));
-  if (p === '/' || p === '/index.html') return res.writeHead(302, { Location: '/games' }).end();
-  if (p === '/panel' || p === '/panel/') {
-    if (hasHost()) return serveFile(res, theme.dir, 'host.html');
-    return res.writeHead(302, { Location: `/games${url.search}` }).end();
+  const tokenInfo = requestToken(req, url);
+  if (tokenInfo.source === 'query' && tokenInfo.token && isRemoteHost(req.headers.host)) {
+    // Keep the token in an HttpOnly cookie and remove it from the address bar.
+    const clean = new URL(url.pathname, 'http://x');
+    for (const [k, v] of url.searchParams) if (k !== 'token') clean.searchParams.set(k, v);
+    res.writeHead(302, {
+      Location: clean.pathname + clean.search,
+      'Set-Cookie': `os_token=${encodeURIComponent(tokenInfo.token)}; Path=/; HttpOnly; SameSite=Lax`,
+    });
+    return res.end();
   }
+  if (p.startsWith('/api/') && !tokenAccepted(req, url)) {
+    return apiJson(res, 401, { error: 'Token kontrol salah atau belum diisi' });
+  }
+  if (p === '/' || p === '/index.html') return res.writeHead(302, { Location: '/home' + url.search }).end();
   if (p === '/overlay' || p === '/overlay/') return res.writeHead(302, { Location: `/themes/${theme.id}/${url.search}` }).end();
-  if (p === '/games' || p === '/games/') return serveFile(res, path.join(ROOT, 'public'), 'games.html');
+  if (p === '/panel' || p === '/panel/') {
+    if (!tokenAccepted(req, url)) return res.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8' }).end(remoteLoginPage());
+    if (url.searchParams.has('embed')) return hasHost() ? serveFile(res, theme.dir, 'host.html') : res.writeHead(302, { Location: `/games${url.search}` }).end();
+    return serveFile(res, path.join(ROOT, 'public'), 'app.html');
+  }
+  if (Object.hasOwn(appPages, p)) {
+    if (!tokenAccepted(req, url)) return res.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8' }).end(remoteLoginPage());
+    return serveFile(res, path.join(ROOT, 'public'), 'app.html');
+  }
   if (p === '/manifest.webmanifest') {
     res.setHeader('Content-Type', MIME['.webmanifest']); res.setHeader('Cache-Control', 'no-cache');
     return fs.readFile(path.join(ROOT, 'public', 'pwa', 'manifest.webmanifest'), (e, buf) => { if (e) return res.writeHead(404).end(); res.end(buf); });
@@ -288,7 +393,10 @@ const server = http.createServer((req, res) => {
   if (p.startsWith('/pwa/')) return serveFile(res, path.join(ROOT, 'public'), p.slice(1));
   if (p === '/api/themes') return json(res, { active: theme.id, themes: listThemes(THEME_DIRS).filter((t) => !t.template).map(({ dir, ...t }) => ({ ...t, active: t.id === theme.id, hasOverlay: fs.existsSync(path.join(dir, 'index.html')) })) });
   if (p === '/api/theme' && req.method === 'POST') {
-    if (config.controlToken && req.headers['x-control-token'] !== String(config.controlToken)) return res.writeHead(401).end('Token host salah');
+    const remote = isRemoteHost(req.headers.host);
+    const explicit = Boolean(EXPLICIT_CONTROL_TOKEN && config.controlToken);
+    const accepted = remote ? tokenAccepted(req, url) : (!explicit || tokenEquals(requestToken(req, url).token));
+    if ((remote || explicit) && !accepted) return apiJson(res, 401, { error: 'Token host salah' });
     let body = '';
     req.on('data', (c) => { body += c; if (body.length > 4096) req.destroy(); });
     req.on('end', () => {
@@ -298,8 +406,81 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (p === '/api/health') {
-    res.setHeader('Cache-Control', 'no-store');
-    return json(res, { status: 'ok', app: 'gametikapp', theme: theme.id, live: manager.status.state });
+    const h = healthBody();
+    return apiJson(res, 200, { status: h.status, app: h.app, name: h.name, version: h.version, theme: h.theme, live: h.live });
+  }
+  if (p === '/api/diagnostics') {
+    let writable = false;
+    try { fs.mkdirSync(DATA, { recursive: true }); fs.accessSync(DATA, fs.constants.W_OK); writable = true; } catch {}
+    const ttsCache = path.join(DATA, 'tts-cache');
+    let cacheFiles = 0;
+    try { cacheFiles = fs.readdirSync(ttsCache).length; } catch {}
+    return apiJson(res, 200, {
+      ...healthBody(),
+      node: process.version,
+      platform: process.platform,
+      arch: process.arch,
+      memoryMb: Math.round(process.memoryUsage().rss / 1048576),
+      dataWritable: writable,
+      ttsCacheFiles: cacheFiles,
+      ttsReady: Boolean(tts),
+      themeCount: listThemes(THEME_DIRS).filter((t) => !t.template).length,
+      controlTokenSet: Boolean(remoteToken()),
+      onboardingDone: Boolean(config.onboardingDone),
+      demo: demo.running,
+      manager: manager.status,
+      warnings: [
+        ...(writable ? [] : ['Folder data tidak dapat ditulis']),
+        ...(theme ? [] : ['Theme belum dimuat']),
+      ],
+    });
+  }
+  if (p === '/api/remote') {
+    return apiJson(res, 200, {
+      ...remoteInfoFor(req),
+      remote: isRemoteHost(req.headers.host),
+      tokenLocked: Boolean(EXPLICIT_CONTROL_TOKEN && config.controlToken),
+      port: PORT,
+      lanSupported: LAN_CAPABLE,
+    });
+  }
+  if (p === '/api/onboarding' && req.method === 'POST') {
+    if (isRemoteHost(req.headers.host)) return apiJson(res, 403, { error: 'Pengaturan server hanya dapat diubah dari perangkat utama' });
+    saveConfig({ onboardingDone: true });
+    return apiJson(res, 200, { ok: true });
+  }
+  const remoteOnly = () => isRemoteHost(req.headers.host);
+  if (p === '/api/remote/token' && req.method === 'POST') {
+    if (remoteOnly()) return apiJson(res, 403, { error: 'Pengaturan server hanya dapat diubah dari perangkat utama' });
+    if (EXPLICIT_CONTROL_TOKEN && config.controlToken) return apiJson(res, 409, { error: 'Token ditetapkan lewat konfigurasi server' });
+    CONTROL_TOKEN = regenerateRemoteToken(DATA);
+    return apiJson(res, 200, remoteInfoFor(req));
+  }
+  if (p === '/api/remote/lan' && req.method === 'POST') {
+    if (remoteOnly()) return apiJson(res, 403, { error: 'Pengaturan server hanya dapat diubah dari perangkat utama' });
+    const body = (await readBody(req)) || {};
+    saveConfig({ allowLan: Boolean(body.enabled) });
+    return apiJson(res, 200, { ...remoteInfoFor(req), lanSupported: LAN_CAPABLE });
+  }
+  if (p === '/api/remote/tunnel' && req.method === 'POST') {
+    if (remoteOnly()) return apiJson(res, 403, { error: 'Pengaturan server hanya dapat diubah dari perangkat utama' });
+    const body = (await readBody(req)) || {};
+    try {
+      if (body.action === 'stop') tunnelHub.stop();
+      else if (body.action === 'start') await tunnelHub.start();
+      else return apiJson(res, 400, { error: 'Aksi tunnel tidak dikenal' });
+      return apiJson(res, 200, remoteInfoFor(req));
+    } catch (err) {
+      return apiJson(res, 502, { error: String(err?.message || err), ...remoteInfoFor(req) });
+    }
+  }
+  if (p === '/api/server/port' && req.method === 'POST') {
+    if (remoteOnly()) return apiJson(res, 403, { error: 'Pengaturan server hanya dapat diubah dari perangkat utama' });
+    const body = (await readBody(req)) || {};
+    const next = Number(body.port);
+    if (!Number.isInteger(next) || next < 1024 || next > 65535) return apiJson(res, 400, { error: 'Port harus 1024 sampai 65535' });
+    saveConfig({ port: next });
+    return apiJson(res, 200, { ok: true, port: next, restart: next !== PORT });
   }
   if (p === '/api/export.csv') {
     res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="top-${theme.id}-${new Date().toISOString().slice(0, 10)}.csv"` });
@@ -319,6 +500,9 @@ const server = http.createServer((req, res) => {
   // Three.js untuk theme 3D (scene.json "renderer": "3d"): /vendor/three/three.module.js, /vendor/three/addons/... (examples/jsm)
   if (p.startsWith('/vendor/three/addons/')) return serveFile(res, path.join(ROOT, 'node_modules', 'three', 'examples', 'jsm'), p.slice(21));
   if (p.startsWith('/vendor/three/')) return serveFile(res, path.join(ROOT, 'node_modules', 'three', 'build'), p.slice(14));
+  if (p.startsWith('/sdk/') || p.startsWith('/themes/') || p.startsWith('/vendor/') || p.startsWith('/tts/')) {
+    if (isRemoteHost(req.headers.host) && !tokenAccepted(req, url)) return res.writeHead(401).end('Token kontrol diperlukan');
+  }
   if (p === '/control' || p === '/control/' || p.startsWith('/control/')) return res.writeHead(302, { Location: '/panel' }).end();
   if (p.startsWith('/sdk/')) return serveFile(res, path.join(ROOT, 'public', 'sdk'), p.slice(5));
   if (p.startsWith('/themes/')) {
@@ -333,7 +517,15 @@ const json = (res, obj) => res.writeHead(200, { 'Content-Type': 'application/jso
 // ---------- WebSocket ----------
 const wss = new WebSocketServer({
   server, path: '/ws', maxPayload: 256 * 1024,
-  verifyClient: ({ origin, req }) => hostOk(req.headers.host) && sameOrigin(origin, req.headers.host),
+  verifyClient: ({ origin, req }) => {
+    if (!hostOk(req.headers.host)) return false;
+    if (!config.allowLan && !isLocalSocket(req.socket.remoteAddress)) return false;
+    const tunnel = hostName(req.headers.host) === TUNNEL_HOST;
+    if (!tunnel && !sameOrigin(origin, req.headers.host)) return false;
+    if (!isRemoteHost(req.headers.host)) return true;
+    const url = new URL(req.url, 'http://x');
+    return tokenAccepted(req, url);
+  },
 });
 // WebSocketServer ikut memancarkan error server HTTP; tanpa listener ini error listen melempar uncaught sebelum handler server berjalan.
 wss.on('error', () => {});
@@ -500,9 +692,11 @@ const CONTROL = {
   },
 };
 
-wss.on('connection', (ws) => {
+wss.on('connection', (ws, req) => {
   ws.role = null;
   ws.alive = true;
+  ws.remote = isRemoteHost(req?.headers?.host);
+  ws.tokenOk = tokenAccepted(req, new URL(req?.url || '/', 'http://x'));
   ws.budget = { at: Date.now(), n: 0 };
   ws.on('pong', () => { ws.alive = true; });
   ws.on('message', async (raw, isBinary) => {
@@ -515,7 +709,11 @@ wss.on('connection', (ws) => {
     if (!m || typeof m.type !== 'string') return;
     if (m.type === 'hello') {
       if (!['control', 'overlay'].includes(m.role)) return send(ws, { type: 'error', message: 'peran tidak valid' });
-      if (m.role === 'control' && !controlTokenOk(m)) { send(ws, { type: 'error', message: 'Token host salah atau belum diisi' }); return ws.close(1008, 'control token'); }
+      if (m.role === 'control') {
+        const needsToken = ws.remote || (EXPLICIT_CONTROL_TOKEN && Boolean(config.controlToken));
+        const ok = tokenEquals(m.token) || (ws.remote && ws.tokenOk);
+        if (needsToken && !ok) { send(ws, { type: 'error', message: 'Token host salah atau belum diisi' }); return ws.close(1008, 'control token'); }
+      }
       ws.role = m.role;
       return init(ws);
     }
@@ -564,16 +762,18 @@ server.on('error', (e) => {
   setImmediate(() => shutdown(1));
 });
 server.listen(PORT, HOSTS[0], () => {
-  console.log(`\n  TikTok Live Kit · theme: ${theme.name}`);
-  console.log(`  - Panel host: http://localhost:${PORT}/`);
+  console.log(`\n  Open Stream · theme: ${theme.name}`);
+  console.log(`  - Beranda: http://localhost:${PORT}/home`);
+  console.log(`  - Panel: http://localhost:${PORT}/panel`);
   console.log(`  - Overlay (layar game, ${theme.width}x${theme.height}): http://localhost:${PORT}/overlay\n`);
   if (config.autoConnect && (config.tiktokUsername || config.provider === 'tikfinity')) manager.connect(config.tiktokUsername, config.provider);
-  else if (config.autoConnect) console.log('  - Live TikTok: isi username di panel host (/) untuk mulai menerima komentar & gift.');
+  else if (config.autoConnect) console.log('  - Live TikTok: isi username di halaman Live untuk mulai menerima komentar & gift.');
 });
 
 async function shutdown(code = 0) {
   clearInterval(heartbeat);
   clearInterval(periodicTimer);
+  tunnelHub.stop();
   demo.stop();
   session.save();
   progression.flush();

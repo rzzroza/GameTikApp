@@ -14,7 +14,7 @@ export function normalizeServerUrl(input) {
 }
 
 export function serverTarget(url, token) {
-  return `${url}/games${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+  return `${url}/home${token ? `?token=${encodeURIComponent(token)}` : ''}`;
 }
 
 export function embeddedGamesUrl(base = 'http://127.0.0.1:3939') {

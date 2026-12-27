@@ -16,10 +16,12 @@ for (const id of IDS) {
       assert.ok(js.includes(hook), `${id} overlay missing ${hook}`);
     }
   });
-  test(`${id}: host panel exposes voice effect settings`, () => {
+  test(`${id}: host panel links to shared voice and display settings`, () => {
     const html = fs.readFileSync(path.join(ROOT, 'themes', id, 'host.html'), 'utf8');
-    assert.match(html, /id="voiceFx"/);
-    assert.match(html, /id="voiceSoftness"/);
+    const theme = JSON.parse(fs.readFileSync(path.join(ROOT, 'themes', id, 'theme.json'), 'utf8'));
+    assert.ok(theme.settings.some((s) => s.id === 'voiceFx'));
+    assert.ok(theme.settings.some((s) => s.id === 'voiceSoftness'));
+    assert.match(html, /href="\/settings"/);
   });
   test(`${id}: overlay has ?safe zones, canvas label, hidden-tab pause and capped DPR`, () => {
     const js = fs.readFileSync(path.join(ROOT, 'themes', id, 'overlay.js'), 'utf8');

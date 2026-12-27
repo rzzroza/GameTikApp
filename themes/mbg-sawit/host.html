@@ -4,35 +4,51 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#141312">
-<title>MBG vs SAWIT · Panel Host</title>
+<title>MBG vs SAWIT · Panel</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/pwa/app.css">
-<style>
-  .brand h1 { font-size: clamp(26px, 5.5vw, 34px); }
-</style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="GameTikApp">
+<meta name="apple-mobile-web-app-title" content="Open Stream">
 <link rel="icon" type="image/png" sizes="192x192" href="/pwa/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/pwa/icons/icon-192.png">
+<style>
+  .panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 18px 0 12px; }
+  .panel-head h1 { font-size: clamp(22px, 4.5vw, 30px); }
+  .panel-head p { margin: 4px 0 0; color: var(--ink-soft); font-size: 13px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .tab { min-height: 40px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--ink-soft); font: 600 13px var(--font); cursor: pointer; }
+  .tab[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: transparent; }
+  .panel-body { display: grid; gap: 14px; margin-top: 14px; }
+  .panel-body section[hidden] { display: none; }
+  .cols { display: grid; gap: 14px; }
+  @media (min-width: 760px) { .panel-cols { grid-template-columns: 1fr 1fr; align-items: start; } }
+</style>
 </head>
 <body>
 <div class="wrap">
-  <header class="topbar">
-    <div class="brand">
+  <header class="panel-head">
+    <div>
       <h1>MBG <span>vs</span> SAWIT</h1>
-      <p>Panel host TikTok LIVE</p>
+      <p>Panel host · game jalan sendiri tanpa ronde</p>
     </div>
     <div class="row" style="align-items:center">
-      <a class="btn" href="/games">Pilih game</a>
       <div class="conn"><span class="dot" id="dot" aria-hidden="true"></span><span id="live">Belum tersambung</span></div>
+      <a class="btn small" href="/settings" target="_top">Setelan</a>
+      <a class="btn small dark" href="/overlay" target="_blank" rel="noopener">Overlay</a>
     </div>
-    <div class="row" data-app-tools style="align-items:center;flex-basis:100%"></div>
   </header>
 
-  <main>
-    <div class="col">
+  <div class="tabs" role="tablist" aria-label="Bagian panel">
+    <button class="tab" type="button" role="tab" data-tab="ringkasan" aria-selected="true">Ringkasan</button>
+    <button class="tab" type="button" role="tab" data-tab="kontrol" aria-selected="false">Kontrol</button>
+    <button class="tab" type="button" role="tab" data-tab="gift" aria-selected="false">Gift custom</button>
+    <button class="tab" type="button" role="tab" data-tab="aktivitas" aria-selected="false">Aktivitas</button>
+  </div>
+
+  <main class="panel-body">
+    <div data-panel="ringkasan" class="cols panel-cols">
       <section aria-labelledby="statusTitle">
         <h2 id="statusTitle">Warung berjalan</h2>
         <div class="scores">
@@ -58,12 +74,25 @@
           <div class="stat"><b id="statGifts">0</b><span>Gift</span></div>
         </div>
       </section>
-
       <section aria-labelledby="feedTitle">
         <h2 id="feedTitle">Umpan warung</h2>
         <div class="feed" id="feed"><div class="empty">Belum ada kejadian</div></div>
       </section>
+    </div>
 
+    <div data-panel="kontrol" hidden>
+      <section aria-labelledby="controlTitle">
+        <h2 id="controlTitle">Kontrol game</h2>
+        <p class="note" style="margin-top:0">Game berjalan terus tanpa ronde dan tanpa pemenang. Jeda hanya menghentikan pemrosesan komentar dan gift sementara.</p>
+        <div class="row" style="margin-top:14px">
+          <button class="btn dark" id="pause" type="button">Jeda</button>
+          <a class="btn" id="overlayLink" href="/overlay" target="_blank" rel="noopener">Buka overlay</a>
+        </div>
+        <p class="note" id="hint">Koneksi TikTok diatur di halaman Live. Pengaturan suara dan overlay diatur di halaman Setelan.</p>
+      </section>
+    </div>
+
+    <div data-panel="gift" hidden>
       <section aria-labelledby="giftTitle">
         <h2 id="giftTitle">Gift custom</h2>
         <p class="note" style="margin-top:0">Tambah, ubah, atau hapus gift. Isi nama dan ID gift TikTok, lalu pilih aksi dan jumlahnya. Perubahan langsung tersimpan di server.</p>
@@ -73,148 +102,28 @@
           <button class="btn primary" id="saveGifts" type="button">Simpan gift</button>
         </div>
       </section>
+    </div>
 
-      <section aria-labelledby="controlTitle">
-        <h2 id="controlTitle">Kontrol dan tes</h2>
-        <div class="row">
-          <button class="btn dark" id="pause" type="button">Jeda</button>
-          <a class="btn" id="overlayLink" href="/overlay" target="_blank" rel="noopener">Buka overlay</a>
-        </div>
-        <div class="row" style="margin-top:8px">
-          <button class="btn" data-test="chat" type="button">Tes komentar</button>
-          <button class="btn" data-test="mbg" type="button">Tes MBG</button>
-          <button class="btn" data-test="sawit" type="button">Tes SAWIT</button>
-          <button class="btn" data-test="gift" type="button">Tes Rose</button>
-        </div>
-        <p class="note" id="hint">Tes masuk lewat jalur yang sama dengan penonton asli.</p>
-      </section>
-
+    <div data-panel="aktivitas" hidden>
       <section aria-labelledby="logTitle">
         <h2 id="logTitle">Aktivitas</h2>
         <div class="log" id="log" role="log" aria-live="polite"></div>
       </section>
     </div>
-
-    <div class="col">
-      <section aria-labelledby="connectTitle">
-        <h2 id="connectTitle">Koneksi TikTok LIVE</h2>
-        <form class="row" id="connectForm">
-          <div class="field">
-            <label for="username">Username TikTok</label>
-            <input id="username" placeholder="tanpa @" autocomplete="off" spellcheck="false">
-          </div>
-          <button class="btn primary" id="connect" type="submit">Sambung</button>
-          <button class="btn" id="disconnect" type="button">Putus</button>
-        </form>
-        <p class="note">Konektor langsung tanpa key. Username disimpan server dan disambung ulang otomatis.</p>
-      </section>
-
-      <section aria-labelledby="voiceTitle">
-        <h2 id="voiceTitle">Suara host</h2>
-        <div class="setting-grid">
-          <label class="check"><input type="checkbox" id="voiceEnabled" data-live-set="voiceEnabled" checked> Suara host aktif</label>
-          <div class="field">
-            <label for="gameHostVoice">Suara Host Game</label>
-            <select id="gameHostVoice" data-live-set="gameHostVoice">
-              <option value="male">Laki-laki (Ardi)</option>
-              <option value="female">Perempuan (Gadis)</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="commentHostVoice">Suara Host Komentar dan Gift</label>
-            <select id="commentHostVoice" data-live-set="commentHostVoice">
-              <option value="female">Perempuan (Gadis)</option>
-              <option value="male">Laki-laki (Ardi)</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="hostCommentEvery">Jeda baca komentar (detik)</label>
-            <input id="hostCommentEvery" data-live-set="hostCommentEvery" type="range" min="5" max="60" step="5" value="15">
-            <output id="hostCommentEveryOut" for="hostCommentEvery">15 detik</output>
-          </div>
-          <label class="check"><input type="checkbox" id="hostComment" data-live-set="hostComment" checked> Host membaca komentar penonton</label>
-          <label class="check"><input type="checkbox" id="hostAntiCollision" data-live-set="hostAntiCollision" checked> Anti-bentrok: komentar dilewati saat suara game atau gift sedang berbunyi</label>
-          <label class="check"><input type="checkbox" id="gameVoice" data-live-set="gameVoice" checked> Suara pengumuman game dan gift</label>
-          <div class="field">
-            <label for="voiceVolume">Volume suara</label>
-            <input id="voiceVolume" data-live-set="voiceVolume" type="range" min="0" max="100" step="5" value="90">
-            <output id="voiceVolumeOut" for="voiceVolume">90%</output>
-          </div>
-          <div class="field">
-            <label for="voiceSoftness">Kelembutan suara host</label>
-            <input id="voiceSoftness" data-live-set="voiceSoftness" type="range" min="0" max="100" step="5" value="70">
-            <output id="voiceSoftnessOut" for="voiceSoftness">70%</output>
-          </div>
-          <div class="field">
-            <label for="fpsTarget">Batas FPS overlay 3D</label>
-            <select id="fpsTarget" data-live-set="fpsTarget">
-              <option value="30">30 FPS (hemat)</option>
-              <option value="60" selected>60 FPS (seimbang)</option>
-              <option value="90">90 FPS (halus)</option>
-              <option value="120">120 FPS (maksimal)</option>
-            </select>
-          </div>
-          <label class="check"><input type="checkbox" id="voiceFx" data-live-set="voiceFx" checked> Efek suara host lembut dan hangat</label>
-          <div class="row">
-            <button class="btn" type="button" data-voice-test="game">Tes Host Game</button>
-            <button class="btn" type="button" data-voice-test="comment">Tes Host Komentar</button>
-            <button class="btn" type="button" data-voice-test="gift">Tes ucapan gift</button>
-          </div>
-        </div>
-        <p class="note">Perubahan langsung tersimpan di server. Anti-bentrok mencegah komentar menimpa pengumuman game, gift, atau komentar sebelumnya supaya suara tidak bertumpuk.</p>
-      </section>
-    </div>
   </main>
 </div>
-<footer>Game berjalan terus tanpa ronde dan tanpa pemenang: setiap komentar memberi satu menu MBG atau satu sawit acak.</footer>
-
-<script src="/sdk/host-stats.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const ACTION_LABEL = { portion: 'Tambah porsi/item', double: 'Dobel', special: 'Spesial', sabotage: 'Sabotase lawan' };
 const TAG = { join: 'Pindah', role: 'Peran', gift: 'Gift', sabotage: 'Sabotase', info: 'Info' };
-let ws, game = null, liveState = null, settings = {};
-let giftsDraft = [];
-let connectedOnce = false;
-let feedKey = '';
+let ws, game = null, liveState = null, giftsDraft = [], feedKey = '', giftsEdited = false;
 
-function renderSettings(values, keepFocus = false) {
-  settings = { ...values };
-  renderOutputs();
-  if (keepFocus && document.activeElement?.dataset?.liveSet) return;
-  document.querySelectorAll('[data-live-set]').forEach((el) => {
-    const key = el.dataset.liveSet;
-    if (!(key in settings)) return;
-    if (el.type === 'checkbox') el.checked = Boolean(settings[key]);
-    else el.value = settings[key];
+document.querySelectorAll('[data-tab]').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    const name = tab.dataset.tab;
+    document.querySelectorAll('[data-tab]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
+    document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== name; });
   });
-}
-function renderOutputs() {
-  if ($('hostCommentEveryOut')) $('hostCommentEveryOut').textContent = `${settings.hostCommentEvery ?? 15} detik`;
-  if ($('voiceVolumeOut')) $('voiceVolumeOut').textContent = `${settings.voiceVolume ?? 90}%`;
-  if ($('voiceSoftnessOut')) $('voiceSoftnessOut').textContent = `${settings.voiceSoftness ?? 70}%`;
-}
-let liveSettingsTimer;
-function queueLiveSetting(el) {
-  const key = el.dataset.liveSet;
-  const value = el.type === 'checkbox' ? el.checked : el.type === 'range' ? Number(el.value) : el.value;
-  settings[key] = value;
-  renderOutputs();
-  clearTimeout(liveSettingsTimer);
-  liveSettingsTimer = setTimeout(() => send({ type: 'saveSettings', values: { [key]: value } }), 150);
-}
-document.querySelectorAll('[data-live-set]').forEach((el) => {
-  el.addEventListener(el.type === 'range' ? 'input' : 'change', () => queueLiveSetting(el));
-});
-document.querySelectorAll('[data-voice-test]').forEach((b) => {
-  b.onclick = () => {
-    const mode = b.dataset.voiceTest;
-    const text = mode === 'comment' ? 'Coba baca komentar: warung MBG ramai banget ya'
-      : mode === 'gift' ? 'Terima kasih Siti sudah kirim Rose!'
-      : 'Warung MBG dapat tiga porsi, Warung SAWIT dapat sepuluh kilo!';
-    send({ type: 'testVoice', text, about: mode === 'comment' ? 'chat' : mode === 'gift' ? 'gift' : 'game' });
-    log(`Tes suara: ${b.textContent}`);
-  };
 });
 
 function log(text) {
@@ -225,9 +134,9 @@ function log(text) {
   while (el.children.length > 30) el.lastChild.remove();
 }
 
-const hostToken = new URLSearchParams(location.search).get('token') || (() => { try { return localStorage.getItem('liveHostToken') || ''; } catch { return ''; } })();
+const hostToken = new URLSearchParams(location.search).get('token') || (() => { try { return localStorage.getItem('os_control_token') || localStorage.getItem('liveHostToken') || ''; } catch { return ''; } })();
 try { if (hostToken) localStorage.setItem('liveHostToken', hostToken); } catch {}
-if (hostToken) document.querySelector('a[href="/games"]')?.setAttribute('href', `/games?token=${encodeURIComponent(hostToken)}`);
+
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
   ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', role: 'control', token: hostToken }));
@@ -236,29 +145,21 @@ function connect() {
     let msg; try { msg = JSON.parse(m.data); } catch { return; }
     if (msg.type === 'init') {
       liveState = msg.state; game = msg.game;
-      renderSettings(msg.settings || {});
-      if (!msg.config?.tiktokUsername) $('username').focus();
-      else $('username').value = msg.config.tiktokUsername;
-      log(`Terhubung ke server. Theme: ${msg.theme?.name || '-'}`);
+      log(`Terhubung ke server. Game: ${msg.theme?.name || '-'}`);
       giftsDraft = (game?.gifts || []).map((g) => ({ ...g }));
+      giftsEdited = false;
       renderGifts();
-      if (!connectedOnce) connectedOnce = true;
       render();
     } else if (msg.type === 'game') {
       game = msg.state;
-      if (game && !giftsDirty()) { giftsDraft = (game.gifts || []).map((g) => ({ ...g })); renderGifts(); }
+      if (game && !giftsEdited) { giftsDraft = (game.gifts || []).map((g) => ({ ...g })); renderGifts(); }
       render();
     } else if (msg.type === 'state') {
       liveState = msg;
       renderLive();
-    } else if (msg.type === 'settings') {
-      renderSettings(msg.values || {});
     } else if (msg.type === 'error') log(`Gagal: ${msg.message}`);
   };
 }
-
-let giftsEdited = false;
-function giftsDirty() { return giftsEdited; }
 
 function renderLive() {
   const live = liveState?.live || {};
@@ -280,14 +181,14 @@ function renderGifts() {
   giftsDraft.forEach((g, i) => {
     const row = document.createElement('div');
     row.className = 'gift-row';
-    const name = document.createElement('input'); name.placeholder = 'Nama gift'; name.value = g.name || ''; name.dataset.k = 'name';
-    const id = document.createElement('input'); id.placeholder = 'ID gift'; id.value = g.id || ''; id.dataset.k = 'id';
-    const action = document.createElement('select'); action.dataset.k = 'action';
+    const name = document.createElement('input'); name.placeholder = 'Nama gift'; name.value = g.name || ''; name.dataset.k = 'name'; name.setAttribute('aria-label', 'Nama gift');
+    const id = document.createElement('input'); id.placeholder = 'ID gift'; id.value = g.id || ''; id.dataset.k = 'id'; id.setAttribute('aria-label', 'ID gift');
+    const action = document.createElement('select'); action.dataset.k = 'action'; action.setAttribute('aria-label', 'Aksi');
     for (const [k, label] of Object.entries(ACTION_LABEL)) {
       const o = document.createElement('option'); o.value = k; o.textContent = label; action.append(o);
     }
     action.value = ACTION_LABEL[g.action] ? g.action : 'portion';
-    const amount = document.createElement('input'); amount.type = 'number'; amount.min = '1'; amount.max = '100'; amount.value = String(g.amount || 1); amount.dataset.k = 'amount';
+    const amount = document.createElement('input'); amount.type = 'number'; amount.min = '1'; amount.max = '100'; amount.value = String(g.amount || 1); amount.dataset.k = 'amount'; amount.setAttribute('aria-label', 'Jumlah');
     const del = document.createElement('button'); del.type = 'button'; del.className = 'btn del'; del.textContent = 'Hapus';
     const update = () => {
       const prev = giftsDraft[i] || {};
@@ -311,7 +212,7 @@ function renderGifts() {
 function render() {
   renderLive();
   if (!game) {
-    $('hint').textContent = 'Game MBG vs SAWIT belum aktif. Pilih game ini di halaman Pilih game.';
+    $('hint').textContent = 'Game MBG vs SAWIT belum aktif. Pilih game ini di halaman Game.';
     return;
   }
   const mbg = game.stalls?.mbg || { items: 0, menus: {} };
@@ -352,14 +253,6 @@ function renderFeed() {
 }
 
 const send = (m) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
-$('connectForm').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const username = $('username').value.trim().replace(/^@/, '');
-  if (!username) { log('Isi username TikTok dulu.'); $('username').focus(); return; }
-  send({ type: 'connect', username, provider: 'connector' });
-  log(`Menyambung ke @${username}…`);
-});
-$('disconnect').onclick = () => { send({ type: 'disconnect' }); log('Koneksi TikTok diputus.'); };
 $('pause').onclick = () => {
   const action = game?.paused ? 'resume' : 'pause';
   send({ type: 'gameControl', action });
@@ -384,16 +277,8 @@ $('saveGifts').onclick = () => {
   giftsEdited = false;
   log(`Gift custom disimpan (${clean.length}).`);
 };
-document.querySelectorAll('[data-test]').forEach((b) => {
-  b.onclick = () => {
-    const kind = b.dataset.test;
-    send({ type: 'gameTest', kind, ...(kind === 'gift' ? { giftId: '5655', giftName: 'Rose' } : {}) });
-    log(`Tes: ${b.textContent}`);
-  };
-});
 connect();
 </script>
 <script src="/pwa/pwa.js"></script>
-<script type="module" src="/pwa/app-update.js"></script>
 </body>
 </html>

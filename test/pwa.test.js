@@ -10,7 +10,8 @@ const PWA = path.join(ROOT, 'public/pwa');
 test('pwa: manifest lists name, start url, standalone display, and 192/512 icons', () => {
   const m = JSON.parse(fs.readFileSync(path.join(PWA, 'manifest.webmanifest'), 'utf8'));
   assert.ok(m.name);
-  assert.equal(m.start_url, '/games');
+  assert.equal(m.start_url, '/home');
+  assert.equal(m.name, 'Open Stream');
   assert.equal(m.display, 'standalone');
   assert.equal(m.lang, 'id');
   const sizes = m.icons.map((i) => i.sizes);
@@ -31,7 +32,8 @@ test('pwa: icons are real PNG files with the declared dimensions', () => {
 
 test('pwa: service worker caches only static shell and skips live routes', () => {
   const sw = fs.readFileSync(path.join(PWA, 'sw.js'), 'utf8');
-  assert.match(sw, /\/games/);
+  assert.match(sw, /\/home/);
+  assert.match(sw, /\/pwa\/app\.js/);
   assert.match(sw, /\/pwa\//);
   for (const skip of ['/api/', '/ws', '/tts/', '/overlay', '/themes/']) assert.ok(sw.includes(skip), `sw must skip ${skip}`);
   assert.match(sw, /method !== 'GET'|method === 'GET'/);
@@ -45,7 +47,7 @@ test('pwa: install button appears when the browser allows it and stays off the o
 });
 
 test('pwa: pages declare manifest, theme color, and register the service worker', () => {
-  for (const f of ['public/games.html', 'themes/meme-battle/host.html', 'themes/mbg-sawit/host.html']) {
+  for (const f of ['public/app.html', 'themes/meme-battle/host.html', 'themes/mbg-sawit/host.html']) {
     const html = fs.readFileSync(path.join(ROOT, f), 'utf8');
     assert.match(html, /rel="manifest" href="\/manifest\.webmanifest"/, f);
     assert.match(html, /name="theme-color"/, f);

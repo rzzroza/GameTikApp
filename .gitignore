@@ -9,6 +9,8 @@ data/
 # generated embedded Node runtime for the mobile app
 mobile/www/nodejs/
 dist/
+.codegraph/
+mobile/android/keystore/release.keystore
 
 # local-only planning notes and editor settings
 .superpowers/

@@ -95,21 +95,36 @@ test('server: autopilot meme-battle via WebSocket, host panel at /panel, overlay
 
     const root = await fetch(`http://127.0.0.1:${port}/`, { redirect: 'manual' });
     assert.equal(root.status, 302);
-    assert.equal(root.headers.get('location'), '/games');
+    assert.equal(root.headers.get('location'), '/home');
+    for (const page of ['/home', '/games', '/panel', '/live', '/server', '/settings', '/help', '/privacy']) {
+      const res = await fetch(`http://127.0.0.1:${port}${page}`);
+      assert.equal(res.status, 200, `${page} should be served by the app shell`);
+      const body = await res.text();
+      assert.match(body, /data-view=/, `${page} should load the app shell`);
+    }
     const games = await fetch(`http://127.0.0.1:${port}/games`);
-    assert.equal(games.status, 200);
-    assert.match(await games.text(), /PILIH/);
+    assert.match(await games.text(), /Pilih game/i);
     const ownFiles = await (await fetch(`http://127.0.0.1:${port}/api/theme-files?dir=music&theme=meme-battle`)).json();
     assert.ok(ownFiles.files.includes('lagu-meme-battle.mp3'), 'theme-files lists the requested theme assets');
     const activeFiles = await (await fetch(`http://127.0.0.1:${port}/api/theme-files?dir=music`)).json();
     assert.ok(activeFiles.files.includes('lagu-meme-battle.mp3'));
     const themes = await (await fetch(`http://127.0.0.1:${port}/api/themes`)).json();
     assert.ok(themes.themes.some((t) => t.id === 'meme-battle' && t.active));
-    const host = await fetch(`http://127.0.0.1:${port}/panel`);
+    const host = await fetch(`http://127.0.0.1:${port}/panel?embed=1`);
     assert.equal(host.status, 200);
     const html = await host.text();
     assert.match(html, /Vote Kebiasaan/i);
     assert.match(html, /lang="id"/);
+    const appHealth = await (await fetch(`http://127.0.0.1:${port}/api/health`)).json();
+    assert.equal(appHealth.app, 'openstream');
+    assert.equal(appHealth.name, 'Open Stream');
+    const diag = await (await fetch(`http://127.0.0.1:${port}/api/diagnostics`)).json();
+    assert.equal(diag.dataWritable, true);
+    assert.equal(diag.controlTokenSet, true);
+    const remote = await (await fetch(`http://127.0.0.1:${port}/api/remote`)).json();
+    assert.equal(remote.remote, false);
+    assert.ok(remote.token);
+    assert.equal(remote.tunnel.running, false);
     const ctrl = await fetch(`http://127.0.0.1:${port}/control/`, { redirect: 'manual' });
     assert.ok([301, 302, 303, 307, 308].includes(ctrl.status));
     assert.equal(ctrl.headers.get('location'), '/panel');
@@ -122,6 +137,7 @@ test('server: autopilot meme-battle via WebSocket, host panel at /panel, overlay
     assert.equal(unknown.status, 404);
     const back = await fetch(`http://127.0.0.1:${port}/api/theme`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'meme-battle' }) });
     assert.equal(back.status, 200);
+
 
     overlay.ws.close(); overlay2.ws.close(); control.ws.close();
   } finally {

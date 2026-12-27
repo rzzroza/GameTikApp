@@ -285,7 +285,8 @@ test('theme UI is Indonesian, emoji-free, uses local Three.js and keeps overlay 
   assert.ok(fps && fps.type === 'select');
   for (const v of ['30', '90', '120']) assert.ok(fps.options.some((o) => o.value === v), `fps option ${v} missing`);
   const host = fs.readFileSync(path.join(THEME, 'host.html'), 'utf8');
-  assert.match(host, /data-live-set="fpsTarget"/);
+  assert.match(host, /href="\/settings"/);
+  assert.ok(!/data-live-set=/.test(host), 'host panel no longer duplicates shared live settings');
   const overlay = fs.readFileSync(path.join(THEME, 'overlay.js'), 'utf8');
   assert.match(overlay, /values\.fpsTarget/);
   assert.match(overlay, /1000 \/ targetFps/);

@@ -9,16 +9,13 @@ try {
   if (err?.code !== 'MODULE_NOT_FOUND') console.error('[bridge]', err);
 }
 
-const port = Number(process.env.PORT || 3939);
-const host = process.env.HOST || '127.0.0.1';
 const appData = bridge?.app?.datadir?.();
 if (appData) process.env.KIT_DATA_DIR = process.env.KIT_DATA_DIR || path.join(appData, 'data');
-process.env.HOST = host;
-process.env.PORT = String(port);
 
 if (bridge?.app?.on) bridge.app.on('pause', (lock) => lock?.release?.());
 
-const baseUrl = `http://${host}:${port}`;
+let baseUrl = '';
+let serverPort = Number(process.env.PORT || 3939);
 let serverReady = false;
 let lastError = '';
 
@@ -31,18 +28,20 @@ function post(event, payload) {
 }
 
 bridge?.channel?.on?.('ping', () => {
-  if (serverReady) post('server-ready', { url: baseUrl });
+  if (serverReady) post('server-ready', { url: baseUrl, port: serverPort });
   else if (lastError) post('server-error', { message: lastError });
 });
 
 async function boot() {
   try {
     const mod = await import('./src/server.js');
+    if (mod.PORT) serverPort = Number(mod.PORT);
+    baseUrl = `http://127.0.0.1:${serverPort}`;
     const ok = await Promise.race([
       mod.ready,
       new Promise((resolve) => setTimeout(() => resolve(false), 15000)),
     ]);
-    if (!ok) throw new Error(`Server lokal tidak dapat berjalan di port ${port}`);
+    if (!ok) throw new Error(`Server lokal tidak dapat berjalan di port ${serverPort}`);
   } catch (err) {
     lastError = String(err?.message || err);
     console.error('[server]', err);
@@ -52,7 +51,7 @@ async function boot() {
   }
   serverReady = true;
   lastError = '';
-  post('server-ready', { url: baseUrl });
+  post('server-ready', { url: baseUrl, port: serverPort });
 }
 
 boot();

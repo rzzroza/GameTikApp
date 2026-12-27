@@ -63,38 +63,69 @@ jobs:
         run: node tools/prepare-mobile-node.mjs
       - name: Sinkronkan Capacitor Android
         run: npx cap sync android
+      - name: Siapkan keystore release
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            mkdir -p mobile/android/keystore
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > mobile/android/keystore/release.keystore
+          fi
       - name: Build APK release
         env:
           APP_VERSION_CODE: ${{ github.run_number }}
           APP_VERSION_NAME: 2.0.0-build.${{ github.run_number }}
           APP_REPO: ${{ github.repository }}
+          ANDROID_KEYSTORE_PATH: keystore/release.keystore
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           cd mobile/android
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
-      - name: Siapkan APK
+      - name: Siapkan APK per ABI
         run: |
+          VER="2.0.0-build.${GITHUB_RUN_NUMBER}"
           mkdir -p dist
-          cp mobile/android/app/build/outputs/apk/release/app-release.apk \
-            "dist/gametikapp-2.0.0-build.${GITHUB_RUN_NUMBER}.apk"
+          universal=""
+          for apk in mobile/android/app/build/outputs/apk/release/*.apk; do
+            [ -f "$apk" ] || continue
+            name="$(basename "$apk")"
+            case "$name" in
+              *arm64-v8a*.apk)
+                cp "$apk" "dist/openstream-${VER}-arm64-v8a.apk"
+                ;;
+              *armeabi-v7a*.apk)
+                cp "$apk" "dist/openstream-${VER}-armeabi-v7a.apk"
+                ;;
+              *)
+                if [ -z "$universal" ]; then universal="$apk"; fi
+                ;;
+            esac
+          done
+          if [ -n "$universal" ]; then cp "$universal" "dist/openstream-${VER}.apk"; fi
+          ls -lh dist
+          test -f "dist/openstream-${VER}-arm64-v8a.apk"
+          test -f "dist/openstream-${VER}-armeabi-v7a.apk"
       - name: Unggah artifact
         uses: actions/upload-artifact@v4
         with:
           name: android-apk-build-${{ github.run_number }}
-          path: dist/gametikapp-2.0.0-build.${{ github.run_number }}.apk
+          path: dist/*.apk
       - name: Buat GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v2.0.0-build.${GITHUB_RUN_NUMBER}"
-          APK="dist/gametikapp-2.0.0-build.${GITHUB_RUN_NUMBER}.apk"
+          VER="2.0.0-build.${GITHUB_RUN_NUMBER}"
+          TAG="v${VER}"
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" "$APK" \
-              --title "GameTikApp ${TAG}" \
-              --notes "Build otomatis dari commit ${GITHUB_SHA} oleh GitHub Actions." \
+            gh release create "$TAG" dist/*.apk \
+              --title "Open Stream ${TAG}" \
+              --notes "Build otomatis dari commit ${GITHUB_SHA} oleh GitHub Actions. Unduh APK sesuai ABI perangkat (arm64-v8a atau armeabi-v7a); APK tanpa akhiran ABI adalah build universal." \
               --latest
           else
-            gh release upload "$TAG" "$APK" --clobber
+            gh release upload "$TAG" dist/*.apk --clobber
           fi
 
   ios:
@@ -129,9 +160,9 @@ jobs:
             build
           mkdir -p Payload
           cp -R build/Release-iphoneos/App.app Payload/App.app
-          ditto -c -k --sequesterRsrc --keepParent Payload ../gametikapp-unsigned.ipa
+          ditto -c -k --sequesterRsrc --keepParent Payload ../openstream-unsigned.ipa
       - name: Unggah artifact IPA
         uses: actions/upload-artifact@v4
         with:
           name: ios-ipa-build-${{ github.run_number }}
-          path: mobile/ios/gametikapp-unsigned.ipa
+          path: mobile/ios/openstream-unsigned.ipa

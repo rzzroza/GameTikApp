@@ -291,7 +291,8 @@ export function createAiHost({ config = {}, getSettings = () => ({}), fetchImpl 
     const item = normalize(ev);
     if (!item) return false;
     if (busy || timer) {
-      pending = item;
+      // Komentar biasa tidak boleh menimpa gift besar yang sedang menunggu.
+      if (item.big || !urgent) pending = item;
       if (item.big) {
         urgent = true;
         clearTimeout(timer);

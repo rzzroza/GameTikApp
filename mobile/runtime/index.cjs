@@ -37,11 +37,13 @@ async function boot() {
     const mod = await import('./src/server.js');
     if (mod.PORT) serverPort = Number(mod.PORT);
     baseUrl = `http://127.0.0.1:${serverPort}`;
+    // HP lambat butuh waktu lebih dari 15 detik untuk memuat server + aset tema.
+    // Jangan bunuh proses saat batas habis; tetap tunggu, launcher punya batasnya sendiri.
     const ok = await Promise.race([
       mod.ready,
-      new Promise((resolve) => setTimeout(() => resolve(false), 15000)),
+      new Promise((resolve) => setTimeout(() => resolve(null), 45000)),
     ]);
-    if (!ok) throw new Error(`Server lokal tidak dapat berjalan di port ${serverPort}`);
+    if (ok === false) throw new Error(`Server lokal tidak dapat berjalan di port ${serverPort}`);
   } catch (err) {
     lastError = String(err?.message || err);
     console.error('[server]', err);

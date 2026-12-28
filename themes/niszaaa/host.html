@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0F0F10">
+<title>Niszaaa · Panel Host</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/pwa/app.css">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Open Stream">
+<link rel="icon" type="image/png" sizes="192x192" href="/pwa/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/pwa/icons/icon-192.png">
+<style>
+  body.embed { background: var(--bg); }
+  .ai-card { background: var(--surface-2); border-radius: 14px; padding: 14px; display: grid; gap: 8px; }
+  .ai-card b { font-size: 1.25rem; font-weight: 600; }
+  .ai-card .meta { color: var(--ink-soft); font-size: .875rem; overflow-wrap: anywhere; }
+  .field { display: grid; gap: 6px; margin-bottom: 12px; }
+  .field label { font-size: .8125rem; font-weight: 500; color: var(--ink-soft); }
+  .field input { width: 100%; min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); padding: 10px 12px; font: inherit; font-size: 1rem; }
+  .field .hint { color: var(--ink-muted); font-size: .75rem; }
+  .test-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .test-row input { flex: 1; min-width: 160px; min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); padding: 10px 12px; font: inherit; font-size: 1rem; }
+</style>
+</head>
+<body>
+<script>if (window.self !== window.top || new URLSearchParams(location.search).has('embed')) document.body.classList.add('embed');</script>
+<div class="wrap">
+  <header class="panel-head">
+    <div>
+      <h1>NISZAAA</h1>
+      <p>Panel host · host AI ruang kelas</p>
+    </div>
+    <div class="row" style="align-items:center">
+      <div class="conn"><span class="dot" id="dot" aria-hidden="true"></span><span id="live">Belum tersambung</span></div>
+      <a class="btn small" href="/settings" target="_top">Setelan</a>
+      <a class="btn small dark" href="/overlay" target="_blank" rel="noopener">Overlay</a>
+    </div>
+  </header>
+
+  <div class="tabs" role="group" aria-label="Bagian panel">
+    <button class="tab" type="button" aria-pressed="true" data-tab="ringkasan">Ringkasan</button>
+    <button class="tab" type="button" aria-pressed="false" data-tab="kontrol">Kontrol</button>
+    <button class="tab" type="button" aria-pressed="false" data-tab="aktivitas">Aktivitas</button>
+  </div>
+
+  <main class="panel-body">
+    <div data-panel="ringkasan" class="cols panel-cols">
+      <section aria-labelledby="statusTitle">
+        <h2 id="statusTitle">Status otak AI</h2>
+        <div class="ai-card">
+          <b id="aiStatus">AI siap</b>
+          <div class="meta" id="aiError">Menunggu koneksi ke server.</div>
+        </div>
+        <div class="stats" style="margin-top:12px">
+          <div class="stat"><b id="statChats">0</b><span>Komentar</span></div>
+          <div class="stat"><b id="statReplies">0</b><span>Balasan</span></div>
+        </div>
+        <h2 style="margin-top:18px">Balasan terakhir</h2>
+        <div class="ai-card"><div id="lastReply">Belum ada balasan.</div><div class="meta" id="lastReplyMeta"></div></div>
+      </section>
+      <section aria-labelledby="feedTitle">
+        <h2 id="feedTitle">Umpan komentar dan balasan</h2>
+        <div class="feed" id="feed"><div class="empty">Belum ada kejadian</div></div>
+      </section>
+    </div>
+
+    <div data-panel="kontrol" hidden>
+      <section aria-labelledby="controlTitle">
+        <h2 id="controlTitle">Kontrol AI</h2>
+        <p class="note" style="margin-top:0">API key disimpan di server dan tidak pernah ditampilkan lagi. Kosongkan isian key jika tidak ingin mengganti.</p>
+        <div class="field">
+          <label for="aiKeyInput">API key DeepSeek</label>
+          <input type="password" id="aiKeyInput" autocomplete="off" placeholder="Belum diisi">
+          <span class="hint">Tersimpan aman di server. Isi hanya jika ingin mengganti.</span>
+        </div>
+        <div class="field">
+          <label for="aiBaseUrlInput">Alamat API</label>
+          <input type="text" id="aiBaseUrlInput" placeholder="https://api.deepseek.com">
+        </div>
+        <div class="field">
+          <label for="aiModelInput">Model AI</label>
+          <input type="text" id="aiModelInput" placeholder="deepseek-chat">
+        </div>
+        <div class="field">
+          <label for="aiCooldownInput">Jeda setelah balasan (ms)</label>
+          <input type="number" id="aiCooldownInput" min="1000" max="10000" step="500">
+        </div>
+        <div class="row">
+          <button class="btn primary" id="saveAi" type="button">Simpan</button>
+          <a class="btn" href="/overlay" target="_blank" rel="noopener">Buka overlay</a>
+        </div>
+        <h2 style="margin-top:20px">Tes AI</h2>
+        <div class="test-row">
+          <input type="text" id="aiTestText" placeholder="Tulis komentar untuk diuji" aria-label="Komentar uji">
+          <button class="btn dark" id="aiTest" type="button">Tes AI</button>
+        </div>
+        <p class="note" id="testNote">Balasan tes dikirim ke overlay dan dibacakan seperti komentar biasa.</p>
+      </section>
+    </div>
+
+    <div data-panel="aktivitas" hidden>
+      <section aria-labelledby="logTitle">
+        <h2 id="logTitle">Aktivitas</h2>
+        <div class="log" id="log" role="log" aria-live="polite"></div>
+      </section>
+    </div>
+  </main>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+let ws, retryMs = 1500;
+let settings = {}, ai = null, state = null;
+let chats = 0, replies = 0;
+let tested = false;
+let lastReply = null;
+
+document.querySelectorAll('[data-tab]').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    const name = tab.dataset.tab;
+    document.querySelectorAll('[data-tab]').forEach((t) => t.setAttribute('aria-pressed', String(t.dataset.tab === name)));
+    document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== name; });
+  });
+});
+
+function log(text) {
+  const el = $('log');
+  const line = document.createElement('div');
+  line.textContent = `${new Date().toLocaleTimeString('id-ID')} · ${text}`;
+  el.prepend(line);
+  while (el.children.length > 30) el.lastChild.remove();
+}
+
+const hostToken = new URLSearchParams(location.search).get('token') || (() => { try { return localStorage.getItem('os_control_token') || localStorage.getItem('liveHostToken') || ''; } catch { return ''; } })();
+try { if (hostToken) localStorage.setItem('liveHostToken', hostToken); } catch {}
+
+function connect() {
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  ws.onopen = () => { retryMs = 1500; ws.send(JSON.stringify({ type: 'hello', role: 'control', token: hostToken })); };
+  ws.onclose = () => { log('Koneksi ke server terputus, mencoba lagi...'); setTimeout(connect, retryMs); retryMs = Math.min(15000, retryMs * 2); };
+  ws.onmessage = (m) => {
+    let msg; try { msg = JSON.parse(m.data); } catch { return; }
+    if (msg.type === 'init') {
+      state = msg.state; settings = msg.settings || {}; ai = msg.ai || null;
+      log(`Terhubung ke server. Tema: ${msg.theme?.name || '-'}`);
+      renderSettings(); renderStatus(); renderLive();
+    } else if (msg.type === 'settings') {
+      settings = msg.values || {};
+      renderSettings(); renderStatus();
+    } else if (msg.type === 'aiStatus') {
+      ai = msg.status || null;
+      renderStatus();
+    } else if (msg.type === 'state') {
+      state = msg;
+      renderLive();
+    } else if (msg.type === 'event') {
+      onEvent(msg.ev);
+    } else if (msg.type === 'error') {
+      log(`Gagal: ${msg.message}`);
+    }
+  };
+}
+
+function renderLive() {
+  const live = state?.live || {};
+  const labels = { idle: 'Belum tersambung', connecting: 'Menyambung...', reconnecting: 'Menyambung ulang...', connected: 'Tersambung' };
+  let text = labels[live.state] || live.state || 'Belum tersambung';
+  if (live.message) text += ` · ${live.message}`;
+  if (state?.demo) text += ' · simulasi';
+  $('live').textContent = text;
+  $('dot').className = 'dot ' + (live.state || 'idle');
+}
+
+function renderSettings() {
+  const keyInput = $('aiKeyInput');
+  keyInput.value = '';
+  keyInput.placeholder = settings.aiApiKey === '********' ? 'Sudah tersimpan' : 'Belum diisi';
+  $('aiBaseUrlInput').value = settings.aiBaseUrl || 'https://api.deepseek.com';
+  $('aiModelInput').value = settings.aiModel || 'deepseek-chat';
+  $('aiCooldownInput').value = String(Number(settings.aiCooldownMs ?? 3000));
+}
+
+function renderStatus() {
+  const ready = Boolean(settings.aiApiKey && settings.aiApiKey !== '');
+  let label = 'AI siap';
+  let detail = '';
+  if (ai?.lastError) { label = `Error: ${ai.lastError}`; detail = 'Memakai balasan lokal sampai API kembali normal.'; }
+  else if (!ready) { label = 'API key belum diisi'; detail = 'Isi API key di tab Kontrol agar Niszaaa memakai DeepSeek.'; }
+  else if (ai?.busy) { label = 'Niszaaa sedang berpikir...'; detail = 'Menunggu balasan AI.'; }
+  else if (ai?.pending) { label = 'Menunggu jeda balasan'; detail = 'Ada komentar baru yang menunggu giliran.'; }
+  $('aiStatus').textContent = label;
+  $('aiError').textContent = detail || (ai?.lastSource === 'local' ? 'Sumber balasan terakhir: lokal.' : 'Sumber balasan: AI.');
+}
+
+function addFeed(kind, text) {
+  const wrap = $('feed');
+  const empty = wrap.querySelector('.empty');
+  if (empty) empty.remove();
+  const row = document.createElement('div');
+  row.className = `feed-row ${kind}`;
+  const tag = document.createElement('span');
+  tag.className = 'tag';
+  tag.textContent = kind === 'host' ? 'Niszaaa' : kind === 'gift' ? 'Gift' : 'Komentar';
+  const txt = document.createElement('span');
+  txt.className = 'txt';
+  txt.textContent = text;
+  row.append(tag, txt);
+  wrap.prepend(row);
+  while (wrap.children.length > 30) wrap.lastChild.remove();
+}
+
+function onEvent(ev) {
+  if (!ev) return;
+  if (ev.kind === 'chat') {
+    chats++;
+    $('statChats').textContent = String(chats);
+    addFeed('chat', `${ev.user?.name || 'Penonton'}: ${ev.text || ''}`);
+  } else if (ev.kind === 'gift') {
+    addFeed('gift', `${ev.user?.name || 'Penonton'} kirim ${ev.gift?.name || ev.label || 'hadiah'}`);
+  } else if (ev.kind === 'host') {
+    replies++;
+    $('statReplies').textContent = String(replies);
+    lastReply = ev;
+    $('lastReply').textContent = ev.text || '';
+    $('lastReplyMeta').textContent = `${ev.name || ''} · mood ${ev.mood || 'netral'} · ${ev.source === 'ai' ? 'AI' : 'lokal'}${ev.test ? ' · tes' : ''}`;
+    addFeed('host', ev.text || '');
+  } else if (ev.kind === 'hostThink') {
+    if (!ev.test) addFeed('host', `Berpikir untuk ${ev.name || 'penonton'}...`);
+  }
+}
+
+const send = (m) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
+$('saveAi').onclick = () => {
+  const values = {
+    aiBaseUrl: $('aiBaseUrlInput').value.trim() || 'https://api.deepseek.com',
+    aiModel: $('aiModelInput').value.trim() || 'deepseek-chat',
+    aiCooldownMs: Math.max(1000, Math.min(10000, Number($('aiCooldownInput').value) || 3000)),
+  };
+  const key = $('aiKeyInput').value.trim();
+  if (key) values.aiApiKey = key;
+  send({ type: 'saveSettings', values });
+  log('Pengaturan AI disimpan.');
+};
+$('aiTest').onclick = () => {
+  const text = $('aiTestText').value.trim() || 'halo Niszaaa, apa kabar?';
+  send({ type: 'aiTest', name: 'Penguji', text });
+  $('testNote').textContent = 'Mengirim tes ke AI...';
+  log(`Tes AI: ${text}`);
+};
+connect();
+
+function notifyHeight() {
+  if (window.self === window.top) return;
+  const height = Math.ceil(document.documentElement.scrollHeight);
+  try { window.parent.postMessage({ type: 'os-panel-height', height }, location.origin); } catch {}
+}
+if (window.self !== window.top) {
+  new ResizeObserver(notifyHeight).observe(document.body);
+  window.addEventListener('load', notifyHeight);
+  window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data?.type === 'os-panel-request-height') notifyHeight(); });
+  notifyHeight();
+}
+</script>
+<script src="/pwa/pwa.js"></script>
+</body>
+</html>

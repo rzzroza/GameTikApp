@@ -1,0 +1,72 @@
+{
+  "name": "Niszaaa · Host AI",
+  "description": "Host anime 2D ruang kelas dengan otak AI DeepSeek: membalas komentar dan gift dengan suara lembut dan 8 ekspresi.",
+  "width": 1080,
+  "height": 1920,
+  "ai": {
+    "enabled": true,
+    "baseUrl": "https://api.deepseek.com",
+    "model": "deepseek-chat",
+    "timeoutMs": 8000,
+    "context": 4,
+    "bigGiftCoins": 100,
+    "persona": "Kamu Niszaaa, host live anime 2D yang lembut, ramah, sedikit tsundere, dan suka menyemangati penonton. Balas dalam bahasa Indonesia, maksimal 25 kata, sebut nama penonton, jangan pernah menulis link, emoji, atau kata kasar."
+  },
+  "actions": [
+    { "id": "default", "label": "Default", "steps": [] }
+  ],
+  "rules": {
+    "joinMode": "all",
+    "joinKeywords": ["halo", "hai"],
+    "bigGiftCoins": 100,
+    "giftTiers": [
+      { "minCoins": 1, "action": "default", "label": "Gift" }
+    ],
+    "giftOverrides": [],
+    "chatCommands": []
+  },
+  "characters": [],
+  "animations": {},
+  "npcs": [],
+  "titles": [],
+  "goals": [],
+  "voice": {
+    "enabled": true,
+    "voice": "id-ID-GadisNeural",
+    "prosody": { "pitch": "+25%", "rate": 0.92 },
+    "fallback": "local",
+    "giftMinCoins": 1,
+    "gift": [],
+    "bigGift": [],
+    "join": [],
+    "chat": [],
+    "follow": [],
+    "title": [],
+    "goal": [],
+    "draw": [],
+    "cooldown": {},
+    "delay": {},
+    "fallbackWords": [],
+    "voices": {
+      "female": { "voice": "id-ID-GadisNeural", "prosody": { "pitch": "+25%", "rate": 0.92 } },
+      "male": { "voice": "id-ID-ArdiNeural", "prosody": { "pitch": "-4%", "rate": 0.96 } }
+    }
+  },
+  "periodic": { "everyMinutes": 4, "quietSeconds": 20, "title": "INFO", "items": [] },
+  "prompts": { "everySeconds": 90, "quietSeconds": 25, "items": [] },
+  "hud": { "title": false, "counters": false, "giftCard": false, "tiers": false, "board": false, "ticker": false, "goal": false, "guide": false },
+  "colors": {},
+  "sounds": {},
+  "text": {},
+  "settings": [
+    { "id": "aiApiKey", "label": "API key DeepSeek", "type": "text", "secret": true, "default": "" },
+    { "id": "aiBaseUrl", "label": "Alamat API (OpenAI-compatible)", "type": "text", "default": "https://api.deepseek.com" },
+    { "id": "aiModel", "label": "Model AI", "type": "text", "default": "deepseek-chat" },
+    { "id": "aiCooldownMs", "label": "Jeda setelah balasan", "type": "range", "min": 1000, "max": 10000, "step": 500, "default": 3000, "unit": " ms" },
+    { "id": "voiceEnabled", "label": "Suara Niszaaa aktif", "type": "toggle", "default": true },
+    { "id": "hostComment", "label": "Niszaaa membalas komentar dan gift", "type": "toggle", "default": true },
+    { "id": "voiceVolume", "label": "Volume suara Niszaaa", "type": "range", "min": 0, "max": 100, "step": 5, "default": 90, "unit": "%" },
+    { "id": "voiceFx", "label": "Efek suara lembut", "type": "toggle", "default": true },
+    { "id": "voiceSoftness", "label": "Tingkat kelembutan suara", "type": "range", "min": 0, "max": 100, "step": 5, "default": 80, "unit": "%" }
+  ]
+}

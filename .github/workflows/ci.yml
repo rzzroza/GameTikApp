@@ -15,7 +15,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v6
         with:
           version: 10.15.1
@@ -34,7 +34,7 @@ jobs:
         run: pnpm test
       - name: Simpan log tes saat gagal
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: test-logs-${{ github.run_id }}
           path: |

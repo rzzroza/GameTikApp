@@ -6,12 +6,13 @@
 [![Node.js 20+](https://img.shields.io/badge/Node.js-20%2B-3c873a)](https://nodejs.org)
 [![Lisensi MIT](https://img.shields.io/badge/lisensi-MIT-blue)](LICENSE)
 
-Open Stream adalah autopilot live TikTok. Server Node menerima komentar, like, dan gift, lalu game berjalan sendiri dan overlay 1080 x 1920 bereaksi secara real time. Proyek ini menyertakan dua game siap pakai, panel host, kontrol jarak jauh lewat jaringan lokal atau tunnel, PWA, aplikasi Android, dan proyek iOS.
+Open Stream adalah autopilot live TikTok. Server Node menerima komentar, like, dan gift, lalu game berjalan sendiri dan overlay 1080 x 1920 bereaksi secara real time. Proyek ini menyertakan dua game siap pakai dan satu tema host AI, panel host, kontrol jarak jauh lewat jaringan lokal atau tunnel, PWA, aplikasi Android, dan proyek iOS.
 
 | Game | Theme | Ringkasan |
 |---|---|---|
 | **MBG vs SAWIT** | `themes/mbg-sawit` | Game 3D dua warung tanpa ronde dan tanpa pemenang. Komentar `mbg`/`sawit` memasukkan penonton, role penjual dan asisten bertukar otomatis. |
 | **Vote Kebiasaan sehari-hari** | `themes/meme-battle` | Kuis 3 ronde per match. Penonton memilih kartu lewat komentar angka, lalu peringkat tampil dan match baru dimulai. |
+| **Niszaaa · Host AI** | `themes/niszaaa` | Host anime 2D ruang kelas dengan 8 ekspresi. Komentar dan gift dibalas AI DeepSeek (OpenAI-compatible), dibacakan suara perempuan lembut, dan tetap jalan dengan balasan lokal bila API belum diisi. |
 
 Semua teks game, suara, dan antarmuka berbahasa Indonesia. Overlay 3D MBG vs SAWIT memakai Three.js yang sudah terpasang (`three`), tanpa dependency tambahan saat game berjalan.
 
@@ -57,10 +58,11 @@ Server adalah satu-satunya sumber state dan halaman web. Di Android dan iOS, ser
 |---|---|
 | `src/server.js` | HTTP/WebSocket, koneksi TikTok LIVE, rute aplikasi, kontrol jarak jauh, ekspor `ready` untuk server tertanam |
 | `src/remote.js` | Token kontrol persisten, alamat LAN, siklus hidup tunnel localtunnel |
-| `src/core/` | Pipeline event, sesi, progresi, telemetri, TTS, aturan umum, `mbg-sawit.js`, `meme-battle.js` |
+| `src/core/` | Pipeline event, sesi, progresi, telemetri, TTS, aturan umum, `mbg-sawit.js`, `meme-battle.js`, `ai-host.js` |
 | `src/providers/` | Sumber event: konektor langsung, TikFinity, demo, manager reconnect |
 | `themes/mbg-sawit/` | Overlay 3D, panel host, konten menu dan bobot sawit, theme, aset |
 | `themes/meme-battle/` | Overlay 2D, panel host, 240 situasi, kartu cadangan, theme, aset |
+| `themes/niszaaa/` | Overlay 2D, panel host AI, 8 ekspresi karakter, latar kelas sore, theme |
 | `themes/template/`, `themes/template-3d/` | Kerangka kosong untuk theme baru (tidak tampil di halaman Game) |
 | `public/app.html`, `public/pwa/app.js` | Shell aplikasi: Beranda, Game, Panel, Live, Server, Setelan, Bantuan, Privasi |
 | `public/sdk/` | SDK overlay: `kit.js`, `scene.js`, `scene3d.js`, `stage3d.js`, `fx.js`, `audio.js`, `voice-fx.js`, `host-life.js`, `hud.js`, `live-board.js`, `host-stats.js` |
@@ -121,7 +123,7 @@ Nilai bawaan ada di `config.json`. Perubahan dari aplikasi disimpan ke `data/set
 |---|---|
 | `host`, `HOST` | Alamat listen. Bawaan `127.0.0.1`; server tetap mendengarkan semua antarmuka agar kontrol LAN bisa dinyalakan tanpa restart, tetapi permintaan non-lokal tetap ditolak sampai `allowLan` aktif. Set `KIT_LOOPBACK_ONLY=1` untuk benar-benar hanya loopback. |
 | `port`, `PORT` | Port HTTP/WebSocket. Bawaan `3939`. Dapat diubah dari halaman Server dan berlaku setelah aplikasi atau server dibuka ulang. |
-| `theme` | Theme aktif: `mbg-sawit` atau `meme-battle`. Bisa diganti lewat halaman Game. |
+| `theme` | Theme aktif: `mbg-sawit`, `meme-battle`, atau `niszaaa`. Bisa diganti lewat halaman Game. |
 | `provider` | Sumber live. UI memakai `connector` (konektor langsung). `tikfinity` dan `auto` tetap didukung di konfigurasi server. |
 | `tiktokUsername` | Username TikTok tanpa `@`. Kosong berarti autopilot tanpa event TikTok. |
 | `autoConnect` | Menyambung otomatis saat server start bila username dan provider tersedia. |
@@ -357,6 +359,8 @@ Cakupan utama:
 
 - `test/meme-battle.test.js` dan `test/meme-battle-server.test.js`: fase vote, pemenang/seri, Rose, Finger Heart, konten bertingkat, panel host, dan state server.
 - `test/mbg-sawit.test.js` dan `test/mbg-sawit-server.test.js`: menu, bobot sawit, role, gift custom, panel host, overlay Three.js, dan reset/jeda.
+- `test/ai-host.test.js` dan `test/ai-host-settings.test.js`: antrean AI, jeda, fallback lokal, redaksi API key, dan input teks setelan.
+- `test/niszaaa-server.test.js` dan `test/niszaaa-theme.test.js`: integrasi AI host, setting rahasia, overlay 8 ekspresi, dan panel host Niszaaa.
 - `test/app-update.test.js` dan `test/mobile-url.test.js`: updater APK sadar ABI, validasi URL, dan layar pembuka mobile.
 - `test/pwa.test.js`: manifest, service worker, dan penjaga overlay.
 - `test/tts.test.js`: voice `id-ID`, prosody, cache, dan kelengkapan voice kedua game.

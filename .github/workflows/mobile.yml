@@ -73,10 +73,29 @@ jobs:
         run: node tools/prepare-mobile-node.mjs
       - name: Sinkronkan Capacitor Android
         run: |
-          # Folder ini hasil generate cap sync, di-gitignore, dan templat v8 masih memuat
-          # cdvPluginPostBuildExtras yang dihapus di Capacitor 9. Buang agar dibuat ulang.
           rm -rf mobile/android/capacitor-cordova-android-plugins
           npx cap sync android
+      - name: Perbaiki template Cordova Capacitor 9.2.1
+        run: |
+          # Bug @capacitor/cli 9.2.1: template build.gradle memakai cdvPluginPostBuildExtras
+          # tapi cordova.variables.gradle tidak lagi mendefinisikannya, sehingga Gradle gagal
+          # ("Could not get unknown property"). Beri nilai kosong sebelum dipakai.
+          f=mobile/android/capacitor-cordova-android-plugins/build.gradle
+          if grep -q 'for (def func : cdvPluginPostBuildExtras)' "$f"; then
+            python3 - "$f" <<'PY'
+          import sys
+          p = sys.argv[1]
+          s = open(p).read()
+          needle = 'for (def func : cdvPluginPostBuildExtras) {'
+          guard = 'if (!project.hasProperty("cdvPluginPostBuildExtras")) { ext.cdvPluginPostBuildExtras = [] }\n'
+          if 'cdvPluginPostBuildExtras = []' not in s:
+              s = s.replace(needle, guard + needle, 1)
+              open(p, 'w').write(s)
+              print('workaround dipasang')
+          PY
+          else
+            echo 'template bersih, workaround tidak perlu'
+          fi
       - name: Siapkan keystore release
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

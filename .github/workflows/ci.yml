@@ -2,7 +2,15 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -17,4 +25,21 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test
+      - name: Periksa sintaks
+        run: |
+          set -e
+          for f in src/server.js src/remote.js src/themes.js src/core/*.js public/sdk/*.js public/pwa/*.js tools/*.mjs; do
+            node --check "$f"
+          done
+      - name: Tes
+        run: pnpm test
+      - name: Simpan log tes saat gagal
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-logs-${{ github.run_id }}
+          path: |
+            *.log
+            /tmp/*.log
+          if-no-files-found: ignore
+          retention-days: 7

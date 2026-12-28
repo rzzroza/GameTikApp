@@ -6,7 +6,7 @@ Status: rencana saja. Belum ada kode yang diubah oleh dokumen ini.
 ## 0. Urutan kerja yang disarankan
 
 1. **Blokir rilis (P0)**: butir keamanan 130, 131, 132, 135, 136, 137, 139 dan aksesibilitas 116, 120, 121.
-2. **Stabilkan live (P1)**: 4, 12, 14, 41, 61-69, 78, 79.
+2. **Stabilkan live (P1)**: 4, 12, 14, 41, 61-69 (78, 79 sudah selesai).
 3. **Rapikan mobile (P1)**: 91, 92, 95, 93, 94.
 4. **Polesan (P2)**: sisanya, dikerjakan per area saat menyentuh file terkait.
 
@@ -95,8 +95,8 @@ Status: rencana saja. Belum ada kode yang diubah oleh dokumen ini.
 75. Versi cache SW manual (`v3`). Rendah.
 76. Tanpa `unhandledRejection` handler di server. Sedang.
 77. Skema pesan WS tidak terdokumentasi. Sedang.
-78. Aset karakter ~700KB x8 (~5.8MB). Tinggi.
-79. Bisa turun drastis dengan WebP/AVIF. Sedang.
+78. ~~Aset karakter ~700KB x8 (~5.8MB).~~ Selesai: dikonversi ke WebP, 6.3 MB jadi 944 KB. Tinggi.
+79. ~~Bisa turun drastis dengan WebP/AVIF.~~ Selesai dengan WebP quality 82; tepi alpha diverifikasi identik. Sedang.
 80. `aiHost.clear()` tidak dipanggil saat live disconnect. Sedang.
 81. Sisa `console.log` debug. Rendah.
 82. `themeSettings` tanpa migrasi field baru (`src/themes.js`). Sedang.
@@ -106,7 +106,7 @@ Status: rencana saja. Belum ada kode yang diubah oleh dokumen ini.
 86. `soak.test.js` tidak mencakup alur AI. Sedang.
 87. Belum ada tes DOM nyata untuk overlay. Sedang.
 88. Fallback lokal tidak memakai `moodHint` gift (`ai-host.js:171`). Rendah.
-89. Belum ada `tools/optimize-theme-assets.mjs`. Sedang.
+89. ~~Belum ada skrip optimasi aset.~~ Selesai: `tools/optimize-assets.sh` dan `pnpm assets:webp`. Sedang.
 90. `package.json` tanpa script lint/`node --check`. Sedang.
 
 ## 4. Mobile App Developer (91-115)

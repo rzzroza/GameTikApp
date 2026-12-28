@@ -69,6 +69,13 @@ export function loadTheme(dirs, id) {
   };
 }
 
+/** Copy of setting values safe to send to the overlay: secret settings never leave the server. */
+export function redactSettings(theme, values = {}) {
+  const out = { ...values };
+  for (const f of theme.settings) if (f.secret) out[f.id] = values[f.id] ? '********' : '';
+  return out;
+}
+
 /** Theme setting values: defaults from theme.json, overridden by saved values (only declared keys are accepted). */
 export function settingValues(theme, saved = {}) {
   const out = {};

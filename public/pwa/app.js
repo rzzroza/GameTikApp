@@ -322,6 +322,7 @@
     };
     const groupOf = (def) => {
       const id = def.id;
+      if (id.startsWith('ai')) return 'Otak AI';
       if (/^(voice|gameHostVoice|commentHostVoice|hostComment|hostAntiCollision|gameVoice)/.test(id)) return 'Suara host';
       if (id === 'liveBoardEnabled') return 'Tempel Live';
       if (id.startsWith('liveBoard')) {
@@ -369,6 +370,35 @@
           clearTimeout(timer); timer = setTimeout(() => { send({ type: 'saveSettings', values: { [def.id]: Number(input.value) } }); saySaved(); }, 150);
         });
         wrap.append(label, input, out);
+        return wrap;
+      }
+      if (def.type === 'text') {
+        const input = document.createElement('input');
+        input.id = id;
+        input.type = def.secret ? 'password' : 'text';
+        input.autocomplete = def.secret ? 'new-password' : 'off';
+        if (def.secret) {
+          const set = values[def.id] === '********';
+          input.value = '';
+          input.placeholder = set ? 'Sudah tersimpan (isi jika ingin mengganti)' : 'Belum diisi';
+          input.addEventListener('change', () => {
+            const next = input.value.trim();
+            if (!next) return;
+            values[def.id] = '********';
+            input.value = '';
+            input.placeholder = 'Sudah tersimpan (isi jika ingin mengganti)';
+            send({ type: 'saveSettings', values: { [def.id]: next } });
+            saySaved();
+          });
+        } else {
+          input.value = String(values[def.id] ?? def.default ?? '');
+          input.addEventListener('change', () => {
+            values[def.id] = input.value.trim();
+            send({ type: 'saveSettings', values: { [def.id]: values[def.id] } });
+            saySaved();
+          });
+        }
+        wrap.append(label, input);
         return wrap;
       }
       return null;

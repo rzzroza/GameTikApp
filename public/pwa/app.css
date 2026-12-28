@@ -251,6 +251,8 @@ select { cursor: pointer; }
 .setting-group .field label { grid-column: 1; }
 .setting-group .field output { grid-column: 2; grid-row: 1; text-align: right; }
 .setting-group .field input[type="range"],
+.setting-group .field input[type="text"],
+.setting-group .field input[type="password"],
 .setting-group .field select { grid-column: 1 / -1; }
 
 /* Daftar baris */

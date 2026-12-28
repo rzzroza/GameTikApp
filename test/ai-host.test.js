@@ -174,6 +174,45 @@ test('ai-host: fallback templates mention the viewer and vary by mood', () => {
   }
 });
 
+test('ai-host: a small comment never overwrites a waiting big gift', async () => {
+  const calls = [];
+  const host = createAiHost({
+    config: { enabled: true, timeoutMs: 5000, context: 0 },
+    getSettings: () => ({ aiApiKey: 'k', aiCooldownMs: 0 }),
+    fetchImpl: async (url, opts) => {
+      calls.push(JSON.parse(opts.body).messages.at(-1).content);
+      await wait(40);
+      return okJson(JSON.stringify({ teks: 'ok', mood: 'senyum' }));
+    },
+  });
+  host.push({ kind: 'chat', user: { name: 'X' }, text: 'pertama' });
+  await wait(5);
+  host.push({ kind: 'gift', user: { name: 'BIG' }, gift: { name: 'Galaxy' }, total: 999 });
+  await wait(5);
+  host.push({ kind: 'chat', user: { name: 'kecil' }, text: 'halo' });
+  await wait(250);
+  assert.ok(calls.some((c) => c.includes('Galaxy')), 'big gift must still be answered');
+});
+
+test('ai-host: a big gift is answered before a waiting normal comment', async () => {
+  const calls = [];
+  const host = createAiHost({
+    config: { enabled: true, timeoutMs: 5000, context: 0 },
+    getSettings: () => ({ aiApiKey: 'k', aiCooldownMs: 0 }),
+    fetchImpl: async (url, opts) => {
+      calls.push(JSON.parse(opts.body).messages.at(-1).content);
+      await wait(40);
+      return okJson(JSON.stringify({ teks: 'ok', mood: 'senyum' }));
+    },
+  });
+  host.push({ kind: 'gift', user: { name: 'A' }, gift: { name: 'Rose' }, total: 500 });
+  await wait(10);
+  host.push({ kind: 'chat', user: { name: 'B' }, text: 'biasa' });
+  await wait(220);
+  assert.ok(calls[0].includes('gift'), 'big gift must be first');
+  assert.ok(calls.length >= 2, 'the waiting comment must still be answered');
+});
+
 test('ai-host: base URL must not reach the internet over plain http or the metadata address', () => {
   assert.equal(safeBaseUrl('https://api.deepseek.com'), 'https://api.deepseek.com');
   assert.equal(safeBaseUrl('https://api.deepseek.com/v1'), 'https://api.deepseek.com/v1');

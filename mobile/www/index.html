@@ -245,7 +245,7 @@ function bootEmbedded() {
   };
   const armTimeout = () => {
     if (timer) clearTimeout(timer);
-    timer = setTimeout(() => finish(false, 'Server lokal belum siap setelah beberapa saat. Coba lagi.'), 30000);
+    timer = setTimeout(() => finish(false, 'Server lokal belum siap setelah beberapa saat. Coba lagi.'), 60000);
   };
 
   cap.addListener('Nodejs', 'message', (event) => {

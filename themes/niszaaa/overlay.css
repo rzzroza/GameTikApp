@@ -25,14 +25,18 @@ html, body { margin: 0; height: 100%; background: #d9c3a6; overflow: hidden; fon
 @keyframes talkBob { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-9px) rotate(-.6deg); } }
 #stage[data-mood="kaget"] .char-layer.on { animation: pop .32s cubic-bezier(.2, 1.3, .4, 1) 1; }
 @keyframes pop { 0% { transform: translateY(0) scale(1); } 45% { transform: translateY(-14px) scale(1.025); } 100% { transform: translateY(0) scale(1); } }
+#stage[data-mood="bangga"] { --accent: #e0a83c; }
+#stage[data-mood="malu"] { --accent: #ec7f9c; }
+#stage[data-mood="sedih"] { --accent: #7a8bc4; }
+#stage[data-mood="bangga"] .talk { border-color: #e0a83c; }
 
-.bubble { position: absolute; z-index: 6; left: 130px; top: 270px; width: 820px; padding: 22px 28px; background: var(--paper-2); border: 5px solid var(--ink); border-radius: 26px; box-shadow: 8px 8px 0 var(--ink); font-family: var(--display); font-size: 32px; line-height: 1.2; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; animation: bubbleIn .24s ease-out both; }
+.bubble { position: absolute; z-index: 6; left: 130px; top: 270px; width: 820px; max-height: 460px; overflow: hidden; padding: 22px 28px; background: var(--paper-2); border: 5px solid var(--ink); border-radius: 26px; box-shadow: 8px 8px 0 var(--ink); font-family: var(--display); font-size: 36px; line-height: 1.22; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; animation: bubbleIn .24s ease-out both; }
 .bubble::after { content: ''; position: absolute; left: 50%; bottom: -18px; margin-left: -14px; width: 28px; height: 28px; background: var(--paper-2); border-right: 5px solid var(--ink); border-bottom: 5px solid var(--ink); rotate: 45deg; }
 @keyframes bubbleIn { from { opacity: 0; transform: translateY(12px) scale(.97); } }
 
-.comment { position: absolute; z-index: 5; right: 110px; top: 380px; max-width: 420px; padding: 14px 20px; background: rgba(39, 53, 107, .92); color: #fff9ef; border: 4px solid #fff9ef; border-radius: 20px; font-size: 24px; line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; box-shadow: 5px 5px 0 rgba(39, 53, 107, .35); }
+.comment { position: absolute; z-index: 5; right: 110px; bottom: 330px; max-width: 420px; padding: 14px 20px; background: rgba(39, 53, 107, .92); color: #fff9ef; border: 4px solid #fff9ef; border-radius: 20px; font-size: 26px; line-height: 1.28; font-weight: 700; overflow-wrap: anywhere; box-shadow: 5px 5px 0 rgba(39, 53, 107, .35); }
 
-.thinking { position: absolute; z-index: 7; left: 50%; top: 760px; transform: translateX(-50%); padding: 14px 26px; background: var(--ink); color: #fff9ef; border: 4px solid #fff9ef; border-radius: 999px; font-family: var(--display); font-size: 28px; font-weight: 700; white-space: nowrap; box-shadow: 5px 5px 0 rgba(39, 53, 107, .35); animation: thinkPulse 1.2s ease-in-out infinite; }
+.thinking { position: absolute; z-index: 7; left: 50%; top: 760px; transform: translateX(-50%); max-width: 860px; padding: 14px 26px; background: var(--ink); color: #fff9ef; border: 4px solid #fff9ef; border-radius: 999px; font-family: var(--display); font-size: 28px; font-weight: 700; text-align: center; box-shadow: 5px 5px 0 rgba(39, 53, 107, .35); animation: thinkPulse 1.2s ease-in-out infinite; }
 @keyframes thinkPulse { 0%, 100% { opacity: .82; } 50% { opacity: 1; } }
 
 .talk { position: absolute; z-index: 6; left: 50%; bottom: 190px; transform: translateX(-50%); display: flex; align-items: center; gap: 16px; padding: 12px 24px; background: var(--paper-2); border: 4px solid var(--ink); border-radius: 999px; box-shadow: 5px 5px 0 var(--ink); }
@@ -54,5 +58,6 @@ html, body { margin: 0; height: 100%; background: #d9c3a6; overflow: hidden; fon
 
 @media (prefers-reduced-motion: reduce) {
   .character, .char-layer.on, .thinking, .bubble { animation: none !important; }
-  .bubble, .char-layer, .bars .bar, .start-btn { transition: none !important; }
+  .bars .bar, .start-btn { transition: none !important; }
+  /* keep the mood cross-fade: it is the only cue that the expression changed */
 }

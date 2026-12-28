@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createAiHost, MOODS, FALLBACK } from '../src/core/ai-host.js';
+import { createAiHost, MOODS, FALLBACK, safeBaseUrl } from '../src/core/ai-host.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const okJson = (content) => ({ ok: true, json: async () => ({ choices: [{ message: { content } }] }) });
@@ -172,4 +172,35 @@ test('ai-host: fallback templates mention the viewer and vary by mood', () => {
   for (const mood of MOODS) {
     assert.ok(Array.isArray(FALLBACK[mood]) && FALLBACK[mood].length >= 2, `${mood} needs fallback lines`);
   }
+});
+
+test('ai-host: base URL must not reach the internet over plain http or the metadata address', () => {
+  assert.equal(safeBaseUrl('https://api.deepseek.com'), 'https://api.deepseek.com');
+  assert.equal(safeBaseUrl('https://api.deepseek.com/v1'), 'https://api.deepseek.com/v1');
+  assert.equal(safeBaseUrl('https://api.deepseek.com/v1/'), 'https://api.deepseek.com/v1');
+  assert.equal(safeBaseUrl('http://127.0.0.1:11434/v1'), 'http://127.0.0.1:11434/v1', 'self-hosted model stays allowed');
+  assert.equal(safeBaseUrl('http://192.168.1.9:1234/v1'), 'http://192.168.1.9:1234/v1');
+  for (const bad of [
+    'http://api.deepseek.com',
+    'https://169.254.169.254',
+    'http://169.254.169.254/latest/meta-data',
+    'ftp://api.deepseek.com',
+    'not a url',
+    '',
+  ]) assert.equal(safeBaseUrl(bad), '', `${bad} must be rejected`);
+});
+
+test('ai-host: hostile base URL falls back to a local reply instead of calling it', async () => {
+  let called = '';
+  const replies = [];
+  const host = createAiHost({
+    config: { enabled: true, timeoutMs: 2000, context: 0 },
+    getSettings: () => ({ aiApiKey: 'k', aiBaseUrl: 'https://169.254.169.254' }),
+    fetchImpl: async (url) => { called = String(url); return okJson('{}'); },
+    onReply: (r) => replies.push(r),
+  });
+  host.push({ kind: 'chat', user: { name: 'Rina' }, text: 'halo' });
+  await wait(50);
+  assert.equal(called, '', 'must not fetch a private address');
+  assert.equal(replies[0]?.source, 'local');
 });

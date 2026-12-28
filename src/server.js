@@ -62,6 +62,7 @@ const publicSettings = () => redactSettings(theme, themeSettings);
 let liveConnected = false;
 let warmup = true; // game voice stays quiet on an empty room until a live/demo event or host command
 let periodicTimer = null;
+let lastAiTestAt = 0;
 let periodicIdx = 0;
 let promptTimer = null; let promptIdx = 0; let lastPromptAt = 0; let lastChatAt = 0;
 const catalog = createGiftCatalog(path.join(DATA, 'gifts.json'));
@@ -391,6 +392,9 @@ const csrfOk = (req) => {
 
 const server = http.createServer(async (req, res) => {
   res.setHeader('Content-Security-Policy', CSP);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   if (!hostOk(req.headers.host)) return res.writeHead(403).end('Forbidden host');
   if (!config.allowLan && !isLocalSocket(req.socket.remoteAddress)) return res.writeHead(403).end('Kontrol jaringan sedang nonaktif');
   const url = new URL(req.url, 'http://x');
@@ -729,7 +733,11 @@ const CONTROL = {
   },
   async aiTest(m) {
     if (!aiHost) return;
-    await aiHost.test({ name: m.name, text: m.text });
+    // short: one test per 5s per server, so a stuck client cannot burn the API quota
+    const now = Date.now();
+    if (now - lastAiTestAt < 5000) return;
+    lastAiTestAt = now;
+    await aiHost.test({ name: m.name, text: String(m.text || '').slice(0, 200) });
     broadcast({ type: 'aiStatus', status: aiHost.status() }, 'control');
   },
   testVoice(m) {

@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0F0F10">
 <title>Niszaaa · Panel Host</title>
 <link rel="icon" href="data:,">
@@ -42,20 +42,20 @@
   </header>
 
   <div class="tabs" role="group" aria-label="Bagian panel">
-    <button class="tab" type="button" aria-pressed="true" data-tab="ringkasan">Ringkasan</button>
-    <button class="tab" type="button" aria-pressed="false" data-tab="kontrol">Kontrol</button>
-    <button class="tab" type="button" aria-pressed="false" data-tab="aktivitas">Aktivitas</button>
+    <button class="tab" type="button" aria-pressed="true" aria-controls="panel-ringkasan" data-tab="ringkasan">Ringkasan</button>
+    <button class="tab" type="button" aria-pressed="false" aria-controls="panel-kontrol" data-tab="kontrol">Kontrol</button>
+    <button class="tab" type="button" aria-pressed="false" aria-controls="panel-aktivitas" data-tab="aktivitas">Aktivitas</button>
   </div>
 
   <main class="panel-body">
-    <div data-panel="ringkasan" class="cols panel-cols">
+    <div data-panel="ringkasan" id="panel-ringkasan" class="cols panel-cols">
       <section aria-labelledby="statusTitle">
-        <h2 id="statusTitle">Status otak AI</h2>
+        <h2 id="statusTitle" tabindex="-1">Status otak AI</h2>
         <div class="ai-card">
-          <b id="aiStatus">AI siap</b>
-          <div class="meta" id="aiError">Menunggu koneksi ke server.</div>
+          <b id="aiStatus" role="status" aria-live="polite">AI siap</b>
+          <div class="meta" id="aiError" role="alert">Menunggu koneksi ke server.</div>
         </div>
-        <div class="stats" style="margin-top:12px">
+        <div class="stats" style="margin-top:12px" role="status" aria-atomic="true" aria-label="Statistik sesi">
           <div class="stat"><b id="statChats">0</b><span>Komentar</span></div>
           <div class="stat"><b id="statReplies">0</b><span>Balasan</span></div>
         </div>
@@ -68,14 +68,14 @@
       </section>
     </div>
 
-    <div data-panel="kontrol" hidden>
+    <div data-panel="kontrol" id="panel-kontrol" hidden>
       <section aria-labelledby="controlTitle">
-        <h2 id="controlTitle">Kontrol AI</h2>
+        <h2 id="controlTitle" tabindex="-1">Kontrol AI</h2>
         <p class="note" style="margin-top:0">API key disimpan di server dan tidak pernah ditampilkan lagi. Kosongkan isian key jika tidak ingin mengganti.</p>
         <div class="field">
           <label for="aiKeyInput">API key DeepSeek</label>
           <input type="password" id="aiKeyInput" autocomplete="off" placeholder="Belum diisi">
-          <span class="hint">Tersimpan aman di server. Isi hanya jika ingin mengganti.</span>
+          <span class="hint">Tersimpan aman di server. Isi hanya jika ingin mengganti. Alamat API boleh http untuk server model lokal, tetapi internet publik harus https.</span>
         </div>
         <div class="field">
           <label for="aiBaseUrlInput">Alamat API</label>
@@ -102,9 +102,9 @@
       </section>
     </div>
 
-    <div data-panel="aktivitas" hidden>
+    <div data-panel="aktivitas" id="panel-aktivitas" hidden>
       <section aria-labelledby="logTitle">
-        <h2 id="logTitle">Aktivitas</h2>
+        <h2 id="logTitle" tabindex="-1">Aktivitas</h2>
         <div class="log" id="log" role="log" aria-live="polite"></div>
       </section>
     </div>
@@ -123,6 +123,8 @@ document.querySelectorAll('[data-tab]').forEach((tab) => {
     const name = tab.dataset.tab;
     document.querySelectorAll('[data-tab]').forEach((t) => t.setAttribute('aria-pressed', String(t.dataset.tab === name)));
     document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== name; });
+    const shown = document.querySelector(`[data-panel="${name}"] h2`);
+    if (shown) shown.focus?.();
   });
 });
 
@@ -187,8 +189,8 @@ function renderStatus() {
   const ready = Boolean(settings.aiApiKey && settings.aiApiKey !== '');
   let label = 'AI siap';
   let detail = '';
-  if (ai?.lastError) { label = `Error: ${ai.lastError}`; detail = 'Memakai balasan lokal sampai API kembali normal.'; }
-  else if (!ready) { label = 'API key belum diisi'; detail = 'Isi API key di tab Kontrol agar Niszaaa memakai DeepSeek.'; }
+  if (!ready) { label = 'API key belum diisi'; detail = 'Isi API key di tab Kontrol agar Niszaaa memakai DeepSeek.'; }
+  else if (ai?.lastError) { label = `Error: ${ai.lastError}`; detail = 'Memakai balasan lokal sampai API kembali normal.'; }
   else if (ai?.busy) { label = 'Niszaaa sedang berpikir...'; detail = 'Menunggu balasan AI.'; }
   else if (ai?.pending) { label = 'Menunggu jeda balasan'; detail = 'Ada komentar baru yang menunggu giliran.'; }
   $('aiStatus').textContent = label;

@@ -68,7 +68,8 @@
 
   function showComment(text) {
     const el = $('commentBubble');
-    el.textContent = String(text || '').slice(0, 120);
+    const full = String(text || '').trim();
+    el.textContent = full.length > 120 ? `${full.slice(0, 119)}…` : full;
     el.hidden = !el.textContent;
     clearTimeout(commentTimer);
     if (!el.hidden) commentTimer = setTimeout(() => { el.hidden = true; }, 8000);
@@ -110,7 +111,8 @@
     const level = Number(VoiceFX.level('female')) || 0;
     const speaking = Boolean(VoiceFX.speaking('female'));
     stage.dataset.speaking = String(speaking);
-    $('talkLabel').textContent = speaking || level > 0.03 ? 'Berbicara' : 'Diam';
+    const label = speaking || level > 0.03 ? 'Berbicara' : 'Diam';
+    if ($('talkLabel').textContent !== label) $('talkLabel').textContent = label;
     bars.forEach((bar, i) => {
       const wobble = reduceMotion.matches ? 0 : Math.abs(Math.sin(performance.now() / (180 + i * 40) + i)) * 0.35;
       const h = 10 + Math.min(1, level * 1.8 + (speaking ? wobble : 0)) * 34;

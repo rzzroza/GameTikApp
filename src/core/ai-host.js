@@ -53,6 +53,23 @@ export const FALLBACK = {
 
 const pick = (list, rng = Math.random) => list[Math.floor(rng() * list.length) % list.length];
 
+// Endpoint from theme settings is user input. Rules: no plain http to the public internet (silent
+// downgrade), and never the cloud metadata address. Loopback and private LAN stay allowed so a
+// self-hosted OpenAI-compatible server (Ollama, LM Studio) keeps working.
+export function safeBaseUrl(raw) {
+  let u;
+  try { u = new URL(String(raw || '').trim()); } catch { return ''; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host) return '';
+  const isLoopback = host === 'localhost' || host.endsWith('.localhost') || host === '::1' || /^127\./.test(host) || host === '0.0.0.0';
+  const isPrivate = /^10\./.test(host) || /^192\.168\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+    || host.endsWith('.local') || /^f[cd]/.test(host) || /^fe80/.test(host);
+  if (/^169\.254\./.test(host)) return ''; // link-local: cloud metadata lives here
+  if (u.protocol === 'http:' && !isLoopback && !isPrivate) return '';
+  return (u.origin + u.pathname).replace(/\/+$/, '');
+}
+
 function parseContent(content) {
   const raw = String(content ?? '').trim();
   if (!raw) return null;
@@ -131,8 +148,9 @@ export function createAiHost({ config = {}, getSettings = () => ({}), fetchImpl 
 
   async function askAi(ev) {
     const s = settings();
-    const baseUrl = String(s.aiBaseUrl || config.baseUrl || 'https://api.deepseek.com').replace(/\/+$/, '');
-    const model = String(s.aiModel || config.model || 'deepseek-chat');
+    const baseUrl = safeBaseUrl(s.aiBaseUrl || config.baseUrl || 'https://api.deepseek.com');
+    if (!baseUrl) throw new Error('alamat API harus https dan bukan alamat lokal');
+    const model = String(s.aiModel || config.model || 'deepseek-chat').replace(/[^A-Za-z0-9._:\/-]/g, '').slice(0, 80) || 'deepseek-chat';
     const key = String(s.aiApiKey || '').trim();
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), Number(config.timeoutMs) || 8000);

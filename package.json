@@ -49,7 +49,7 @@
   },
   "devDependencies": {
     "@capacitor/android": "8.7.2",
-    "@capacitor/cli": "8.7.2",
+    "@capacitor/cli": "9.2.1",
     "@capacitor/core": "8.7.2",
     "@capacitor/ios": "8.7.2",
     "@capawesome/capacitor-nodejs": "0.3.1"

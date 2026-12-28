@@ -14,10 +14,18 @@ on:
       - 'tools/write-app-config.mjs'
       - 'tools/prepare-mobile-node.mjs'
       - '.github/workflows/mobile.yml'
+  # Tanpa ini, perubahan dependensi mobile hanya teruji setelah merge ke main.
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/mobile.yml'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: mobile-${{ github.ref }}
@@ -33,7 +41,7 @@ jobs:
           version: 10.15.1
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
@@ -41,6 +49,8 @@ jobs:
   android:
     needs: test
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v6
@@ -48,7 +58,7 @@ jobs:
           version: 10.15.1
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
       - uses: actions/setup-java@v6
         with:
@@ -114,6 +124,7 @@ jobs:
           name: android-apk-build-${{ github.run_number }}
           path: dist/*.apk
       - name: Buat GitHub Release
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -138,7 +149,7 @@ jobs:
           version: 10.15.1
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Unduh runtime Node iOS

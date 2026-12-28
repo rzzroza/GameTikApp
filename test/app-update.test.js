@@ -49,3 +49,21 @@ test('app-update: install URL must be a release APK of the configured repo', () 
   assert.equal(isAllowedApkUrl(`https://github.com/${repo}/releases/download/v1/a.exe`, repo), false);
   assert.equal(isAllowedApkUrl(`https://evil.example/${repo}/releases/download/v1/a.apk`, repo), false);
 });
+
+test('app-update: versi terpasang lebih baru dari rilis terlihat tidak dilaporkan "terbaru"', () => {
+  // Kasus nyata 2026-12-28: build.14 terpasang, build.14 masih draft,
+  // sehingga /releases/latest mengembalikan build.8. Aplikasi harus menyadari
+  // bahwa ia lebih baru, bukan mengklaim sudah terbaru.
+  const draftBehind = { tag_name: 'v2.0.0-build.8', assets: [{ name: 'openstream-2.0.0-build.8-arm64-v8a.apk', browser_download_url: 'https://github.com/rzzroza/OpenStream/releases/download/v2.0.0-build.8/openstream-2.0.0-build.8-arm64-v8a.apk' }] };
+  const c = checkUpdate(14, draftBehind, 'arm64-v8a');
+  assert.equal(c.available, false);
+  assert.equal(c.latestBuild, 8);
+  assert.ok(14 > c.latestBuild, 'aplikasi harus mendeteksi dirinya lebih baru dari rilis yang terlihat');
+});
+
+test('app-update: rilis yang lebih baru tetap terdeteksi', () => {
+  const newer = { tag_name: 'v2.0.0-build.16', assets: [{ name: 'openstream-2.0.0-build.16-arm64-v8a.apk', browser_download_url: 'https://github.com/rzzroza/OpenStream/releases/download/v2.0.0-build.16/openstream-2.0.0-build.16-arm64-v8a.apk' }] };
+  const c = checkUpdate(14, newer, 'arm64-v8a');
+  assert.equal(c.available, true);
+  assert.equal(c.latestBuild, 16);
+});

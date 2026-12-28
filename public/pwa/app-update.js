@@ -133,12 +133,17 @@ function init() {
       }
       latest = checkUpdate(currentBuild, release, abi);
       checked = true;
+      // Draft release is skipped by /releases/latest, so currentBuild can be newer than the
+      // reported tag. Never claim "up to date" when the app is ahead of what we can see.
+      const aheadOfReported = latest.latestBuild != null && currentBuild > latest.latestBuild;
       if (!latest.available) {
         showAvailable(false);
         setStatus(force
-          ? latest.latestBuild != null
-            ? `Aplikasi sudah terbaru (build ${currentBuild}).`
-            : 'Belum ada rilis aplikasi yang bisa dipasang.'
+          ? aheadOfReported
+            ? `Versi terpasang (build ${currentBuild}) lebih baru dari rilis yang terlihat (build ${latest.latestBuild}).`
+            : latest.latestBuild != null
+              ? `Aplikasi sudah terbaru (build ${currentBuild}).`
+              : 'Belum ada rilis aplikasi yang bisa dipasang.'
           : '');
         return;
       }
@@ -163,11 +168,16 @@ function init() {
     }
     try {
       const result = String(bridge.installUpdate(latest.apk.url, latest.apk.name) || '');
-      setStatus(result === 'izin'
-        ? 'Izinkan pemasangan dari Open Stream di pengaturan, lalu tekan Perbarui aplikasi lagi.'
-        : result === 'invalid'
-          ? 'Alamat pembaruan tidak valid.'
-          : 'Mengunduh pembaruan…');
+      if (result === 'mulai') {
+        setStatus('Mengunduh pembaruan… tunggu sampai dialog pemasangan muncul.');
+        if (installBtn) { installBtn.disabled = true; installBtn.textContent = 'Mengunduh…'; }
+      } else {
+        setStatus(result === 'izin'
+          ? 'Izinkan pemasangan dari Open Stream di pengaturan, lalu tekan Perbarui aplikasi lagi.'
+          : result === 'invalid'
+            ? 'Alamat pembaruan tidak valid.'
+            : 'Gagal membuka pembaruan. Coba lagi.');
+      }
     } catch {
       setStatus('Gagal membuka pembaruan. Coba lagi.');
     }
@@ -180,6 +190,11 @@ function init() {
     if (latest?.tag) writeDismissed(latest.tag);
     if (banner) banner.hidden = true;
   });
+  // Setelah APK selesai dipasang, build di perangkat naik dan penanda "Nanti" milik versi lama
+  // tidak relevan lagi. Bersihkan supaya rilis berikutnya langsung terlihat.
+  if (readDismissed() && latest?.tag && readDismissed() !== latest.tag) {
+    try { localStorage.removeItem(DISMISS_KEY); } catch {}
+  }
   const serverSwitch = $('serverSwitch');
   if (serverSwitch) {
     serverSwitch.hidden = false;
@@ -188,7 +203,24 @@ function init() {
     });
   }
 
-  window.OpenStreamUpdate = { check, install, get latest() { return latest; } };
+  window.OpenStreamUpdate = {
+    check,
+    install,
+    // Dipanggil dari sisi Android setelah unduhan selesai atau gagal.
+    onNative(state) {
+      if (state === 'ready') {
+        setStatus('Pembaruan sudah diunduh. Selesaikan pemasangan di dialog yang muncul.');
+        if (installBtn) { installBtn.disabled = true; installBtn.textContent = 'Siap dipasang'; }
+      } else if (state === 'downloadFailed') {
+        setStatus('Unduhan gagal. Periksa koneksi lalu coba lagi.');
+        if (installBtn) { installBtn.disabled = false; installBtn.textContent = 'Perbarui aplikasi'; }
+      } else if (state === 'installFailed') {
+        setStatus('Pemasang aplikasi tidak terbuka. Coba lagi atau pasang manual dari unduhan.');
+        if (installBtn) { installBtn.disabled = false; installBtn.textContent = 'Perbarui aplikasi'; }
+      }
+    },
+    get latest() { return latest; },
+  };
   check(false);
 }
 

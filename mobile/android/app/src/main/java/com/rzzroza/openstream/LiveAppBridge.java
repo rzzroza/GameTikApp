@@ -270,16 +270,28 @@ public class LiveAppBridge {
                 try {
                     context.startActivity(intent);
                     toast("Pembaruan siap dipasang.");
+                    postUpdateState("ready");
                 } catch (Exception e) {
                     toast("Gagal membuka pemasang aplikasi.");
+                    postUpdateState("installFailed");
                 }
             });
         } catch (Exception e) {
             try { if (tmp.exists()) tmp.delete(); } catch (Exception ignored) {}
             toast("Gagal mengunduh pembaruan.");
+            postUpdateState("downloadFailed");
         } finally {
             if (conn != null) conn.disconnect();
         }
+    }
+
+    // Beri tahu halaman supaya tombol "Perbarui" tidak terus terlihat setelah unduhan selesai.
+    private void postUpdateState(String state) {
+        if (bridge == null || bridge.getWebView() == null) return;
+        String js = "(function(){try{window.OpenStreamUpdate&&window.OpenStreamUpdate.onNative&&window.OpenStreamUpdate.onNative('" + state + "');}catch(e){}})()";
+        main.post(() -> {
+            try { bridge.getWebView().evaluateJavascript(js, null); } catch (Exception ignored) {}
+        });
     }
 
     private void toast(String text) {

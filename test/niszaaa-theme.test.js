@@ -39,9 +39,11 @@ test('niszaaa: character expressions and classroom background exist', () => {
   assert.ok(jpg.length > 10000, 'background too small');
   assert.equal(jpg.subarray(0, 2).toString('hex'), 'ffd8');
   for (const mood of MOODS) {
-    const png = fs.readFileSync(path.join(DIR, 'assets', `niszaaa-${mood}.png`));
-    assert.ok(png.length > 10000, `${mood} png too small`);
-    assert.equal(png.subarray(1, 4).toString(), 'PNG');
+    const p = path.join(DIR, 'assets', `niszaaa-${mood}.webp`);
+    const webp = fs.readFileSync(p);
+    assert.ok(webp.length > 10000, `${mood} webp too small`);
+    assert.equal(webp.subarray(0, 4).toString(), 'RIFF', `${mood} must be a WebP (RIFF)`);
+    assert.equal(webp.subarray(8, 12).toString(), 'WEBP', `${mood} must be a WebP`);
   }
 });
 

@@ -49,7 +49,7 @@
   const images = {};
   for (const m of MOODS) {
     const im = new Image();
-    im.src = `assets/niszaaa-${m}.png`;
+    im.src = `assets/niszaaa-${m}.webp`;
     images[m] = im;
   }
 
@@ -60,7 +60,7 @@
     mood = m;
     const showEl = $(front === 'A' ? 'charB' : 'charA');
     const hideEl = $(front === 'A' ? 'charA' : 'charB');
-    showEl.src = `assets/niszaaa-${m}.png`;
+    showEl.src = `assets/niszaaa-${m}.webp`;
     showEl.classList.add('on');
     hideEl.classList.remove('on');
     front = front === 'A' ? 'B' : 'A';

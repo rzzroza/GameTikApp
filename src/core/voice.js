@@ -10,6 +10,10 @@ export const spokenName = (s) => String(s || '').replace(/[_@.]+/g, ' ').replace
 // Comments read aloud on live: skip links, profanity, and messages that are only emoji / numbers
 const BLOCK = ['anjing', 'anjir', 'bangsat', 'bajingan', 'kampret', 'keparat', 'kontol', 'memek', 'ngentot', 'entot', 'jembut', 'peler', 'titit', 'puki', 'goblok', 'tolol', 'bego', 'idiot', 'fuck', 'shit', 'bitch', 'asshole'];
 const plainWords = (s) => ` ${String(s).normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `;
+export const containsBlocked = (text, extraBlock = []) => {
+  const w = plainWords(text);
+  return [...BLOCK, ...extraBlock].some((b) => w.includes(` ${String(b).toLowerCase()} `));
+};
 export function readableChat(text, extraBlock = []) {
   const t = String(text || '').replace(/\s+/g, ' ').trim();
   if (t.length < 2 || t.length > 90) return '';

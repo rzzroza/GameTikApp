@@ -1,0 +1,175 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createAiHost, MOODS, FALLBACK } from '../src/core/ai-host.js';
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const okJson = (content) => ({ ok: true, json: async () => ({ choices: [{ message: { content } }] }) });
+
+function makeHost(opts = {}) {
+  const replies = [];
+  const thinks = [];
+  const requests = [];
+  const settings = {
+    aiBaseUrl: 'https://api.deepseek.com',
+    aiApiKey: 'sk-tes',
+    aiModel: 'deepseek-chat',
+    aiCooldownMs: 1,
+    ...(opts.settings || {}),
+  };
+  let n = 0;
+  const fetchImpl = opts.fetchImpl || (async (url, init) => {
+    requests.push({ url, init, body: JSON.parse(init.body) });
+    n++;
+    return okJson(JSON.stringify({ teks: `Halo Rina nomor ${n}, semangat ya!`, mood: 'senyum' }));
+  });
+  const host = createAiHost({
+    config: {
+      enabled: true,
+      timeoutMs: 200,
+      baseSpeechMs: 1,
+      msPerChar: 0,
+      bigGiftCoins: 100,
+      context: 4,
+      persona: 'Kamu Niszaaa, host anime yang lembut.',
+      ...(opts.config || {}),
+    },
+    getSettings: () => settings,
+    fetchImpl,
+    onReply: (r) => replies.push(r),
+    onThinking: (t) => thinks.push(t),
+    onStatus: () => {},
+  });
+  return { host, replies, thinks, requests, settings };
+}
+
+const chat = (name, text, at = Date.now()) => ({ kind: 'chat', user: { name }, text, at });
+const gift = (name, opts = {}) => ({ kind: 'gift', user: { name }, gift: { name: opts.gift || 'Rose' }, count: opts.count || 1, total: opts.total || 1, big: Boolean(opts.big), at: Date.now() });
+
+test('ai-host: valid OpenAI-compatible reply is used and request carries auth and persona', async () => {
+  const { host, requests, replies } = makeHost({
+    fetchImpl: async (url, init) => {
+      requests.push({ url, init, body: JSON.parse(init.body) });
+      return okJson(JSON.stringify({ teks: 'Halo Rina, senang kamu datang!', mood: 'senyum' }));
+    },
+  });
+  assert.equal(host.push(chat('Rina', 'halo niszaaa')), true);
+  await wait(5);
+  assert.equal(replies.length, 1);
+  assert.equal(replies[0].text, 'Halo Rina, senang kamu datang!');
+  assert.equal(replies[0].mood, 'senyum');
+  assert.equal(replies[0].source, 'ai');
+  assert.equal(requests[0].url, 'https://api.deepseek.com/chat/completions');
+  assert.equal(requests[0].init.headers.Authorization, 'Bearer sk-tes');
+  assert.match(requests[0].body.messages[0].content, /Niszaaa/);
+  assert.equal(requests[0].body.model, 'deepseek-chat');
+  assert.deepEqual(requests[0].body.response_format, { type: 'json_object' });
+});
+
+test('ai-host: blocked word, link or empty teks falls back to local reply', async () => {
+  for (const bad of ['Halo Rina, dasar anjing!', 'Lihat http://contoh.com ya', '   ']) {
+    const { host, replies } = makeHost({
+      fetchImpl: async () => okJson(JSON.stringify({ teks: bad, mood: 'senyum' })),
+    });
+    host.push(chat('Rina', 'halo'));
+    await wait(5);
+    assert.equal(replies[0].source, 'local', `should fallback for ${JSON.stringify(bad)}`);
+    assert.ok(MOODS.includes(replies[0].mood));
+    assert.ok(replies[0].text.includes('Rina'));
+  }
+});
+
+test('ai-host: fetch error and broken JSON fall back without throwing', async () => {
+  const failing = makeHost({ fetchImpl: async () => { throw new Error('jaringan mati'); } });
+  failing.host.push(chat('Budi', 'halo'));
+  await wait(5);
+  assert.equal(failing.replies[0].source, 'local');
+  assert.match(failing.host.status().lastError, /jaringan mati/);
+
+  const broken = makeHost({ fetchImpl: async () => okJson('bukan json') });
+  broken.host.push(chat('Siti', 'halo'));
+  await wait(5);
+  assert.equal(broken.replies[0].source, 'local');
+  assert.ok(broken.replies[0].text.includes('Siti'));
+});
+
+test('ai-host: missing API key uses fallback without calling fetch and reports not ready', async () => {
+  let called = 0;
+  const { host, replies } = makeHost({
+    settings: { aiApiKey: '' },
+    fetchImpl: async () => { called++; return okJson('{}'); },
+  });
+  assert.equal(host.status().ready, false);
+  host.push(chat('Dewi', 'apa kabar'));
+  await wait(5);
+  assert.equal(called, 0);
+  assert.equal(replies[0].source, 'local');
+  assert.ok(replies[0].text.includes('Dewi'));
+});
+
+test('ai-host: newest comment wins during the 3 second cooldown', async () => {
+  const { host, replies } = makeHost({
+    fetchImpl: async (url, init) => {
+      const body = JSON.parse(init.body);
+      const prompt = body.messages[body.messages.length - 1].content;
+      const name = (prompt.match(/Penonton (\S+)/) || [])[1] || '?';
+      return okJson(JSON.stringify({ teks: `Halo ${name}, siap!`, mood: 'senyum' }));
+    },
+    config: { baseSpeechMs: 10, msPerChar: 1 },
+  });
+  const settings = host; // keep reference
+  host.push(chat('A', 'komentar A'));
+  await wait(5);
+  assert.equal(replies.length, 1);
+  host.push(chat('B', 'komentar B'));
+  host.push(chat('C', 'komentar C'));
+  await wait(60);
+  assert.equal(replies.length, 2);
+  assert.equal(replies[1].userText, 'komentar C');
+  assert.ok(replies[1].text.includes('C'));
+});
+
+test('ai-host: big gift jumps the cooldown and asks for bangga or kaget mood', async () => {
+  const requests = [];
+  const { host, replies } = makeHost({
+    config: { baseSpeechMs: 1, msPerChar: 0, bigGiftCoins: 100 },
+    settings: { aiCooldownMs: 5000 },
+    fetchImpl: async (url, init) => {
+      const body = JSON.parse(init.body);
+      requests.push(body);
+      return okJson(JSON.stringify({ teks: 'Wah Rina, makasih banyak!', mood: 'kaget' }));
+    },
+  });
+  host.push(chat('A', 'halo'));
+  await wait(5);
+  assert.equal(replies.length, 1);
+  // now in a 5 second cooldown; a big gift must not wait
+  host.push(gift('Rina', { gift: 'Rocket', big: true, total: 500 }));
+  await wait(20);
+  assert.equal(replies.length, 2);
+  assert.equal(replies[1].mood, 'kaget');
+  const prompt = requests[requests.length - 1].messages.at(-1).content;
+  assert.match(prompt, /bangga/);
+  assert.match(prompt, /kaget/);
+});
+
+test('ai-host: history from previous replies is sent as context', async () => {
+  const { host, requests } = makeHost();
+  host.push(chat('Rina', 'suka pelajaran apa'));
+  await wait(5);
+  host.push(chat('Budi', 'halo juga'));
+  await wait(20);
+  host.push(chat('Siti', 'lanjut dong'));
+  await wait(20);
+  assert.ok(requests.length >= 3);
+  const last = requests[requests.length - 1].body.messages;
+  const joined = last.map((m) => m.content).join('\n');
+  assert.match(joined, /suka pelajaran apa/);
+  assert.match(joined, /Budi/);
+});
+
+test('ai-host: fallback templates mention the viewer and vary by mood', () => {
+  assert.ok(MOODS.includes('mikir'));
+  for (const mood of MOODS) {
+    assert.ok(Array.isArray(FALLBACK[mood]) && FALLBACK[mood].length >= 2, `${mood} needs fallback lines`);
+  }
+});

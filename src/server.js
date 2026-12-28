@@ -13,7 +13,7 @@ import { createGiftCatalog } from './core/gift-catalog.js';
 import { sanitizeRules } from './core/rules.js';
 import { createManager } from './providers/manager.js';
 import { createDemo } from './providers/demo.js';
-import { listThemes, loadTheme, settingValues } from './themes.js';
+import { listThemes, loadTheme, settingValues, redactSettings } from './themes.js';
 import { createVoice, fill, voiceFor, naturalProsody, speakNumbers } from './core/voice.js';
 import { createTTS } from './core/tts.js';
 import { createDraws } from './core/draws.js';
@@ -21,6 +21,7 @@ import { createProgression } from './core/progression.js';
 import { createTelemetry } from './core/telemetry.js';
 import { createMemeBattle, loadMemeBattleContent, parseVote } from './core/meme-battle.js';
 import { createMbgSawit, loadMbgSawitContent } from './core/mbg-sawit.js';
+import { createAiHost } from './core/ai-host.js';
 import {
   TUNNEL_HOST, loadRemoteToken, regenerateRemoteToken, lanAddresses, readCookie, createTunnelHub,
 } from './remote.js';
@@ -56,6 +57,8 @@ const require = createRequire(import.meta.url);
 // ---------- Theme, rules, session ----------
 let theme, rules, session, engine, themeSettings, progression;
 let game = null, gameTimer = null, gameKind = '';
+let aiHost = null;
+const publicSettings = () => redactSettings(theme, themeSettings);
 let liveConnected = false;
 let warmup = true; // game voice stays quiet on an empty room until a live/demo event or host command
 let periodicTimer = null;
@@ -92,7 +95,7 @@ function speak(text, meta = {}) {
   const low = LOW.has(about) || (about === 'chat' && themeSettings.hostAntiCollision);
   const spoken = speakNumbers(text);
   const prosody = CACHED.has(about) ? picked.prosody : naturalProsody(picked.prosody, spoken);
-  const go = () => tts.say(spoken, { voice: picked.voice, prosody, meta, fallback: v.fallback, priority: PRIORITY.has(about), low, cache: CACHED.has(about) });
+  const go = () => tts.say(spoken, { voice: picked.voice, prosody, meta, fallback: v.fallback, priority: PRIORITY.has(about) || Boolean(meta.priority), low, cache: CACHED.has(about) });
   // voice.delay: { "draw": 2300 } waits to sync with the visuals (the fortune card opens after the fortune-stick cup is shaken)
   const wait = Number(v.delay?.[about]) || 0;
   if (wait) setTimeout(go, wait); else go();
@@ -144,6 +147,7 @@ function emitEvent(ev) {
   // chat votes ("1", "pilih 2", ...) belong to the game; the host does not read them aloud
   const voteOnly = gameKind === 'vote' && ev.kind === 'chat' && parseVote(ev.text) > 0;
   if (!ev.test && !voteOnly) speak(voice.line(voiceCfg(), ev), { for: ev.user?.id || '', about: ev.draw ? 'draw' : ev.kind });
+  if (aiHost && themeSettings.hostComment !== false && !ev.test && (ev.kind === 'chat' || ev.kind === 'gift')) aiHost.push(ev);
 }
 const rulesFile = (id) => path.join(DATA, `rules-${id}.json`);
 const settingsFile = (id) => path.join(DATA, `theme-settings-${id}.json`);
@@ -156,6 +160,21 @@ function activate(themeId) {
   try { saved = JSON.parse(fs.readFileSync(rulesFile(theme.id), 'utf8')); } catch {}
   rules = sanitizeRules(saved || theme.rules, actionIds);
   themeSettings = settingValues(theme, readJson(settingsFile(theme.id)));
+  aiHost?.clear?.();
+  aiHost = null;
+  if (theme.ai?.enabled) {
+    aiHost = createAiHost({
+      config: theme.ai,
+      getSettings: () => themeSettings,
+      onReply: (r) => {
+        broadcast({ type: 'event', ev: { kind: 'host', ...r } });
+        warmup = false;
+        speak(r.text, { for: '', about: r.gift ? 'gift' : 'chat', priority: r.big || r.test });
+      },
+      onThinking: (t) => broadcast({ type: 'event', ev: { kind: 'hostThink', ...t } }),
+      onStatus: (status) => broadcast({ type: 'aiStatus', status }, 'control'),
+    });
+  }
   session?.flush();
   progression?.save();
   progression?.flush();
@@ -616,8 +635,8 @@ const publicTheme = () => ({
 const guideData = () => ({ rules, gifts: catalog.list().map((g) => ({ id: g.id, name: g.name, coins: g.coins, image: g.image })) });
 
 function init(ws) {
-  const base = { type: 'init', theme: publicTheme(), state: stateMsg(), settings: themeSettings, game: game?.state() || null };
-  if (ws.role === 'control') send(ws, { ...base, rules, gifts: catalog.list(), presetGifts: demo.gifts.map((g) => ({ id: g.id, name: g.name, coins: g.unitCoins, image: '' })), themes: listThemes(THEME_DIRS).filter((t) => !t.template).map(({ dir, ...t }) => t), config: { provider: config.provider || 'auto', tiktokUsername: config.tiktokUsername || '', tikfinityUrl: config.tikfinityUrl } });
+  const base = { type: 'init', theme: publicTheme(), state: stateMsg(), settings: publicSettings(), game: game?.state() || null };
+  if (ws.role === 'control') send(ws, { ...base, ai: aiHost?.status() || null, rules, gifts: catalog.list(), presetGifts: demo.gifts.map((g) => ({ id: g.id, name: g.name, coins: g.unitCoins, image: '' })), themes: listThemes(THEME_DIRS).filter((t) => !t.template).map(({ dir, ...t }) => t), config: { provider: config.provider || 'auto', tiktokUsername: config.tiktokUsername || '', tikfinityUrl: config.tikfinityUrl } });
   else send(ws, { ...base, players: session.active(config.snapshotPlayers || 300), guide: guideData() });
 }
 
@@ -700,10 +719,18 @@ const CONTROL = {
     broadcast({ type: 'guide', ...guideData() }, 'overlay');
   },
   saveSettings(m) {
-    themeSettings = settingValues(theme, { ...themeSettings, ...(m.values || {}) });
+    const patch = { ...(m.values || {}) };
+    for (const f of theme.settings) if (f.secret && (patch[f.id] === '' || patch[f.id] === '********')) delete patch[f.id];
+    themeSettings = settingValues(theme, { ...themeSettings, ...patch });
     fs.mkdirSync(DATA, { recursive: true });
     fs.writeFileSync(settingsFile(theme.id), JSON.stringify(themeSettings, null, 2));
-    broadcast({ type: 'settings', values: themeSettings });
+    broadcast({ type: 'settings', values: publicSettings() });
+    if (aiHost) broadcast({ type: 'aiStatus', status: aiHost.status() }, 'control');
+  },
+  async aiTest(m) {
+    if (!aiHost) return;
+    await aiHost.test({ name: m.name, text: m.text });
+    broadcast({ type: 'aiStatus', status: aiHost.status() }, 'control');
   },
   testVoice(m) {
     const was = { ...themeSettings };
@@ -807,6 +834,7 @@ server.listen(PORT, HOSTS[0], () => {
 
 async function shutdown(code = 0) {
   clearInterval(heartbeat);
+  aiHost?.clear?.();
   clearInterval(periodicTimer);
   tunnelHub.stop();
   demo.stop();

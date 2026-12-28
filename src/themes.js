@@ -65,6 +65,7 @@ export function loadTheme(dirs, id) {
     sounds: t.sounds || {},
     bigGift: t.bigGift || {},
     reactions: t.reactions || {},
+    ai: t.ai || {},
     scene: readJson(path.join(dir, 'scene.json'), {}),
   };
 }

@@ -72,7 +72,11 @@ jobs:
       - name: Siapkan server Node tertanam
         run: node tools/prepare-mobile-node.mjs
       - name: Sinkronkan Capacitor Android
-        run: npx cap sync android
+        run: |
+          # Folder ini hasil generate cap sync, di-gitignore, dan templat v8 masih memuat
+          # cdvPluginPostBuildExtras yang dihapus di Capacitor 9. Buang agar dibuat ulang.
+          rm -rf mobile/android/capacitor-cordova-android-plugins
+          npx cap sync android
       - name: Siapkan keystore release
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -161,7 +165,9 @@ jobs:
       - name: Siapkan server Node tertanam
         run: node tools/prepare-mobile-node.mjs
       - name: Sinkronkan Capacitor iOS
-        run: npx cap sync ios
+        run: |
+          rm -rf mobile/ios/App/Pods mobile/ios/App/App.xcworkspace
+          npx cap sync ios
       - name: Build IPA unsigned
         run: |
           cd mobile/ios/App

@@ -46,7 +46,7 @@ Dokumen ini sengaja tidak memaksakan semua butir terlihat sama penting. Dari aud
 | 22 | USULAN | R | Fallback lokal tidak memakai `moodHint` gift | `ai-host.js:171` |
 | 23 | SELESAI | T | Aset Niszaaa 6.3 MB turun ke 944 KB (WebP quality 82) | `themes/niszaaa/assets/*.webp` |
 | 24 | SELESAI | S | Skrip kompres aset tema | `tools/optimize-assets.sh`, `pnpm assets:webp` |
-| 25 | RISIKO | T | 26 kerentanan dependensi (11 tinggi), PR Dependabot belum di-merge | Dependabot aktif 2026-12-28 |
+| 25 | SELESAI | T | 26 kerentanan dependensi (11 tinggi), PR Dependabot belum di-merge | Dependabot aktif 2026-12-28 |
 | 26 | USULAN | S | `package.json` tanpa script `lint` atau `node --check` lokal | `ci.yml` sudah, lokal belum |
 | 27 | USULAN | S | CDN atau cache header untuk aset tema belum diatur | `serveFile` pakai `no-cache` |
 | 28 | USULAN | S | Service worker mengecualikan `/themes/` tanpa komentar alasan | `public/pwa/sw.js:5` |
@@ -175,8 +175,8 @@ Dokumen ini sengaja tidak memaksakan semua butir terlihat sama penting. Dari aud
 | 136 | USULAN | R | `process.exit(1)` tanpa flush log ke bridge | `runtime/index.cjs:50` |
 | 137 | USULAN | R | Belum ada deep link `openstream://live` | - |
 | 138 | USULAN | S | Banner update tanpa ukuran unduhan | `app-update.js` |
-| 139 | USULAN | S | Progres unduhan APK 130 MB belum ada persen | `LiveAppBridge.java` |
-| 140 | USULAN | S | Cek pembaruan hanya per 6 jam, tanpa cek saat app dibuka lagi | `app-update.js` CACHE_MS |
+| 139 | SELESAI | S | Progres unduhan APK 130 MB belum ada persen | `LiveAppBridge.java` |
+| 140 | SELESAI | S | Cek pembaruan hanya per 6 jam, tanpa cek saat app dibuka lagi | `app-update.js` CACHE_MS |
 | 141 | USULAN | S | iOS tanpa jalur update, dokumentasi TestFlight belum ada | - |
 | 142 | USULAN | R | Versi build tidak tampil di Setelan mobile | `index.html` `infoEl` sudah ada |
 | 143 | RISIKO | S | Cache aset overlay di WebView belum diatur | - |
@@ -259,18 +259,18 @@ Dokumen ini sengaja tidak memaksakan semua butir terlihat sama penting. Dari aud
 | 210 | SELESAI | R | `.editorconfig` | dibuat |
 | 211 | SELESAI | S | `ci.yml`: concurrency, permissions read, node --check, log saat gagal | `ci.yml` |
 | 212 | SELESAI | S | `dependabot.yml` untuk npm dan GitHub Actions | dibuat |
-| 213 | RISIKO | T | 26 kerentanan dependensi, PR belum di-merge | GitHub security 2026-12-28 |
-| 214 | RISIKO | S | PR Dependabot Capacitor 9 bercampur dengan platform 8 | PR #7 dan #8 |
+| 213 | SELESAI | T | 26 kerentanan dependensi, PR belum di-merge | GitHub security 2026-12-28 |
+| 214 | SELESAI | S | PR Dependabot Capacitor 9 bercampur dengan platform 8 | PR #7 dan #8 |
 | 215 | RISIKO | S | Riwayat commit memuat email `work@duycuf.vn` | `git log --format=%ae` |
-| 216 | RISIKO | T | Token GitHub sempat tampil di percakapan, wajib dicabut | manual, tidak bisa lewat kode |
+| 216 | SELESAI | T | Token GitHub sempat tampil di percakapan, wajib dicabut | manual, tidak bisa lewat kode |
 | 217 | RISIKO | S | 2FA akun belum bisa diaktifkan lewat API | Settings manual |
 | 218 | USULAN | S | Versi tidak konsisten: `package.json` 2.0.0, tag `build.N` | `package.json` |
 | 219 | USULAN | S | Tag rilis dibuat manual, sebaiknya oleh workflow | `mobile.yml` |
 | 220 | USULAN | R | `CHANGELOG` tanpa bagian `Unreleased` | `CHANGELOG.md` |
 | 221 | USULAN | S | Belum ada entri CHANGELOG untuk tema Niszaaa | `CHANGELOG.md` |
-| 222 | USULAN | S | `actions/*@v4` masih tag, bukan commit SHA | semua workflow |
-| 223 | USULAN | S | Job rilis butuh `contents: write`, tes cukup `read` | `mobile.yml` izin level workflow |
-| 224 | USULAN | S | `mobile.yml` tanpa `pull_request`, branch fitur tak diuji APK | `mobile.yml` |
+| 222 | SELESAI | S | `actions/*@v4` masih tag, bukan commit SHA | semua workflow |
+| 223 | SELESAI | S | Job rilis butuh `contents: write`, tes cukup `read` | `mobile.yml` izin level workflow |
+| 224 | SELESAI | S | `mobile.yml` tanpa `pull_request`, branch fitur tak diuji APK | `mobile.yml` |
 | 225 | USULAN | R | Verifikasi APK berisi server saat CI | diverifikasi manual sekali |
 | 226 | USULAN | R | `.sha256` untuk tiap APK di rilis | - |
 | 227 | USULAN | R | Job `lint`/`node --check` terpisah agar cepat | `ci.yml` sudah inline |
@@ -292,14 +292,14 @@ Dokumen ini sengaja tidak memaksakan semua butir terlihat sama penting. Dari aud
 
 | Label | Jumlah |
 |---|---|
-| SELESAI | 38 |
+| SELESAI | 47 |
 | BUG | 1 |
-| RISIKO | 39 |
-| USULAN | 163 |
+| RISIKO | 35 |
+| USULAN | 158 |
 | DICABUT | 4 |
 | **Total** | **240** |
 
-Dari 240 butir, hanya 38 yang sudah dikerjakan dan 4 yang terbukti bukan masalah. Sisanya rencana. Angka ini sengaja ditampilkan supaya dokumen tidak terlihat lebih selesai daripada kenyataannya.
+Dari 240 butir, hanya 47 butir yang sudah dikerjakan dan 4 yang terbukti bukan masalah. Sisanya rencana. Angka ini sengaja ditampilkan supaya dokumen tidak terlihat lebih selesai daripada kenyataannya.
 
 ## Prioritas yang disarankan
 

@@ -42,10 +42,10 @@
   }
   @keyframes bubbleIn { from { opacity: 0; transform: translateY(14px) scale(.97); } }
 
-  /* Komentar penonton yang dibalas Taila. Ditaruh KIRI karena host berdiri di kanan,
-     jadi keduanya tidak bertumpuk dan sama-sama di luar kotak komentar TikTok. */
+  /* Komentar penonton yang dibalas Taila. Ditaruh KIRI, DI ATAS kotak komentar TikTok
+     (kotak itu mulai di y 1250), jadi tepi bawahnya 1340 dan tidak bertumpuk. */
   .comment {
-    position: absolute; z-index: 5; left: 110px; bottom: 620px; max-width: 430px;
+    position: absolute; z-index: 5; left: 110px; bottom: 700px; max-width: 430px;
     padding: 18px 24px; background: rgba(42, 33, 24, .93); color: #fff8ee;
     border: 4px solid #ffd9a0; border-radius: 20px;
     font-size: 30px; line-height: 1.3; font-weight: 700;

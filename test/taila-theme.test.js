@@ -104,6 +104,12 @@ test('taila: the comment bubble and the host do not overlap', () => {
   const commentMax = num('max-width');
   assert.ok(commentLeft + commentMax < hostLeft,
     `comment (x ${commentLeft}..${commentLeft + commentMax}) must end before the host (x ${Math.round(hostLeft)})`);
+
+  // Kotak komentar TikTok: x 0..720, y 1250..1760. Gelembung harus di ATASNYA, bukan menimpanya.
+  const bottom = num('bottom');
+  const bubbleBottomY = H - bottom;
+  assert.ok(bubbleBottomY < 1250,
+    `comment bottom ${bubbleBottomY} must sit above the TikTok comment box that starts at y 1250`);
 });
 
 test('taila: the API key is secret and never leaves the server', () => {

@@ -54,5 +54,10 @@
     "@capacitor/ios": "9.2.1",
     "@capawesome/capacitor-nodejs": "0.4.0"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "pnpm": {
+    "overrides": {
+      "axios": "1.23.0"
+    }
+  }
 }

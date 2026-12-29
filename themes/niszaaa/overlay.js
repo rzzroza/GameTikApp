@@ -11,6 +11,8 @@
   let bubbleTimer = null;
   let commentTimer = null;
   let secondTimer = null;
+  let hostLife = null;
+  let idleGestureTimer = null;
   let raf = 0;
   let soundOn = false;
   let wakeLock = null;
@@ -65,6 +67,15 @@
     showEl.classList.add('on');
     hideEl.classList.remove('on');
     front = front === 'A' ? 'B' : 'A';
+    reactTo(m);
+  }
+
+  // Gerak singkat yang menyertai pergantian mood, supaya tidak terlihat seperti gambar diam.
+  function reactTo(m) {
+    const life = hostLife;
+    if (!life) return;
+    const g = { kaget: 'warn', bangga: 'cheer', senyum: 'thanks', malu: 'ask', mikir: 'ask', cemberut: 'warn' }[m];
+    if (g) life.gesture(g);
   }
 
   function showComment(text) {
@@ -131,8 +142,28 @@
     raf = requestAnimationFrame(frame);
   }
 
+  function attachLife() {
+    if (hostLife || !window.HostLife?.attach) return;
+    hostLife = window.HostLife.attach(document.querySelector('.character'), {
+      kind: 'female',
+      gestureEl: document.querySelector('.character'),
+      getVoiceProfile: () => 'female',
+    });
+    // Sesekali bergerak saat tidak ada percakapan, supaya tidak terlihat seperti foto.
+    const jadwal = () => {
+      idleGestureTimer = setTimeout(() => {
+        if (!document.hidden && stage.dataset.speaking !== 'true') {
+          hostLife?.gesture(['ask', 'thanks', 'wave'][Math.floor(Math.random() * 3)]);
+        }
+        jadwal();
+      }, 9000 + Math.random() * 9000);
+    };
+    jadwal();
+  }
+
   function onReady() {
     applyAudio();
+    attachLife();
     try { Kit.audio?.init(); } catch {}
     if (Live.muted) $('startBtn').hidden = true;
     startLoop();

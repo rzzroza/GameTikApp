@@ -1,0 +1,130 @@
+{
+  "name": "Taila · Host AI",
+  "description": "Host AI 3D di ruang kelas: karakter Taila (Taila | Original work oleh Partaevil) berdiri di depan papan tulis, membalas komentar dan gift dengan balasan AI dan suara perempuan Indonesia.",
+  "width": 1080,
+  "height": 1920,
+  "ai": {
+    "enabled": true,
+    "baseUrl": "https://api.deepseek.com",
+    "model": "deepseek-chat",
+    "timeoutMs": 8000,
+    "context": 4,
+    "bigGiftCoins": 100,
+    "persona": "Kamu Taila, host live santai yang ceria dan sedikit usil, suka menyemangati penonton dan suka bercanda ringan. Kamu sedang live dari ruang kelas. Balas dalam bahasa Indonesia, maksimal 25 kata, sebut nama penonton, jangan pernah menulis link, emoji, atau kata kasar."
+  },
+  "actions": [
+    {
+      "id": "nod",
+      "label": "Mengangguk",
+      "icon": "",
+      "card": "GIFT",
+      "description": "Host mengangguk dan berkilau",
+      "steps": [
+        { "sound": "small" },
+        { "fx": "emit", "preset": "spark", "at": "head", "count": 12 }
+      ]
+    },
+    {
+      "id": "cheer",
+      "label": "Bersorak",
+      "icon": "",
+      "card": "GIFT BESAR",
+      "description": "Host bersorak, confetti turun",
+      "steps": [
+        { "sound": "big" },
+        { "fx": "emit", "preset": "confetti", "at": "head", "count": 60 }
+      ]
+    }
+  ],
+  "rules": {
+    "joinMode": "all",
+    "joinKeywords": ["halo", "hai", "hi"],
+    "bigGiftCoins": 100,
+    "giftTiers": [
+      { "minCoins": 1, "action": "nod", "label": "Gift kecil" },
+      { "minCoins": 100, "action": "cheer", "label": "Gift besar" }
+    ],
+    "giftOverrides": [],
+    "chatCommands": [
+      { "keywords": ["halo", "hai", "hi"], "match": "exact", "action": "nod", "label": "Sapa", "cooldownMs": 8000 }
+    ]
+  },
+  "characters": [
+    {
+      "id": "taila",
+      "label": "Taila",
+      "model": "assets/3d/taila.glb",
+      "height": 1.62,
+      "weight": 1,
+      "clips": { "idle": "Idle", "walk": "Walk", "cheer": "Cheer", "wave": "Wave" }
+    }
+  ],
+  "animations": {},
+  "npcs": [
+    {
+      "id": "host",
+      "name": "Taila",
+      "at": "stage",
+      "pose": "stand",
+      "character": "taila",
+      "showName": false,
+      "reactions": {
+        "bigGift": [{ "play": "cheer", "times": 2 }]
+      }
+    }
+  ],
+  "titles": [
+    { "minCoins": 0, "label": "Penonton" },
+    { "minCoins": 50, "label": "Teman kelas" },
+    { "minCoins": 500, "label": "Murid teladan" }
+  ],
+  "goals": [{ "id": "likes", "metric": "likes", "label": "Target suka", "every": 1000 }],
+  "voice": {
+    "enabled": true,
+    "voice": "id-ID-GadisNeural",
+    "prosody": { "pitch": "+18%", "rate": 0.95 },
+    "fallback": "local",
+    "giftMinCoins": 1,
+    "gift": [],
+    "bigGift": [],
+    "join": [],
+    "chat": [],
+    "follow": [],
+    "title": [],
+    "goal": [],
+    "draw": [],
+    "cooldown": {},
+    "delay": {},
+    "fallbackWords": [],
+    "voices": {
+      "female": { "voice": "id-ID-GadisNeural", "prosody": { "pitch": "+18%", "rate": 0.95 } },
+      "male": { "voice": "id-ID-ArdiNeural", "prosody": { "pitch": "-2%", "rate": 0.97 } }
+    }
+  },
+  "periodic": { "everyMinutes": 4, "quietSeconds": 20, "title": "INFO", "items": [] },
+  "prompts": { "everySeconds": 90, "quietSeconds": 25, "items": [] },
+  "hud": {
+    "title": false,
+    "counters": false,
+    "giftCard": false,
+    "tiers": false,
+    "board": false,
+    "ticker": false,
+    "goal": false,
+    "guide": false
+  },
+  "colors": {},
+  "sounds": {},
+  "text": {},
+  "settings": [
+    { "id": "aiApiKey", "label": "API key DeepSeek", "type": "text", "secret": true, "default": "" },
+    { "id": "aiBaseUrl", "label": "Alamat API (OpenAI-compatible)", "type": "text", "default": "https://api.deepseek.com" },
+    { "id": "aiModel", "label": "Model AI", "type": "text", "default": "deepseek-chat" },
+    { "id": "aiCooldownMs", "label": "Jeda setelah balasan", "type": "range", "min": 1000, "max": 10000, "step": 500, "default": 3000, "unit": " ms" },
+    { "id": "voiceEnabled", "label": "Suara Taila aktif", "type": "toggle", "default": true },
+    { "id": "hostComment", "label": "Taila membalas komentar dan gift", "type": "toggle", "default": true },
+    { "id": "voiceVolume", "label": "Volume suara Taila", "type": "range", "min": 0, "max": 100, "step": 5, "default": 90, "unit": "%" },
+    { "id": "voiceFx", "label": "Efek suara lembut", "type": "toggle", "default": true },
+    { "id": "voiceSoftness", "label": "Tingkat kelembutan suara", "type": "range", "min": 0, "max": 100, "step": 5, "default": 70, "unit": "%" }
+  ]
+}

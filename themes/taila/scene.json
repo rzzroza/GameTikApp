@@ -1,0 +1,33 @@
+{
+  "renderer": "3d",
+  "camera": {
+    "position": [0, 1.7, 3.4],
+    "target": [0, 1.05, -3],
+    "fov": 40
+  },
+  "background": "#2a2118",
+  "fog": { "color": "#2a2118", "near": 16, "far": 34 },
+  "lights": {
+    "ambient": 1.1,
+    "sun": { "intensity": 1.5, "position": [4, 7, 5], "shadows": false },
+    "points": [
+      { "at": [-2.5, 2.6, -1], "color": "#ffd9a0", "intensity": 12, "distance": 9 },
+      { "at": [2.5, 2.6, -1], "color": "#ffb977", "intensity": 10, "distance": 9 }
+    ]
+  },
+  "world": "assets/3d/classroom.glb",
+  "worldScale": 1,
+  "floor": { "x": [-2.2, 2.2], "z": [-4, 2], "color": "#8a6a4a" },
+  "aisle": { "x": 0, "half": 0.8 },
+  "spacing": 1.1,
+  "seats": [],
+  "points": {
+    "stage": [0, -3],
+    "focus": [0, 1.15, -3],
+    "entry": [0, 0, 3]
+  },
+  "facing": "camera",
+  "maxAnimated": 40,
+  "fps": 30,
+  "walkSpeed": 1.3
+}

@@ -156,9 +156,25 @@
     ready = true;
     for (const [u, o] of pending.users.splice(0)) ensure(u, o);
     if (pending.top) seatTop(pending.top);
+    if (new URLSearchParams(location.search).has('clips')) setTimeout(reportClips, 1500);
   }
 
   function configure(s) { settings = s || {}; setAmbient(settings.ambientFx !== false); applyChroma(); }
+
+  // ?clips: tampilkan nama animasi di dalam model, supaya "clips" di theme.json bisa disetel tepat.
+  function reportClips() {
+    const lines = [];
+    for (const c of chars) {
+      const list = (c.gltf?.animations || []).map((a) => a.name);
+      lines.push(`${c.id}: ${list.length ? list.join(', ') : '(tidak ada animasi)'}`);
+    }
+    const el = document.createElement('pre');
+    el.id = 'kit-clips';
+    el.style.cssText = 'position:fixed;left:0;top:0;right:0;z-index:9999;margin:0;padding:16px;background:rgba(0,0,0,.86);color:#8ff;font:600 20px monospace;white-space:pre-wrap;pointer-events:none';
+    el.textContent = `Animasi di model (${chars.length} karakter):\n\n${lines.join('\n\n')}`;
+    document.body.append(el);
+    console.log('[Kit.scene3d] animasi:', lines);
+  }
 
   // Green screen (chroma key) for keying in OBS: only people, lights and effects remain on a plain green background
   function applyChroma() {
@@ -404,10 +420,16 @@
     const want = String(c.clips?.[name] || name).toLowerCase();
     return list.find((a) => a.name.toLowerCase() === want) || list.find((a) => a.name.toLowerCase().endsWith('|' + want)) || list.find((a) => a.name.toLowerCase().includes(want)) || null;
   }
+  // Model dengan satu klip panjang (mis. adegan pendek) tetap bergerak: pakai klip pertama untuk idle.
+  function idleFallback(c) {
+    const list = c.gltf?.animations || [];
+    return list.length ? list[0] : null;
+  }
   function action(p, name) {
     if (!p.mixer) return null;
     if (p.actions[name] !== undefined) return p.actions[name];
-    const clip = findClip(p.char, name);
+    let clip = findClip(p.char, name);
+    if (!clip && name === 'idle') clip = idleFallback(p.char);
     return (p.actions[name] = clip ? p.mixer.clipAction(clip) : null);
   }
   function setClip(p, name, once = false) {

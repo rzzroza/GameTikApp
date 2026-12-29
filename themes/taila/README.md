@@ -76,6 +76,42 @@ Kalau ingin komposisi lain, ubah `camera.position` dan `points.stage` bersamaan:
 | `theme.js` | Efek bintang saat gift besar |
 | `CREDITS.md` | Kredit wajib CC BY |
 
+## Kalau memakai model dari Sketchfab (satu adegan penuh)
+
+Beberapa model (mis. "Chibi Rem - Confession") tidak diunggah sebagai karakter saja,
+tetapi satu adegan: karakter + lantai + panggung + properti. Mesin 3D sekarang menangani itu:
+
+- **Lantai bawaan dibuang.** Semua mesh yang tingginya kurang dari setengah tinggi total
+  dianggap dekorasi dan dihapus. Kalau karakter dan adegannya menyatu jadi satu mesh,
+  pembuangan tidak bisa bekerja dan seluruh adegan ikut tampil.
+- **Kaki diturunkan otomatis.** Model yang aslinya berdiri di `y 0.5` tidak akan melayang.
+- **Latar kelas dikosongkan** kalau tidak mau dua lantai bertumpuk: setel `"world": ""`
+  di `scene.json`.
+
+### Menyetel nama animasi
+
+Model dengan animasi bisa punya nama klip apa saja. Untuk melihatnya, buka overlay dengan
+`?clips`:
+
+```
+/overlay?clips
+```
+
+Akan muncul daftar nama klip di layar dan di console, misalnya:
+
+```
+taila: Idle, Walk, Wave
+```
+
+Salin nama itu ke `theme.json`:
+
+```json
+"clips": { "idle": "Idle", "walk": "Walk", "cheer": "Wave" }
+```
+
+Kalau nama `idle` tidak cocok, model tetap bergerak memakai klip pertama yang ditemukan
+(perilaku cadangan), jadi tidak akan berdiri kaku.
+
 ## Batasan yang saya ketahui
 
 - Taila hanya 1 klip animasi. Tidak ada gerak mulut, tidak ada kedip mata.

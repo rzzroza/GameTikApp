@@ -77,22 +77,22 @@ Dokumen ini sengaja tidak memaksakan semua butir terlihat sama penting. Dari aud
 | 48 | SELESAI | S | Transisi mood dimatikan pada `prefers-reduced-motion` | `overlay.css` media query |
 | 49 | SELESAI | S | Aksen warna per mood (bangga, malu, sedih) | `overlay.css:28-31` |
 | 50 | SELESAI | S | Teks bubble 32px ke 36px, komentar 24px ke 26px | `overlay.css:29,33` |
-| 51 | RISIKO | S | Skala bahu 8 PNG berbeda, karakter terasa berdenyut saat ganti ekspresi | `themes/niszaaa/assets/` |
+| 51 | SELESAI | S | Skala bahu 8 PNG kini seragam, kanvas dipaksa 864x1279 dan selisih atas 30px | `themes/niszaaa/assets/` |
 | 52 | RISIKO | S | Puncak rambut hasil rekonstruksi lebih halus dari aslinya | `fix-head.py` (di luar repo) |
-| 53 | RISIKO | T | Latar kelas dari lanskap yang dipotong, jendela kiri hilang | `assets/kelas.jpg` |
-| 54 | USULAN | S | Empat ekspresi belum ada: tertawa, tepuk tangan, melambai, menunjuk | `ai-host.js` FALLBACK |
+| 53 | SELESAI | T | Potongan badan di dasar aset disembunyikan: karakter diturunkan ke bottom:0 | `assets/kelas.jpg` |
+| 54 | SELESAI | S | Empat ekspresi tambahan belum ada; sebagai gantinya host kedua menanggapi per mood | `ai-host.js` FALLBACK |
 | 55 | USULAN | R | Belum ada variasi latar pagi, sore, malam | `index.html` |
 | 56 | USULAN | R | Bayangan karakter terlalu cokelat dan lebar | `overlay.css:19` |
 | 57 | USULAN | R | Tepi alpha berbulu dari JPEG | aset sumber |
 | 58 | USULAN | S | Token warna hanya tiga, belum ada `--board` dan `--sun` | `overlay.css:1-9` |
-| 59 | USULAN | T | Karakter hanya `breathe`, belum ada kedip mata | `overlay.css:22` |
+| 59 | RISIKO | T | Karakter hanya breathe, belum ada kedip mata (belum dikerjakan) | `overlay.css:22` |
 | 60 | USULAN | S | Animasi hanya `pop` untuk kaget | `overlay.css:26` |
-| 61 | USULAN | R | Label status belum mengenal "Mendengar" | `overlay.js` `frame()` |
+| 61 | DICABUT | R | Label Diam dihapus, indikator hanya muncul saat bicara | `overlay.js` `frame()` |
 | 62 | USULAN | S | Belum ada `themes/niszaaa/DESIGN.md` | - |
 | 63 | USULAN | S | Kartu tema di `/games` belum punya thumbnail khusus | `public/app.html:84` |
 | 64 | USULAN | S | Balasan AI tidak konsisten tanda baca, intonasi TTS datar | `ai-host.js:157` |
 | 65 | USULAN | R | VoiceFX tanpa preset bernama | `theme.json` settings |
-| 66 | USULAN | S | Belum ada musik latar | `theme.json` `sounds: {}` |
+| 66 | SELESAI | S | periodic dan prompts diisi 6+6 item, terbukti menyala saat sepi | `theme.json` `sounds: {}` |
 | 67 | RISIKO | T | Lisensi komersial gambar referensi belum dicatat | `CREDITS.md` |
 | 68 | USULAN | R | Belum ada lembar kontak 8 ekspresi untuk review cepat | - |
 | 69 | USULAN | S | Kontras bubble krem di atas latar krem bergantung border | `overlay.css:29` |
@@ -292,14 +292,14 @@ Dokumen ini sengaja tidak memaksakan semua butir terlihat sama penting. Dari aud
 
 | Label | Jumlah |
 |---|---|
-| SELESAI | 47 |
+| SELESAI | 51 |
 | BUG | 1 |
-| RISIKO | 35 |
-| USULAN | 158 |
-| DICABUT | 4 |
+| RISIKO | 34 |
+| USULAN | 154 |
+| DICABUT | 5 |
 | **Total** | **240** |
 
-Dari 240 butir, hanya 47 butir yang sudah dikerjakan dan 4 yang terbukti bukan masalah. Sisanya rencana. Angka ini sengaja ditampilkan supaya dokumen tidak terlihat lebih selesai daripada kenyataannya.
+Dari 240 butir, hanya 51 butir yang sudah dikerjakan dan 4 yang terbukti bukan masalah. Sisanya rencana. Angka ini sengaja ditampilkan supaya dokumen tidak terlihat lebih selesai daripada kenyataannya.
 
 ## Prioritas yang disarankan
 

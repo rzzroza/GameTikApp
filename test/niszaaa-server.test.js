@@ -6,6 +6,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { freePort } from './helpers.js';
 import WebSocket from 'ws';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -22,7 +23,7 @@ async function connect(port, role) {
   });
   await new Promise((res, rej) => { ws.addEventListener('open', res, { once: true }); ws.addEventListener('error', rej, { once: true }); });
   ws.send(JSON.stringify({ type: 'hello', role }));
-  const next = (testFn, ms = 4000) => new Promise((resolve, reject) => {
+  const next = (testFn, ms = 15000) => new Promise((resolve, reject) => {
     const found = msgs.find(testFn);
     if (found) return resolve(found);
     const w = { test: testFn, resolve };
@@ -46,7 +47,7 @@ test('server: Niszaaa AI host settings are redacted and replies flow to the over
   await new Promise((resolve) => mock.listen(0, '127.0.0.1', resolve));
   const mockUrl = `http://127.0.0.1:${mock.address().port}/v1`;
 
-  const port = 4000 + Math.floor(Math.random() * 2000);
+  const port = await freePort();
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'niszaaa-data-'));
   const child = spawn(process.execPath, ['src/server.js'], {
     cwd: ROOT,

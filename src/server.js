@@ -19,6 +19,7 @@ import { createTTS } from './core/tts.js';
 import { createDraws } from './core/draws.js';
 import { createProgression } from './core/progression.js';
 import { createTelemetry } from './core/telemetry.js';
+import { createSecondHost } from './core/second-host.js';
 import { createMemeBattle, loadMemeBattleContent, parseVote } from './core/meme-battle.js';
 import { createMbgSawit, loadMbgSawitContent } from './core/mbg-sawit.js';
 import { createAiHost } from './core/ai-host.js';
@@ -69,6 +70,7 @@ const catalog = createGiftCatalog(path.join(DATA, 'gifts.json'));
 const voice = createVoice();
 const draws = createDraws();
 const telemetry = createTelemetry();
+const secondHost = createSecondHost({ minGapMs: 20000, chance: 0.6 });
 const tts = createTTS({
   dir: path.join(DATA, 'tts'),
   cacheDir: path.join(DATA, 'tts-cache'),
@@ -92,7 +94,8 @@ function speak(text, meta = {}) {
   const profile = themeSettings.gameHostVoice || themeSettings.commentHostVoice
     ? (commentSide ? themeSettings.commentHostVoice : themeSettings.gameHostVoice)
     : themeSettings.hostVoice;
-  const picked = voiceFor(v, profile, about);
+  // meta.voice memaksa profil tertentu (dipakai host kedua agar suaranya berbeda).
+  const picked = meta.voice || voiceFor(v, profile, about);
   const low = LOW.has(about) || (about === 'chat' && themeSettings.hostAntiCollision);
   const spoken = speakNumbers(text);
   const prosody = CACHED.has(about) ? picked.prosody : naturalProsody(picked.prosody, spoken);
@@ -163,6 +166,7 @@ function activate(themeId) {
   themeSettings = settingValues(theme, readJson(settingsFile(theme.id)));
   aiHost?.clear?.();
   aiHost = null;
+  secondHost.reset();
   if (theme.ai?.enabled) {
     aiHost = createAiHost({
       config: theme.ai,
@@ -171,6 +175,16 @@ function activate(themeId) {
         broadcast({ type: 'event', ev: { kind: 'host', ...r } });
         warmup = false;
         speak(r.text, { for: '', about: r.gift ? 'gift' : 'chat', priority: r.big || r.test });
+        // Host kedua menanggapi sesudah Niszaaa, dengan jeda agar suara tidak bertumpuk.
+        if (r.test || !themeSettings.secondHost) return;
+        const line = secondHost.should(r.mood, { gift: Boolean(r.gift) });
+        if (!line) return;
+        const jeda = Math.min(12000, 2500 + String(r.text || '').length * 85);
+        const t = setTimeout(() => {
+          broadcast({ type: 'event', ev: { kind: 'hostSecond', at: Date.now(), text: line, mood: r.mood } });
+          speak(line, { about: 'secondHost', voice: theme.voice?.voices?.second, low: false });
+        }, jeda);
+        t.unref?.();
       },
       onThinking: (t) => broadcast({ type: 'event', ev: { kind: 'hostThink', ...t } }),
       onStatus: (status) => broadcast({ type: 'aiStatus', status }, 'control'),

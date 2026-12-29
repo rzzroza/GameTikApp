@@ -49,7 +49,8 @@
     "fallbackWords": [],
     "voices": {
       "female": { "voice": "id-ID-GadisNeural", "prosody": { "pitch": "+25%", "rate": 0.92 } },
-      "male": { "voice": "id-ID-ArdiNeural", "prosody": { "pitch": "-4%", "rate": 0.96 } }
+      "male": { "voice": "id-ID-ArdiNeural", "prosody": { "pitch": "-4%", "rate": 0.96 } },
+      "second": { "voice": "id-ID-ArdiNeural", "prosody": { "pitch": "+2%", "rate": 1 } }
     }
   },
   "periodic": {
@@ -87,6 +88,7 @@
     { "id": "aiModel", "label": "Model AI", "type": "text", "default": "deepseek-chat" },
     { "id": "aiCooldownMs", "label": "Jeda setelah balasan", "type": "range", "min": 1000, "max": 10000, "step": 500, "default": 3000, "unit": " ms" },
     { "id": "voiceEnabled", "label": "Suara Niszaaa aktif", "type": "toggle", "default": true },
+    { "id": "secondHost", "label": "Host kedua menanggapi", "type": "toggle", "default": true },
     { "id": "hostComment", "label": "Niszaaa membalas komentar dan gift", "type": "toggle", "default": true },
     { "id": "voiceVolume", "label": "Volume suara Niszaaa", "type": "range", "min": 0, "max": 100, "step": 5, "default": 90, "unit": "%" },
     { "id": "voiceFx", "label": "Efek suara lembut", "type": "toggle", "default": true },

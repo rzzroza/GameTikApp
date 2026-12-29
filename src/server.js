@@ -401,7 +401,10 @@ function readBody(req, limit = 8192) {
     req.on('aborted', () => finish(null));
   });
 }
-const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self' ws: wss: https://api.github.com; worker-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'";
+// worker-src/connect-src mengizinkan blob: karena GLTFLoader membuat Web Worker dari blob
+// untuk mendekode tekstur (model Sketchfab 10+ tekstur memakai jalur ini). Tanpa ini
+// teksturnya gagal dimuat dan model tampil polos tanpa tekstur.
+const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self' ws: wss: blob: data: https://api.github.com; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'";
 const csrfOk = (req) => {
   const origin = req.headers.origin;
   if (origin && !sameOrigin(origin, req.headers.host)) return false;

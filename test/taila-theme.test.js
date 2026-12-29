@@ -33,20 +33,22 @@ test('taila: theme loads as a 3D scene with the host AI enabled', () => {
   assert.equal(theme.scene.world, 'assets/3d/classroom.glb');
   assert.equal(theme.ai.enabled, true);
   assert.equal(theme.ai.baseUrl, 'https://api.deepseek.com');
-  assert.match(theme.ai.persona, /Taila/);
+  assert.match(theme.ai.persona, /Lucille/);
 });
 
-test('taila: host is a fixed 3D npc using the taila character', () => {
+test('taila: host is a fixed 3D npc using the Lucille character', () => {
   const theme = loadTheme(path.join(ROOT, 'themes'), 'taila');
   const host = theme.npcs.find((n) => n.id === 'host');
   assert.ok(host, 'host npc must exist');
-  assert.equal(host.character, 'taila');
+  assert.equal(host.character, 'host');
   assert.equal(host.at, 'stage');
-  const ch = theme.characters.find((c) => c.id === 'taila');
+  const ch = theme.characters.find((c) => c.id === 'host');
   assert.ok(ch);
-  assert.equal(ch.model, 'assets/3d/taila.glb');
-  assert.equal(ch.height, 1.62);
-  assert.equal(ch.clips.idle, 'Idle');
+  assert.equal(ch.model, 'assets/3d/lucille.glb');
+  assert.equal(ch.height, 1.65);
+  // Nama klip diambil dari GLB asli, bukan tebakan.
+  assert.equal(ch.clips.idle, 'Idle_g');
+  assert.equal(ch.clips.walk, 'Walk_g');
 });
 
 test('taila: the camera frames the whole host inside the safe area', () => {

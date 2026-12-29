@@ -36,6 +36,31 @@ test('scene3d: a model whose idle clip has another name still moves', () => {
     'a missing idle clip must fall back to the first clip in the model');
 });
 
+test('scene3d: the character box ignores meshes whose bind pose is far from the body', () => {
+  assert.match(SRC, /function characterBox/, 'characterBox must exist');
+  // Acuan = kotak terbesar (badan), bukan median tinggi: pada model nyata mesh kecil
+  // justru mayoritas sehingga median salah.
+  assert.match(SRC, /const core = boxes\.reduce\(\(a, b\) => \(volume\(b\) > volume\(a\) \? b : a\)\)/,
+    'the body box must be chosen by volume');
+  assert.match(SRC, /const keep = boxes\.filter\(\(b\) => b\.max\.y >= lo && b\.min\.y <= hi\)/,
+    'only boxes overlapping the body vertically are kept');
+  assert.match(SRC, /const box = characterBox\(g\.scene\)/, 'the loader must use characterBox');
+});
+
+test('scene3d: textures load through a blob worker, so the CSP must allow blob:', () => {
+  const server = fs.readFileSync(path.join(ROOT, 'src', 'server.js'), 'utf8');
+  const csp = server.match(/const CSP = "([^"]+)"/)[1];
+  assert.match(csp, /worker-src 'self' blob:/, 'worker-src must allow blob: for GLTFLoader decoders');
+  assert.match(csp, /connect-src [^;]*blob:/, 'connect-src must allow blob: for the worker fetch');
+});
+
+test('scene3d: face meshes are forced opaque so transparent quads cannot wash out the face', () => {
+  assert.match(SRC, /if \(\/eye\|eyelash\|face\|skin\|head\/i\.test\(o\.name\)\)/,
+    'face-like meshes must be detected by name');
+  assert.match(SRC, /mat\.transparent = false;[\s\S]{0,80}mat\.depthWrite = true;/,
+    'face materials must be opaque and write depth');
+});
+
 test('scene3d: ?clips reports the animation names so theme.json can be filled in', () => {
   assert.match(SRC, /function reportClips/, 'reportClips must exist');
   assert.match(SRC, /new URLSearchParams\(location\.search\)\.has\('clips'\)/, 'enabled with ?clips');

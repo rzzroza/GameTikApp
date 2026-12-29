@@ -1,6 +1,6 @@
-# Taila · Host AI
+# Lucille · Host AI
 
-Tema 3D: host AI berdiri di ruang kelas. Karakter **Taila**, latar **Classroom (Pino_156)**.
+Tema 3D: host AI berdiri di ruang kelas. Karakter **Lucille (MooKorea)**, latar **Classroom (Pino_156)**.
 Balasan AI, suara, dan jeda memakai mesin yang sama dengan tema Niszaaa.
 
 ## Foto keadaan sekarang
@@ -12,33 +12,33 @@ tetapi karakternya tampil sebagai boneka pengganti dan latarnya lantai kosong.
 Diagram komposisi (bukan render GLB, tapi posisi, tinggi, dan zona amannya nyata;
 dihitung dari kamera `scene.json` yang sebenarnya):
 
-![Komposisi Taila](../../docs/img/taila-layout.png)
+![Komposisi host](../../docs/img/taila-layout.png)
 
 ## Langkah supaya tampil
 
 1. Unduh dari Sketchfab (butuh akun):
-   - Taila: https://sketchfab.com/3d-models/taila-original-work-8ae231b61fc34827be30e2a1edc5b811
+   - (opsional) Classroom: https://sketchfab.com/3d-models/classroom-d4553cc2008242849214e4cbf8ad8551
    - Classroom: https://sketchfab.com/3d-models/classroom-d4553cc2008242849214e4cbf8ad8551
 2. Ambil format **glTF/GLB**, lalu simpan sebagai:
    - `themes/taila/assets/3d/taila.glb`
    - `themes/taila/assets/3d/classroom.glb`
-3. Pilih tema **Taila** di halaman Game, atau setel `"theme": "taila"` di `config.json`.
+3. Pilih tema **Lucille** di halaman Game, atau setel `"theme": "taila"` di `config.json`.
 4. Buka `/overlay?scene` untuk menyetel kamera, lalu `/overlay?safe` untuk cek zona aman.
 
 ## Sudut kamera yang dipakai
 
-Mengikuti foto acuan Classroom (Pino_156): Taila berdiri di **celah antar meja** (titik yang
+Mengikuti foto acuan Classroom (Pino_156): Lucille berdiri di **celah antar meja** (titik yang
 ditandai di foto), kamera dari **depan-kiri ruangan** melihat ke arahnya. Papan tulis
-hijau ada di belakang Taila, lantai kayu memanjang ke depan.
+hijau ada di belakang Lucille, lantai kayu memanjang ke depan.
 
 | Nilai | Isi | Alasan |
 |---|---|---|
 | `camera.position` | `[-3, 1.55, 3.4]` | Dari depan-kiri ruangan, setinggi mata |
-| `camera.target` | `[-1.2, 1.15, -0.2]` | Ke arah celah antar meja tempat Taila berdiri |
-| `camera.fov` | `44` | Taila mengisi 46 persen tinggi frame |
+| `camera.target` | `[-1.2, 1.15, -0.2]` | Ke arah celah antar meja tempat Lucille berdiri |
+| `camera.fov` | `44` | Lucille mengisi 46 persen tinggi frame |
 | `points.stage` | `[-0.6, -0.2]` | Di celah antar meja, di depan papan tulis |
 
-Taila berdiri di **celah antar meja** seperti yang ditandai di foto acuan, bukan di depan
+Lucille berdiri di **celah antar meja** seperti yang ditandai di foto acuan, bukan di depan
 papan. Kamera dari depan-kiri membuat badannya mendarat di x 826-902, di luar kotak
 komentar TikTok (kotak itu menutupi x 0-720, y 1250-1760), dengan papan tulis hijau
 sebagai latar belakang.
@@ -60,9 +60,8 @@ Kalau ingin komposisi lain, ubah `camera.position` dan `points.stage` bersamaan:
   GLB dengan rotasi 90 derajat.
 - **Skala ruangan.** `worldScale` 1 menganggap model Classroom dalam satuan meter.
   Kalau ruangannya terlihat raksasa atau kekecilan, ubah angka itu.
-- **Nama klip Taila.** `characters[0].clips` sekarang menebak `Idle`, `Walk`, `Cheer`, `Wave`.
-  Taila hanya punya 1 animasi, jadi kemungkinan besar hanya `idle` yang cocok.
-  Tanpa klip `idle`, Taila berdiri diam tanpa gerak.
+- **Nama klip Lucille.** Sudah diisi dari GLB asli (`Idle_g`, `Walk_g`), bukan tebakan.
+  Lucille tidak punya klip bicara, jadi `clips.talk` diarahkan ke `Idle_g`.
 - **Bobot render.** Classroom punya 36 tekstur dan 23 material. Itu paling berat dari
   semua kandidat. Kalau overlay tersendat, kecilkan tekstur ke 1024 dan gabungkan material.
 
@@ -70,7 +69,7 @@ Kalau ingin komposisi lain, ubah `camera.position` dan `points.stage` bersamaan:
 
 | File | Isi |
 |---|---|
-| `theme.json` | Persona AI Taila, gift, gelar penonton, suara, setelan panel |
+| `theme.json` | Persona AI Lucille, gift, gelar penonton, suara, setelan panel |
 | `scene.json` | Kamera, cahaya, lantai, titik `stage`/`focus`, model latar |
 | `index.html` | Overlay 3D, urutan script sesuai mesin |
 | `theme.js` | Efek bintang saat gift besar |
@@ -114,7 +113,8 @@ Kalau nama `idle` tidak cocok, model tetap bergerak memakai klip pertama yang di
 
 ## Batasan yang saya ketahui
 
-- Taila hanya 1 klip animasi. Tidak ada gerak mulut, tidak ada kedip mata.
+- Lucille punya 26 klip, tetapi semuanya untuk game pedang: tidak ada klip bicara dan
+  tidak ada kedip mata. Mulut tidak bergerak saat balasan AI dibacakan.
 - Latar Classroom membawa meja-kursi di dalam modelnya. Penonton 3D tidak duduk di sana;
   mereka berdiri di area `floor`. Kalau penonton mau duduk di meja, `seats` harus diukur
   manual dari posisi kursi di GLB.
@@ -122,14 +122,14 @@ Kalau nama `idle` tidak cocok, model tetap bergerak memakai klip pertama yang di
   bisa membuat konteks dan kanvas 3D tidak pernah tergambar. Yang sudah diuji: geometri
   kamera (lewat Three.js di Node), posisi gelembung di dalam zona aman, handler balasan AI,
   dan beban halaman tanpa error JavaScript.
-- **Nama klip animasi belum diketahui.** Kalau `Idle` tidak cocok, Taila berdiri diam.
+- **Nama klip animasi belum diketahui.** Kalau `Idle` tidak cocok, Lucille berdiri diam.
 
 ## Yang sudah diverifikasi
 
 | Pemeriksaan | Hasil |
 |---|---|
 | Tema termuat sebagai 3D | ya, `renderer: 3d` |
-| Host NPC memakai karakter Taila | ya, di titik `stage` |
+| Host NPC memakai karakter Lucille | ya, di titik `stage` |
 | Kepala host di dalam frame dan di bawah zona aman atas | y 757, zona aman berakhir 240 |
 | Badan host mengisi frame | 40 persen tinggi |
 | Gelembung balasan di dalam batas kiri dan kanan | x 100 sampai 980 dari 1080 |

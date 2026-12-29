@@ -137,7 +137,7 @@
     chars = (theme.characters || []).map((ch) => ({ ...ch, ready: false }));
     if (!chars.length) chars = [{ id: 'default', label: 'Penonton', placeholder: true }];
     for (const ch of chars) if (ch.model) loaderGLTF.load(ch.model, (g) => {
-      const box = new T.Box3().setFromObject(g.scene);
+      const box = characterBox(g.scene);
       const nativeH = Math.max(0.01, box.max.y - box.min.y);
       ch.unit = (ch.height ?? 1.7) / nativeH;
       // Model tidak selalu berdiri di y=0 (mis. adegan dengan lantai dan panggung).
@@ -319,6 +319,31 @@
     return keep;
   }
 
+  // Bounding box yang mengabaikan mesh "nyasar". Sebagian model Sketchfab punya mesh kecil
+  // (mis. mata) dengan posisi bind jauh dari badan. Box3.setFromObject tidak menghitung hasil
+  // skinning, jadi titik bind itu menarik kotak ke bawah dan membuat karakter terangkat.
+  //
+  // Tinggi median tidak bisa dipakai: pada model ini mesh kecil justru mayoritas, median 0.22,
+  // sedangkan badannya 1.52. Yang membedakan adalah POSISI, bukan tinggi. Jadi:
+  // pakai kotak terbesar sebagai acuan badan, lalu ambil semua mesh yang vertikalnya
+  // beririsan dengan acuan itu + margin.
+  function characterBox(root) {
+    const boxes = [];
+    root.traverse((o) => { if (o.isMesh) boxes.push(new T.Box3().setFromObject(o)); });
+    if (!boxes.length) return new T.Box3().setFromObject(root);
+    const volume = (b) => {
+      const s = b.getSize(new T.Vector3());
+      return Math.max(1e-9, s.x * s.y * s.z);
+    };
+    const core = boxes.reduce((a, b) => (volume(b) > volume(a) ? b : a));
+    const pad = (core.max.y - core.min.y) * 0.35;
+    const lo = core.min.y - pad, hi = core.max.y + pad;
+    const keep = boxes.filter((b) => b.max.y >= lo && b.min.y <= hi);
+    const out = new T.Box3().makeEmpty();
+    for (const b of keep) out.union(b);
+    return out;
+  }
+
   function build(p) {
     if (p.obj) drop(p);
     const c = p.char, g = new T.Group();
@@ -334,7 +359,34 @@
       m.scale.setScalar(c.unit);
       // Turunkan model supaya telapak kakinya di lantai, bukan di y aslinya.
       m.position.y = -(c.footY ?? 0) * c.unit;
-      m.traverse((o) => { if (o.isMesh) { o.castShadow = renderer.shadowMap.enabled; if (o.isSkinnedMesh) o.frustumCulled = false; } });
+      // Dua bug dari model Sketchfab:
+      // 1) mata kadang dirender sebagai quad datar dengan material transparan; tanpa
+      //    depthWrite, quad itu menutupi kelopak dan seluruh wajah jadi pudar.
+      // 2) material transparan lain (rambut tipis, kain) ikut mengurutkan salah,
+      //    dan sebagian mesh menghilang di belakang yang lain.
+      // Perbaikan: mesh wajah selalu opaque dan menulis depth; transparan tetap
+      // tapi diperiksa depths-nya supaya tidak memotong badan.
+      m.traverse((o) => {
+        o.frustumCulled = false;
+        if (!o.isMesh) return;
+        o.castShadow = renderer.shadowMap.enabled;
+        if (o.isSkinnedMesh) o.frustumCulled = false;
+        for (const mat of [].concat(o.material || [])) {
+          if (!mat) continue;
+          if (mat.transparent && mat.opacity >= 0.99) {
+            // material ditandai transparan tapi sepenuhnya opak: perlakukan normal
+            mat.transparent = false;
+            mat.depthWrite = true;
+          }
+          if (/eye|eyelash|face|skin|head/i.test(o.name)) {
+            mat.transparent = false;
+            mat.depthWrite = true;
+            mat.alphaTest = 0;
+            mat.side = T.FrontSide;
+          }
+          mat.needsUpdate = true;
+        }
+      });
       g.add(m);
       p.mixer = new T.AnimationMixer(m); p.actions = {}; p.clip = null;
     } else {
@@ -402,6 +454,18 @@
     wait(p, ms) { p.tasks.push({ type: 'wait', ms }); },
     do(p, fn) { p.tasks.push({ type: 'do', fn }); },
     say(p, text, ms = 6500) { p.bubble = { text: String(text).slice(0, 80), until: now() + ms }; p.lastActive = now(); },
+    /** Mainkan klip "Talk" bila model punya, selama ms milidetik, lalu kembali ke idle. */
+    talk(p, ms = 1500) {
+      if (!p?.mixer) return false;
+      const clip = findClip(p.char, 'talk') || findClip(p.char, 'speak');
+      if (!clip) return false;
+      const a = p.mixer.clipAction(clip);
+      a.reset(); a.setLoop(T.LoopRepeat, Infinity); a.enabled = true; a.setEffectiveWeight(1).play();
+      if (p.cur && p.cur !== a) p.cur.crossFadeTo(a, 0.2, false);
+      p.cur = a; p.clip = 'talk';
+      p.talkUntil = now() + Math.max(600, ms);
+      return true;
+    },
     aura(p, level = 1) { p.aura = Math.max(p.aura, level); },
     boost(p, scale = 1.25, ms = 4000) { p.boost = scale; p.boostUntil = now() + ms; },
     /** Top of the head projected into the frame; h is the person's height in pixels. */
@@ -485,6 +549,15 @@
 
   // Set the position, heading and motion of the 3D part from the person's state
   const focusXZ = () => worldPoint('focus') || worldPoint('stage') || { x: 0, z: -10 };
+  // Model punya klip "Talk": biarkan mulut bergerak selama garis suara diputar.
+  function syncTalk(p, t) {
+    if (!p.talkUntil) return;
+    if (t < p.talkUntil) return;
+    p.talkUntil = 0;
+    p.clip = null;
+    setClip(p, 'idle');
+  }
+
   function sync(p, t, dt, animate) {
     const g = p.obj;
     if (!g) return;
@@ -495,7 +568,7 @@
     if (!p.walking && !p.task) { const f = cfg.facing === 'camera' ? camera.position : focusXZ(); p.heading = Math.atan2(f.x - p.wx, f.z - p.wz); }
     let d = p.heading - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
     g.rotation.y += d * Math.min(1, dt / 120);
-    const name = p.walking ? 'walk' : p.anim ? p.anim.name : p.pose || 'idle';
+    const name = p.talkUntil && t < p.talkUntil ? 'talk' : p.walking ? 'walk' : p.anim ? p.anim.name : p.pose || 'idle';
     if (p.mixer) {
       setClip(p, name);
       if (animate) { p.mixer.update((dt + (p.skipped || 0)) / 1000); p.skipped = 0; } else p.skipped = (p.skipped || 0) + dt;
@@ -605,7 +678,7 @@
       animatedIds = new Set(all.slice().sort((a, b) => Math.hypot(a.wx - c.x, a.wz - c.z) - Math.hypot(b.wx - c.x, b.wz - c.z)).slice(0, maxA).map((p) => p.id));
     }
     const tick = Math.floor(t / 16) % 4 === 0;
-    for (const p of all) sync(p, t, dt, animatedIds.has(p.id) || p.task || tick);
+    for (const p of all) { syncTalk(p, t); sync(p, t, dt, animatedIds.has(p.id) || p.task || tick); }
     for (const e of emitters) { const at = point(e.at) || { x: W / 2, y: H / 2 }; e.o.x = at.x; e.o.y = at.y; }
     stage?.update(t, dt);
     if (composer && !chromaOn) composer.render(); else renderer.render(scene3, camera); // green screen: skip bloom to keep the background color exact

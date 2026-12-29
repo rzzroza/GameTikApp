@@ -1,4 +1,4 @@
-// Kode khusus tema Taila. Mesin 3D menangani karakter, gift, dan efek.
+// Kode khusus tema Lucille. Mesin 3D menangani karakter, gift, dan efek.
 // File ini menambah tiga hal yang tidak disediakan mesin:
 //   1. balasan AI (event "host") tampil sebagai gelembung teks 2D di atas scene 3D
 //   2. status berpikir (event "hostThink") dan komentar yang dibalas
@@ -41,7 +41,7 @@
   function showThinking(name) {
     const el = $('thinking');
     const who = String(name || '').slice(0, 24);
-    el.textContent = who ? `Taila sedang berpikir untuk ${who}...` : 'Taila sedang berpikir...';
+    el.textContent = who ? `Lucille sedang berpikir untuk ${who}...` : 'Lucille sedang berpikir...';
     el.hidden = false;
     clearTimeout(thinkTimer);
     thinkTimer = setTimeout(() => { el.hidden = true; }, 12000);
@@ -77,6 +77,12 @@
       Kit.scene3d.P.boost(host, 1.06, 1200);
       const h = Kit.scene3d.P.head(host);
       Kit.fx.emit('star', { x: h.x, y: h.y, count: 16, spread: 44 });
+    }
+    // Kalau model host punya klip "Talk", gerakkan mulutnya selama balasan tampil.
+    // Perkiraan durasi: ~85 ms per karakter, dibatasi 1,2 - 6 detik.
+    if (host) {
+      const ms = Math.max(1200, Math.min(6000, String(ev.text).length * 85));
+      Kit.scene3d.P.talk(host, ms);
     }
   });
 

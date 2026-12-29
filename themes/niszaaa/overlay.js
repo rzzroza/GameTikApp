@@ -106,14 +106,19 @@
 
   // Waveform loop from VoiceFX loudness; pauses when the tab is hidden.
   const bars = [...document.querySelectorAll('.bars .bar')];
+  let talkShown = false;
   function frame() {
     raf = 0;
     if (document.hidden) return;
     const level = Number(VoiceFX.level('female')) || 0;
     const speaking = Boolean(VoiceFX.speaking('female'));
     stage.dataset.speaking = String(speaking);
-    const label = speaking || level > 0.03 ? 'Berbicara' : 'Diam';
-    if ($('talkLabel').textContent !== label) $('talkLabel').textContent = label;
+    // Indikator hanya tampil saat benar-benar ada suara, supaya tidak menempel di badan karakter.
+    const show = speaking || level > 0.03;
+    if (show !== talkShown) {
+      talkShown = show;
+      $('talk').hidden = !show;
+    }
     bars.forEach((bar, i) => {
       const wobble = reduceMotion.matches ? 0 : Math.abs(Math.sin(performance.now() / (180 + i * 40) + i)) * 0.35;
       const h = 10 + Math.min(1, level * 1.8 + (speaking ? wobble : 0)) * 34;

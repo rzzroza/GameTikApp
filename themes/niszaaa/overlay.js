@@ -10,6 +10,7 @@
   let thinkingTimer = null;
   let bubbleTimer = null;
   let commentTimer = null;
+  let secondTimer = null;
   let raf = 0;
   let soundOn = false;
   let wakeLock = null;
@@ -138,6 +139,17 @@
   Live.on('hostThink', (ev) => {
     setMood('mikir');
     showThinking(ev?.name || '');
+  });
+
+  Live.on('hostSecond', (ev) => {
+    if (!ev || !ev.text) return;
+    // Host kedua memakai bubble kecil di sisi lain agar jelas bukan Niszaaa yang bicara.
+    const el = $('secondBubble');
+    if (!el) return;
+    el.textContent = ev.text;
+    el.hidden = false;
+    clearTimeout(secondTimer);
+    secondTimer = setTimeout(() => { el.hidden = true; }, 9000);
   });
 
   Live.on('host', (ev) => {

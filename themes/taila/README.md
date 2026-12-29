@@ -72,5 +72,25 @@ Kalau ingin komposisi lain, ubah `camera.position` dan `points.stage` bersamaan:
 - Latar Classroom membawa meja-kursi di dalam modelnya. Penonton 3D tidak duduk di sana;
   mereka berdiri di area `floor`. Kalau penonton mau duduk di meja, `seats` harus diukur
   manual dari posisi kursi di GLB.
-- Belum diuji di HP. Belum ada browser di mesin ini, jadi halaman overlay belum pernah
-  dibuka sungguhan. Yang sudah dicek hanya: tema termuat, semua aset 200, dan 152 tes lulus.
+- **Tampilan 3D belum pernah dilihat.** Mesin pengujian tidak punya GPU, jadi WebGL tidak
+  bisa membuat konteks dan kanvas 3D tidak pernah tergambar. Yang sudah diuji: geometri
+  kamera (lewat Three.js di Node), posisi gelembung di dalam zona aman, handler balasan AI,
+  dan beban halaman tanpa error JavaScript.
+- **Nama klip animasi belum diketahui.** Kalau `Idle` tidak cocok, Taila berdiri diam.
+
+## Yang sudah diverifikasi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Tema termuat sebagai 3D | ya, `renderer: 3d` |
+| Host NPC memakai karakter Taila | ya, di titik `stage` |
+| Kepala host di dalam frame dan di bawah zona aman atas | y 757, zona aman berakhir 240 |
+| Badan host mengisi frame | 40 persen tinggi |
+| Gelembung balasan di dalam batas kiri dan kanan | x 100 sampai 980 dari 1080 |
+| Gelembung tidak menutupi wajah | berakhir di y 440, wajah di y 757 |
+| Komentar tidak menimpa tombol suara kit | ya, tidak bersinggungan |
+| Balasan AI tampil sebagai teks | ya, diuji di browser sungguhan |
+| Teks pengguna tidak masuk `innerHTML` | ya, hanya `textContent` |
+| API key tidak pernah dikirim ke overlay | ya |
+| Tes otomatis | 157 lulus, 0 gagal |
+

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import WebSocket from 'ws';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -14,7 +15,7 @@ async function connect(port, role) {
   const msgs = [];
   const waiters = [];
   ws.addEventListener('message', (m) => {
-    const msg = JSON.parse(m.data);
+    const msg = JSON.parse(String(m.data));
     msgs.push(msg);
     for (const w of [...waiters]) if (w.test(msg)) { waiters.splice(waiters.indexOf(w), 1); w.resolve(msg); }
   });

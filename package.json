@@ -27,7 +27,7 @@
     "start": "node src/server.js",
     "preview": "node tools/preview.mjs",
     "dev": "node --watch src/server.js",
-    "test": "node --test",
+    "test": "node --test --test-concurrency=1",
     "mobile:config": "node tools/write-app-config.mjs",
     "mobile:prepare": "node tools/prepare-mobile-node.mjs",
     "mobile:copy": "node tools/write-app-config.mjs && node tools/prepare-mobile-node.mjs && cap copy",

@@ -52,8 +52,31 @@
       "male": { "voice": "id-ID-ArdiNeural", "prosody": { "pitch": "-4%", "rate": 0.96 } }
     }
   },
-  "periodic": { "everyMinutes": 4, "quietSeconds": 20, "title": "INFO", "items": [] },
-  "prompts": { "everySeconds": 90, "quietSeconds": 25, "items": [] },
+  "periodic": {
+    "everyMinutes": 3,
+    "quietSeconds": 25,
+    "title": "INFO",
+    "items": [
+      { "text": "Ketik nama kalian, Niszaaa panggil satu-satu ya.", "speak": true },
+      { "text": "Niszaaa lagi di kelas sore, jendelanya terang banget.", "speak": true },
+      { "text": "Kalau mau Niszaaa cerita, tinggal bilang saja.", "speak": true },
+      { "text": "Gift Rose bikin Niszaaa makin semangat mengajar loh.", "speak": true },
+      { "text": "Kelas masih sepi, tapi Niszaaa tetap di sini kok.", "speak": true },
+      { "text": "Siapa yang baru masuk? Sapa Niszaaa dong.", "speak": true }
+    ]
+  },
+  "prompts": {
+    "everySeconds": 75,
+    "quietSeconds": 20,
+    "items": [
+      { "text": "Ketik halo kalau kalian di sini.", "say": "Halo, ada yang masih di sini?" },
+      { "text": "Mau Niszaaa bahas apa hari ini?", "say": "Mau Niszaaa bahas apa hari ini?" },
+      { "text": "Coba ketik kegiatan kalian sore ini.", "say": "Kalian habis ngapain sore ini?" },
+      { "text": "Ada PR yang mau ditanyakan?", "say": "Ada PR yang mau ditanyakan ke Niszaaa?" },
+      { "text": "Sebutkan nama kalian, Niszaaa sapa balik.", "say": "Sebutkan nama kalian ya, biar Niszaaa sapa." },
+      { "text": "Ketik angka 1 kalau kalian suka kelas sore.", "say": "Yang suka suasana kelas sore, ketik satu." }
+    ]
+  },
   "hud": { "title": false, "counters": false, "giftCard": false, "tiers": false, "board": false, "ticker": false, "goal": false, "guide": false },
   "colors": {},
   "sounds": {},

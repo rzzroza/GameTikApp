@@ -7,6 +7,8 @@ settings:
 overrides:
   axios: 1.23.0
 
+packageExtensionsChecksum: sha256-2P4Io66J9sL+kTEveb+/4ZWRjhyAoYRYGoGtRp9HS7A=
+
 importers:
 
   .:

@@ -37,7 +37,7 @@
     "assets:webp": "bash tools/optimize-assets.sh"
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=20"
   },
   "dependencies": {
     "localtunnel": "2.0.2",
@@ -58,6 +58,13 @@
   "pnpm": {
     "overrides": {
       "axios": "1.23.0"
+    },
+    "packageExtensions": {
+      "@capacitor/cli@9": {
+        "engines": {
+          "node": ">=24"
+        }
+      }
     }
   }
 }

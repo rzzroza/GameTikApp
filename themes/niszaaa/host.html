@@ -190,7 +190,7 @@ function renderStatus() {
   let label = 'AI siap';
   let detail = '';
   if (!ready) { label = 'API key belum diisi'; detail = 'Isi API key di tab Kontrol agar Niszaaa memakai DeepSeek.'; }
-  else if (ai?.lastError) { label = `Error: ${ai.lastError}`; detail = 'Memakai balasan lokal sampai API kembali normal.'; }
+  else if (ai?.lastError) { label = `Gagal: ${ai.lastError}`; detail = 'Memakai balasan lokal sampai API kembali normal.'; }
   else if (ai?.busy) { label = 'Niszaaa sedang berpikir...'; detail = 'Menunggu balasan AI.'; }
   else if (ai?.pending) { label = 'Menunggu jeda balasan'; detail = 'Ada komentar baru yang menunggu giliran.'; }
   $('aiStatus').textContent = label;

@@ -291,8 +291,13 @@ export function createAiHost({ config = {}, getSettings = () => ({}), fetchImpl 
     const item = normalize(ev);
     if (!item) return false;
     if (busy || timer) {
-      // Komentar biasa tidak boleh menimpa gift besar yang sedang menunggu.
-      if (item.big || !urgent) pending = item;
+      // Urutan prioritas: gift besar > gift kecil > komentar.
+      // Komentar tidak boleh menimpa gift apa pun yang sedang menunggu.
+      const rank = (x) => (x ? (x.kind === 'gift' ? (x.big ? 3 : 2) : 1) : 0);
+      const nowRank = rank(item);
+      const pendRank = rank(pending);
+      if (nowRank > pendRank || nowRank === pendRank) pending = item;
+      else if (!pending) pending = item;
       if (item.big) {
         urgent = true;
         clearTimeout(timer);

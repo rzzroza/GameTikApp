@@ -20,6 +20,7 @@ import { createDraws } from './core/draws.js';
 import { createProgression } from './core/progression.js';
 import { createTelemetry } from './core/telemetry.js';
 import { createSecondHost } from './core/second-host.js';
+import { createCrowdMeter, secondHostAllowed } from './core/crowd.js';
 import { createMemeBattle, loadMemeBattleContent, parseVote } from './core/meme-battle.js';
 import { createMbgSawit, loadMbgSawitContent } from './core/mbg-sawit.js';
 import { createAiHost } from './core/ai-host.js';
@@ -71,6 +72,7 @@ const voice = createVoice();
 const draws = createDraws();
 const telemetry = createTelemetry();
 const secondHost = createSecondHost({ minGapMs: 20000, chance: 0.6 });
+const crowd = createCrowdMeter();
 const tts = createTTS({
   dir: path.join(DATA, 'tts'),
   cacheDir: path.join(DATA, 'tts-cache'),
@@ -135,7 +137,7 @@ function warmDraws() {
 function emitEvent(ev) {
   warmup = false;
   telemetry.record(ev);
-  if (ev.kind === 'chat') { voice.remember(ev.user?.id, ev.text, voiceCfg().blockWords); lastChatAt = Date.now(); }
+  if (ev.kind === 'chat') { voice.remember(ev.user?.id, ev.text, voiceCfg().blockWords); lastChatAt = Date.now(); crowd.hit(); }
   if (['chat', 'gift', 'follow', 'share'].includes(ev.kind)) {
     session.pushRecent({
       kind: ev.kind, at: ev.at || Date.now(),
@@ -167,6 +169,7 @@ function activate(themeId) {
   aiHost?.clear?.();
   aiHost = null;
   secondHost.reset();
+  crowd.reset();
   if (theme.ai?.enabled) {
     aiHost = createAiHost({
       config: theme.ai,
@@ -177,6 +180,8 @@ function activate(themeId) {
         speak(r.text, { for: '', about: r.gift ? 'gift' : 'chat', priority: r.big || r.test });
         // Host kedua menanggapi sesudah Niszaaa, dengan jeda agar suara tidak bertumpuk.
         if (r.test || !themeSettings.secondHost) return;
+        const keputusan = secondHostAllowed({ rate: crowd.rate(), lastChatAt });
+        if (!keputusan.allow) return;
         const line = secondHost.should(r.mood, { gift: Boolean(r.gift) });
         if (!line) return;
         const jeda = Math.min(12000, 2500 + String(r.text || '').length * 85);
@@ -187,7 +192,7 @@ function activate(themeId) {
         t.unref?.();
       },
       onThinking: (t) => broadcast({ type: 'event', ev: { kind: 'hostThink', ...t } }),
-      onStatus: (status) => broadcast({ type: 'aiStatus', status }, 'control'),
+      onStatus: (status) => broadcast({ type: 'aiStatus', status: { ...status, crowd: { rate: crowd.rate(), busy: crowd.busy() } } }, 'control'),
     });
   }
   session?.flush();
@@ -812,6 +817,10 @@ wss.on('connection', (ws, req) => {
 const heartbeat = setInterval(() => {
   for (const c of wss.clients) { if (!c.alive) { c.terminate(); continue; } c.alive = false; c.ping(); }
   if (manager.status.state === 'connected') pushState(); // refresh "time since last event"
+  // Laju chat berubah sendiri walau tidak ada aktivitas, jadi panel perlu angka terkini.
+  // Dikirim walau aiHost null: deteksi keramaian tetap berjalan tanpa API key.
+  const crowdNow = { rate: crowd.rate(), busy: crowd.busy() };
+  broadcast({ type: 'aiStatus', status: { ...(aiHost ? aiHost.status() : { enabled: false }), crowd: crowdNow } }, 'control');
 }, 15000);
 
 // ---------- Live connection ----------

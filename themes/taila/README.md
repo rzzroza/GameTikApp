@@ -9,6 +9,11 @@ Seluruh konfigurasi dan tes sudah selesai. Yang belum ada hanya **dua file model
 karena unduhan Sketchfab butuh login akunmu. Tanpa file itu, tema masih bisa dibuka
 tetapi karakternya tampil sebagai boneka pengganti dan latarnya lantai kosong.
 
+Diagram komposisi (bukan render GLB, tapi posisi, tinggi, dan zona amannya nyata;
+dihitung dari kamera `scene.json` yang sebenarnya):
+
+![Komposisi Taila](../../docs/img/taila-layout.png)
+
 ## Langkah supaya tampil
 
 1. Unduh dari Sketchfab (butuh akun):

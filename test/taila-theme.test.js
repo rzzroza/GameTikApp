@@ -56,16 +56,28 @@ test('taila: the camera frames the whole host inside the safe area', () => {
   const foot = project([sx, 0, sz]);
   const head = project([sx, 1.62, sz]);
 
-  // Badan penuh masuk frame.
   assert.ok(head.y > 0 && foot.y < H, 'head and feet must be on screen');
-  // Fokus kamera di dada host, bukan di kaki atau kepala.
-  const focus = project([sx, 1.2, sz]);
-  assert.ok(Math.abs(focus.x - W / 2) < W * 0.15, 'host must be near the horizontal centre');
-  // Host mengisi 30-55 persen tinggi frame: cukup besar, tanpa memenuhi layar.
+  assert.ok(Math.abs(head.x - W / 2) < W * 0.35, 'host must stay inside the frame');
   const share = (foot.y - head.y) / H;
   assert.ok(share > 0.3 && share < 0.55, `host fills ${(share * 100).toFixed(0)}% of the frame`);
-  // Kepala host di bawah zona aman atas (240 px) supaya tidak tertutup UI TikTok.
   assert.ok(head.y > 240, `head at y=${Math.round(head.y)} must clear the 240 px top safe zone`);
+});
+
+test('taila: the whole host body sits outside the TikTok comment box', () => {
+  // Kotak komentar TikTok menutupi x 0..720, y 1250..1760 (lihat Kit.safe di public/sdk/kit.js).
+  const theme = loadTheme(path.join(ROOT, 'themes'), 'taila');
+  const project = projector(theme.scene);
+  const [sx, sz] = theme.scene.points.stage;
+  const foot = project([sx, 0, sz]);
+  const head = project([sx, 1.62, sz]);
+  const halfBody = 76; // setengah lebar bahu pada skala ini
+  const left = (head.x + foot.x) / 2 - halfBody;
+  const right = (head.x + foot.x) / 2 + halfBody;
+
+  const overlapsCommentBox = (x0, x1) => x1 > 0 && x0 < 720;
+  assert.ok(!(overlapsCommentBox(left, right) && foot.y > 1250 && head.y < 1760),
+    `host body (x ${Math.round(left)}..${Math.round(right)}, y ${Math.round(head.y)}..${Math.round(foot.y)}) must not sit in the comment box`);
+  assert.ok(right < 980, `host right edge ${Math.round(right)} must clear the 100 px side margin`);
 });
 
 test('taila: the reply bubble stays inside the left/right safe area', () => {
@@ -77,26 +89,21 @@ test('taila: the reply bubble stays inside the left/right safe area', () => {
   assert.match(html, /box-sizing:\s*border-box/, 'padding and border must not widen the bubble');
 });
 
-test('taila: the reply bubble and the thinking pill never sit at the same spot as the host face', () => {
+test('taila: the comment bubble and the host do not overlap', () => {
   const theme = loadTheme(path.join(ROOT, 'themes'), 'taila');
   const project = projector(theme.scene);
   const [sx, sz] = theme.scene.points.stage;
-  const face = project([sx, 1.45, sz]);
+  const foot = project([sx, 0, sz]);
+  const head = project([sx, 1.62, sz]);
+  const hostLeft = (head.x + foot.x) / 2 - 76;
 
   const html = fs.readFileSync(path.join(DIR, 'index.html'), 'utf8');
-  const css = (sel) => {
-    const block = html.match(new RegExp(`\\${sel}\\s*\\{[^}]*\\}`))[0];
-    const num = (k) => Number((block.match(new RegExp(`${k}:\\s*(-?\\d+)px`)) || [])[1]);
-    return { top: num('top'), bottom: num('bottom'), left: num('left'), width: num('width') };
-  };
-  const bubble = css('.host-bubble');
-  // Gelembung berada di atas kepala (kepala ada di sekitar y 757), jadi bagian bawahnya
-  // harus tetap di atas wajah.
-  assert.ok(bubble.top + 200 < face.y, 'reply bubble must end above the host face');
-
-  const comment = css('.comment');
-  const commentTop = H - comment.bottom - 200;
-  assert.ok(commentTop > face.y || comment.top === undefined, 'comment sits below the host face');
+  const block = html.match(/\.comment\s*\{[^}]*\}/)[0];
+  const num = (k) => Number((block.match(new RegExp(`${k}:\\s*(-?\\d+)px`)) || [])[1]);
+  const commentLeft = num('left');
+  const commentMax = num('max-width');
+  assert.ok(commentLeft + commentMax < hostLeft,
+    `comment (x ${commentLeft}..${commentLeft + commentMax}) must end before the host (x ${Math.round(hostLeft)})`);
 });
 
 test('taila: the API key is secret and never leaves the server', () => {

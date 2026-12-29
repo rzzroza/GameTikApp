@@ -19,6 +19,9 @@
 //   "clips": { "idle": "Idle", "walk": "Walk", "cheer": "Cheer", "dance": "Dance", "wave": "Wave" } }
 //   "pose" / "play" use names from "clips"; otherwise a clip with the same name is looked up (case-insensitive).
 //   "animations": { "bow": { "clip": "Bow", "ms": 1600 } } sets the duration of one run.
+// Model berupa satu adegan utuh (karakter + lantai + panggung) tetap bisa dipakai: mesh yang jauh
+// lebih pendek dari keseluruhan dibuang, jadi hanya karakternya yang tampil. Kaki model juga
+// diturunkan otomatis ke lantai walau sumbu Y aslinya bukan nol.
 // Without a model, a placeholder (body + head) is drawn that bows, bobs and jumps on its own.
 // Prebuilt stage (moving lights, lasers, video screens) and 3D effects: scene.json "stage", steps "stage" / "fx3d" (see sdk/stage3d.js).
 // Layar hijau untuk chroma key di OBS: pengaturan "Latar hijau" di panel host atau ?chroma; menyembunyikan lantai, scene, dan kabut.
@@ -135,8 +138,15 @@
     if (!chars.length) chars = [{ id: 'default', label: 'Penonton', placeholder: true }];
     for (const ch of chars) if (ch.model) loaderGLTF.load(ch.model, (g) => {
       const box = new T.Box3().setFromObject(g.scene);
-      ch.unit = (ch.height ?? 1.7) / Math.max(0.01, box.max.y - box.min.y);
-      ch.gltf = g; ch.ready = true;
+      const nativeH = Math.max(0.01, box.max.y - box.min.y);
+      ch.unit = (ch.height ?? 1.7) / nativeH;
+      // Model tidak selalu berdiri di y=0 (mis. adegan dengan lantai dan panggung).
+      // Simpan kaki aslinya supaya bisa diturunkan tepat ke lantai saat dipasang.
+      ch.footY = box.min.y;
+      // Beberapa model Sketchfab berupa satu adegan utuh: karakter + lantai + properti.
+      // Kalau begitu ambil bagian terbesar (karakter) saja, sisanya dibuang.
+      const parts = pickCharacterParts(g.scene, box);
+      ch.gltf = g; ch.parts = parts; ch.ready = true;
     }, undefined, () => console.warn(`[Kit.scene3d] belum menemukan ${ch.model}, memakai karakter pengganti`));
 
     seats = (cfg.seats || []).map((s) => ({ ...v3(s), taken: null, vip: true }));
@@ -264,12 +274,50 @@
   }
 
   // Build (or rebuild after a character change / when a model finishes loading) a person's 3D part
+  // Model karakter kadang diekspor sebagai satu adegan: karakter + lantai + panggung + properti.
+  // Ambil kelompok terbesar saja (badan karakter), buang lantai dan hiasan di sekitarnya.
+  // Ambang sengaja longgar: kalau satu-satunya bagian besar adalah karakternya, tidak ada yang dibuang.
+  function pickCharacterParts(root, wholeBox) {
+    const groups = [];
+    root.traverse((o) => {
+      if (o.isMesh && !o.isSkinnedMesh) groups.push(o);
+      if (o.isSkinnedMesh) groups.push(o);
+    });
+    if (!groups.length) return null;
+    const whole = wholeBox.getSize(new T.Vector3());
+    const boxes = groups.map((o) => {
+      const b = new T.Box3().setFromObject(o);
+      const s = b.getSize(new T.Vector3());
+      return { o, b, volume: Math.max(1e-6, s.x * s.y * s.z) };
+    });
+    const biggest = boxes.reduce((a, b) => (b.volume > a.volume ? b : a));
+    // Bagian "karakter" = semua mesh yang tingginya paling sedikit setengah tinggi keseluruhan.
+    // Lantai dan hiasan kecil biasanya jauh lebih pendek.
+    const minH = whole.y * 0.5;
+    const keep = boxes.filter((x) => x.b.getSize(new T.Vector3()).y >= minH).map((x) => x.o);
+    // Jangan buang apa pun kalau hasilnya kosong atau ada kulit yang ikut terbuang.
+    if (!keep.length) return null;
+    const skinned = boxes.filter((x) => x.o.isSkinnedMesh);
+    if (skinned.some((x) => !keep.includes(x.o))) return null; // jangan pecah karakter ber-skin
+    if (keep.length === boxes.length) return null; // tidak ada yang perlu dibuang
+    return keep;
+  }
+
   function build(p) {
     if (p.obj) drop(p);
     const c = p.char, g = new T.Group();
     if (c.ready) {
       const m = cloneSkinned(c.gltf.scene);
+      // Buang lantai/panggung bawaan model, sisakan karakternya saja.
+      if (c.parts) {
+        const keepNames = new Set(c.parts.map((o) => o.name));
+        const dropList = [];
+        m.traverse((o) => { if (o.isMesh && !keepNames.has(o.name)) dropList.push(o); });
+        for (const o of dropList) o.parent?.remove(o);
+      }
       m.scale.setScalar(c.unit);
+      // Turunkan model supaya telapak kakinya di lantai, bukan di y aslinya.
+      m.position.y = -(c.footY ?? 0) * c.unit;
       m.traverse((o) => { if (o.isMesh) { o.castShadow = renderer.shadowMap.enabled; if (o.isSkinnedMesh) o.frustumCulled = false; } });
       g.add(m);
       p.mixer = new T.AnimationMixer(m); p.actions = {}; p.clip = null;

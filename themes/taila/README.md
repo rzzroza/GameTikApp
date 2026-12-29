@@ -20,11 +20,34 @@ tetapi karakternya tampil sebagai boneka pengganti dan latarnya lantai kosong.
 3. Pilih tema **Taila** di halaman Game, atau setel `"theme": "taila"` di `config.json`.
 4. Buka `/overlay?scene` untuk menyetel kamera, lalu `/overlay?safe` untuk cek zona aman.
 
+## Sudut kamera yang dipakai
+
+Mengikuti foto acuan Classroom (Pino_156): kamera dari **belakang-kiri dekat jendela**,
+melihat ke **papan tulis di kanan-depan**. Jendela masuk dari tepi kiri, papan tulis
+di belakang host sebelah kanan, lantai kayu memanjang ke depan.
+
+| Nilai | Isi | Alasan |
+|---|---|---|
+| `camera.position` | `[-1.9, 1.62, 1.7]` | Setinggi mata orang dewasa, mundur ke sisi jendela |
+| `camera.target` | `[0.35, 1.2, -2.4]` | Dada host, bukan kepalanya, supaya badan penuh masuk frame |
+| `camera.fov` | `46` | Taila 1,62 m mengisi sekitar 40 persen tinggi frame, sisa untuk papan tulis |
+| `points.stage` | `[0.35, -2.4]` | Di depan papan tulis, tempat guru berdiri |
+
+Karena overlay 1080 x 1920 itu **potret** sedangkan foto acuan **lanskap**, sudutnya
+tidak bisa sama persis. Yang dipertahankan: arah diagonalnya (jendela kiri, papan kanan)
+dan cahaya matahari miring dari jendela. Yang terpotong: meja-meja di sisi kiri dan kanan.
+
+Kalau ingin komposisi lain, ubah `camera.position` dan `points.stage` bersamaan:
+
+- **Lebih dekat, host besar.** `position [-1.2, 1.6, 0.6]`, `fov 40`. Papan tulis hampir hilang.
+- **Lebih lebar, kelas terlihat.** `position [-2.6, 1.7, 2.4]`, `fov 55`. Host jadi lebih kecil.
+
 ## Yang perlu disetel setelah GLB ada
 
-- **Kamera.** `scene.json` sekarang memakai tebakan: kamera setinggi 1,7 m, 3,4 m di depan
-  papan tulis, fov 40. Tinggi ruangan dan letak papan asli belum diketahui.
-  Geser `camera.position` dan `points.stage` sampai Taila berdiri tepat di depan papan.
+- **Arah model.** Saya belum tahu orientasi bawaan `classroom.glb`: papan tulisnya
+  menghadap sumbu mana. Kalau setelah dibuka papan tulis ada di belakang kamera,
+  putar `camera.position` dan `points.stage` mengelilingi titik tengah, atau ekspor ulang
+  GLB dengan rotasi 90 derajat.
 - **Skala ruangan.** `worldScale` 1 menganggap model Classroom dalam satuan meter.
   Kalau ruangannya terlihat raksasa atau kekecilan, ubah angka itu.
 - **Nama klip Taila.** `characters[0].clips` sekarang menebak `Idle`, `Walk`, `Cheer`, `Wave`.

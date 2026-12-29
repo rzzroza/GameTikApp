@@ -16,7 +16,7 @@ html, body { margin: 0; height: 100%; background: linear-gradient(#d2cabe, #b3ac
 .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .light { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 78% 28%, rgba(255, 225, 165, .38), rgba(255, 225, 165, 0) 55%); }
 
-.character { position: absolute; left: 50%; bottom: 0; width: 980px; height: 1240px; margin-left: -490px; filter: drop-shadow(0 18px 22px rgba(70, 44, 24, .28)); }
+.character { position: absolute; left: 50%; bottom: 0; width: 930px; height: 1176px; margin-left: -465px; filter: drop-shadow(0 18px 22px rgba(70, 44, 24, .28)); }
 .char-layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; opacity: 0; transition: opacity .28s ease, transform .28s ease; transform: scale(.985); will-change: opacity, transform; }
 .char-layer.on { opacity: 1; transform: scale(1); }
 .character { animation: breathe 5.2s ease-in-out infinite; transform-origin: 50% 100%; }

@@ -7,6 +7,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { freePort } from './helpers.js';
 import { createSession } from '../src/core/session.js';
 import { createVoice } from '../src/core/voice.js';
 import { createTelemetry } from '../src/core/telemetry.js';
@@ -31,7 +32,7 @@ function request(port, { method = 'GET', path: p = '/', headers = {}, body, loca
 }
 
 async function withServer(env, fn) {
-  const port = 4000 + Math.floor(Math.random() * 2000);
+  const port = await freePort();
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'audit-data-'));
   const child = spawn(process.execPath, ['src/server.js'], {
     cwd: ROOT, env: { ...process.env, PORT: String(port), KIT_DATA_DIR: dataDir, THEME: 'meme-battle', KIT_PREVIEW: '1', ...env }, stdio: ['ignore', 'pipe', 'pipe'],

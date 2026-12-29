@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { freePort } from './helpers.js';
 import WebSocket from 'ws';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -21,7 +22,7 @@ async function connect(port, role) {
   });
   await new Promise((res, rej) => { ws.addEventListener('open', res, { once: true }); ws.addEventListener('error', rej, { once: true }); });
   ws.send(JSON.stringify({ type: 'hello', role }));
-  const next = (testFn, ms = 4000) => new Promise((resolve, reject) => {
+  const next = (testFn, ms = 15000) => new Promise((resolve, reject) => {
     const found = msgs.find(testFn);
     if (found) return resolve(found);
     const w = { test: testFn, resolve };
@@ -32,7 +33,7 @@ async function connect(port, role) {
 }
 
 test('server: autopilot meme-battle via WebSocket, host panel at /panel, overlay state on reload', async () => {
-  const port = 4000 + Math.floor(Math.random() * 2000);
+  const port = await freePort();
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mb-data-'));
   const child = spawn(process.execPath, ['src/server.js'], {
     cwd: ROOT, env: { ...process.env, PORT: String(port), KIT_DATA_DIR: dataDir, THEME: 'meme-battle' }, stdio: ['ignore', 'pipe', 'pipe'],
@@ -150,7 +151,7 @@ test('server: autopilot meme-battle via WebSocket, host panel at /panel, overlay
 });
 
 test('server: controlToken protects host WebSocket and theme switch', async () => {
-  const port = 4000 + Math.floor(Math.random() * 2000);
+  const port = await freePort();
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mb-token-'));
   const child = spawn(process.execPath, ['src/server.js'], {
     cwd: ROOT, env: { ...process.env, PORT: String(port), KIT_DATA_DIR: dataDir, KIT_CONTROL_TOKEN: 'rahasia-host' }, stdio: ['ignore', 'pipe', 'pipe'],

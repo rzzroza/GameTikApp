@@ -27,21 +27,21 @@ dihitung dari kamera `scene.json` yang sebenarnya):
 
 ## Sudut kamera yang dipakai
 
-Mengikuti foto acuan Classroom (Pino_156): kamera dari **celah antar meja**, melihat ke
-**papan tulis di kanan-depan**. Jendela masuk dari tepi kiri, lantai kayu memanjang
-ke depan, papan tulis di belakang host sebelah kanan.
+Mengikuti foto acuan Classroom (Pino_156): Taila berdiri di **celah antar meja** (titik yang
+ditandai di foto), kamera dari **depan-kiri ruangan** melihat ke arahnya. Papan tulis
+hijau ada di belakang Taila, lantai kayu memanjang ke depan.
 
 | Nilai | Isi | Alasan |
 |---|---|---|
-| `camera.position` | `[-0.8, 1.5, 0.6]` | Di celah antar meja, setinggi mata orang duduk, seperti sisi kiri foto acuan |
-| `camera.target` | `[1, 1.2, -2.2]` | Ke arah papan tulis di kanan-depan |
-| `camera.fov` | `48` | Taila mengisi sekitar 48 persen tinggi frame |
-| `points.stage` | `[1.7, -2.2]` | Di depan papan tulis, tempat guru berdiri |
+| `camera.position` | `[-3, 1.55, 3.4]` | Dari depan-kiri ruangan, setinggi mata |
+| `camera.target` | `[-1.2, 1.15, -0.2]` | Ke arah celah antar meja tempat Taila berdiri |
+| `camera.fov` | `44` | Taila mengisi 46 persen tinggi frame |
+| `points.stage` | `[-0.6, -0.2]` | Di celah antar meja, di depan papan tulis |
 
-Sudut ini **dari dalam kelas**, bukan dari belakang ruangan. Kameranya berdiri di lorong
-antar meja, jadi meja terlihat memanjang ke depan dan jendela di kiri masuk frame.
-Taila berdiri di kanan, di depan papan tulis, dan seluruh badannya ada di luar kotak
-komentar TikTok (kotak itu menutupi x 0-720, y 1250-1760).
+Taila berdiri di **celah antar meja** seperti yang ditandai di foto acuan, bukan di depan
+papan. Kamera dari depan-kiri membuat badannya mendarat di x 826-902, di luar kotak
+komentar TikTok (kotak itu menutupi x 0-720, y 1250-1760), dengan papan tulis hijau
+sebagai latar belakang.
 
 Karena overlay 1080 x 1920 itu **potret** sedangkan foto acuan **lanskap**, sudutnya
 tidak bisa sama persis. Yang dipertahankan: arah diagonalnya (jendela kiri, papan kanan)

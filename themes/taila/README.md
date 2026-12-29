@@ -27,16 +27,21 @@ dihitung dari kamera `scene.json` yang sebenarnya):
 
 ## Sudut kamera yang dipakai
 
-Mengikuti foto acuan Classroom (Pino_156): kamera dari **belakang-kiri dekat jendela**,
-melihat ke **papan tulis di kanan-depan**. Jendela masuk dari tepi kiri, papan tulis
-di belakang host sebelah kanan, lantai kayu memanjang ke depan.
+Mengikuti foto acuan Classroom (Pino_156): kamera dari **celah antar meja**, melihat ke
+**papan tulis di kanan-depan**. Jendela masuk dari tepi kiri, lantai kayu memanjang
+ke depan, papan tulis di belakang host sebelah kanan.
 
 | Nilai | Isi | Alasan |
 |---|---|---|
-| `camera.position` | `[-1.9, 1.62, 1.7]` | Setinggi mata orang dewasa, mundur ke sisi jendela |
-| `camera.target` | `[0.35, 1.2, -2.4]` | Dada host, bukan kepalanya, supaya badan penuh masuk frame |
-| `camera.fov` | `46` | Taila 1,62 m mengisi sekitar 40 persen tinggi frame, sisa untuk papan tulis |
-| `points.stage` | `[0.35, -2.4]` | Di depan papan tulis, tempat guru berdiri |
+| `camera.position` | `[-0.8, 1.5, 0.6]` | Di celah antar meja, setinggi mata orang duduk, seperti sisi kiri foto acuan |
+| `camera.target` | `[1, 1.2, -2.2]` | Ke arah papan tulis di kanan-depan |
+| `camera.fov` | `48` | Taila mengisi sekitar 48 persen tinggi frame |
+| `points.stage` | `[1.7, -2.2]` | Di depan papan tulis, tempat guru berdiri |
+
+Sudut ini **dari dalam kelas**, bukan dari belakang ruangan. Kameranya berdiri di lorong
+antar meja, jadi meja terlihat memanjang ke depan dan jendela di kiri masuk frame.
+Taila berdiri di kanan, di depan papan tulis, dan seluruh badannya ada di luar kotak
+komentar TikTok (kotak itu menutupi x 0-720, y 1250-1760).
 
 Karena overlay 1080 x 1920 itu **potret** sedangkan foto acuan **lanskap**, sudutnya
 tidak bisa sama persis. Yang dipertahankan: arah diagonalnya (jendela kiri, papan kanan)

@@ -244,3 +244,20 @@ test('bites: both hosts share one display height reference', () => {
   assert.match(js, /for \(const h of hosts\) place\(h\.model, h\.host\)/,
     'place ulang setelah acuan diketahui');
 });
+
+test('bites: the foot lands exactly on host.y, accounting for PIXI Y-down', () => {
+  // Bug nyata: rumus lama mengurangi arah yang salah, kaki jatuh 75 px di atas target
+  // sehingga host tampak mengambang di udara.
+  // PIXI: layarY(v) = model.y - (v + 0.5) * nativeH * scale
+  // Maka model.y = wantFoot + (feetY + 0.5) * nativeH * scale
+  const js = fs.readFileSync(path.join(ROOT, 'public', 'sdk', 'live2d.js'), 'utf8');
+  assert.match(js, /model\.y = \(host\.y \?\? 0\.94\) \* H\(\) \+ \(feetY \+ 0\.5\) \* nativeH \* scale/,
+    'rumus Y memakai tanda + untuk kaki di bawah pusat');
+  assert.doesNotMatch(js, /\* H\(\) - \(half \+ feetY/, 'rumus lama yang mengambang tidak boleh kembali');
+
+  // Buktikan dengan angka: kaki harus jatuh tepat di target.
+  const nativeH = 3000, scale = 0.329, feetY = -0.462, wantFoot = 1037;
+  const modelY = wantFoot + (feetY + 0.5) * nativeH * scale;
+  const screenY = (v) => modelY - (v + 0.5) * nativeH * scale;
+  assert.ok(Math.abs(screenY(feetY) - wantFoot) < 0.5, `kaki di ${screenY(feetY)}, harusnya ${wantFoot}`);
+});

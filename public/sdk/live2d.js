@@ -180,10 +180,14 @@
     const midX = box ? (box.minX + box.maxX) / 2 : 0;
     model.x = (host.x ?? 0.5) * W() - midX * nativeH * scale;
 
-    // Kaki: dasar isi karakter harus jatuh di (host.y * H).
-    const feetY = box ? box.minY : -0.5; // vertex Y naik ke atas; kaki = minY
-    const half = nativeH / 2;
-    model.y = (host.y ?? 0.94) * H() - (half + feetY * nativeH) * scale;
+    // Kaki: dasar isi karakter harus jatuh tepat di (host.y * H).
+    // PIXI memakai sumbu Y ke bawah, sedangkan vertex Live2D Y ke atas:
+    //   layarY(v) = model.y - (v + 0.5) * nativeH * scale
+    // Maka untuk layarY(feetY) = wantFoot:
+    //   model.y = wantFoot + (feetY + 0.5) * nativeH * scale
+    // (tanda +, bukan -, karena kaki berada di BAWAH pusat model)
+    const feetY = box ? box.minY : -0.5;
+    model.y = (host.y ?? 0.94) * H() + (feetY + 0.5) * nativeH * scale;
   }
 
   // Ukuran dan posisi host bisa diubah dari panel Setelan tanpa mengedit theme.json.

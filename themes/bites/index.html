@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2a1d2a">
+<title>BITES · Host Live</title>
+<link rel="icon" href="data:,">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Open Stream">
+<link rel="icon" type="image/png" sizes="192x192" href="/pwa/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/pwa/icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="overlay.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="scene"></canvas>
+
+  <!-- Balasan AI untuk kedua host -->
+  <aside class="bubble bubble-a" id="bubbleA" role="status" aria-live="polite" hidden></aside>
+  <aside class="bubble bubble-b" id="bubbleB" role="status" aria-live="polite" hidden></aside>
+
+  <!-- Komentar penonton yang dibalas -->
+  <aside class="comment" id="comment" aria-live="off" hidden></aside>
+
+  <div class="thinking" id="thinking" role="status" aria-live="polite" hidden>Arian dan Lucian sedang berpikir...</div>
+
+  <button class="start-btn" id="startBtn" type="button">Layar penuh + suara</button>
+</div>
+
+<!-- Mesin bersama: jaga urutan ini -->
+<script src="/sdk/live-sdk.js"></script>
+<script src="/sdk/geometry.js"></script>
+<script src="/sdk/assets.js"></script>
+<script src="/sdk/fx.js"></script>
+<script src="/sdk/audio.js"></script>
+<script src="/sdk/scene.js"></script>
+<script src="/sdk/hud.js"></script>
+
+<!-- Live2D Cubism: inti + renderer Pixi, lalu jembatan Kit.live2d.
+     Harus SEBELUM kit.js, karena kit.js memilih renderer saat start. -->
+<script src="/vendor/live2d/live2dcubismcore.min.js"></script>
+<script src="/vendor/live2d/pixi.min.js"></script>
+<script src="/vendor/live2d/cubism4.min.js"></script>
+<script src="/sdk/live2d.js"></script>
+
+<script src="/sdk/kit.js"></script>
+<script src="theme.js"></script>
+<script src="/pwa/pwa.js"></script>
+</body>
+</html>

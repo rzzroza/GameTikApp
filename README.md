@@ -6,15 +6,15 @@
 [![Node.js 20+](https://img.shields.io/badge/Node.js-20%2B-3c873a)](https://nodejs.org)
 [![Lisensi MIT](https://img.shields.io/badge/lisensi-MIT-blue)](LICENSE)
 
-Open Stream adalah autopilot live TikTok. Server Node menerima komentar, like, dan gift, lalu game berjalan sendiri dan overlay 1080 x 1920 bereaksi secara real time. Proyek ini menyertakan dua game siap pakai dan satu tema host AI, panel host, kontrol jarak jauh lewat jaringan lokal atau tunnel, PWA, aplikasi Android, dan proyek iOS.
+Open Stream adalah autopilot live TikTok. Server Node menerima komentar, like, dan gift, lalu overlay 1080 x 1920 bereaksi secara real time. Proyek ini menyertakan satu tema host AI Live2D dan dua template kosong, plus panel, kontrol jarak jauh lewat jaringan lokal atau tunnel, PWA, aplikasi Android, dan proyek iOS.
 
-| Game | Theme | Ringkasan |
+| Tema | Folder | Ringkasan |
 |---|---|---|
-| **MBG vs SAWIT** | `themes/mbg-sawit` | Game 3D dua warung tanpa ronde dan tanpa pemenang. Komentar `mbg`/`sawit` memasukkan penonton, role penjual dan asisten bertukar otomatis. |
-| **Vote Kebiasaan sehari-hari** | `themes/meme-battle` | Kuis 3 ronde per match. Penonton memilih kartu lewat komentar angka, lalu peringkat tampil dan match baru dimulai. |
-| **Niszaaa · Host AI** | `themes/niszaaa` | Host anime 2D ruang kelas dengan 8 ekspresi. Komentar dan gift dibalas AI DeepSeek (OpenAI-compatible), dibacakan suara perempuan lembut, dan tetap jalan dengan balasan lokal bila API belum diisi. |
+| **BITES · Dua Host** | `themes/bites` | Dua host Live2D, Arian dan Lucian, di satu overlay. Komentar dan gift dibalas AI DeepSeek (OpenAI-compatible), mulut bergerak saat dibacakan, mata berkedip, sayap dan rambut bergoyang. Tetap jalan dengan balasan lokal bila API belum diisi. |
+| **Template 2D** | `themes/template` | Kerangka kosong untuk tema 2D baru. Tersembunyi dari halaman Game. |
+| **Template 3D** | `themes/template-3d` | Kerangka kosong untuk tema 3D Three.js. Tersembunyi dari halaman Game. |
 
-Semua teks game, suara, dan antarmuka berbahasa Indonesia. Overlay 3D MBG vs SAWIT memakai Three.js yang sudah terpasang (`three`), tanpa dependency tambahan saat game berjalan.
+Semua teks dan suara berbahasa Indonesia. Tema BITES memakai Live2D Cubism lewat PixiJS yang disajikan dari `/vendor/live2d/`, jadi tidak perlu memasang dependency baru saat live.
 
 ## Fitur
 
@@ -58,11 +58,11 @@ Server adalah satu-satunya sumber state dan halaman web. Di Android dan iOS, ser
 |---|---|
 | `src/server.js` | HTTP/WebSocket, koneksi TikTok LIVE, rute aplikasi, kontrol jarak jauh, ekspor `ready` untuk server tertanam |
 | `src/remote.js` | Token kontrol persisten, alamat LAN, siklus hidup tunnel localtunnel |
-| `src/core/` | Pipeline event, sesi, progresi, telemetri, TTS, aturan umum, `mbg-sawit.js`, `meme-battle.js`, `ai-host.js` |
+| `src/core/` | Pipeline event, sesi, progresi, telemetri, TTS, aturan umum, `ai-host.js` |
 | `src/providers/` | Sumber event: konektor langsung, TikFinity, demo, manager reconnect |
-| `themes/mbg-sawit/` | Overlay 3D, panel host, konten menu dan bobot sawit, theme, aset |
-| `themes/meme-battle/` | Overlay 2D, panel host, 240 situasi, kartu cadangan, theme, aset |
-| `themes/niszaaa/` | Overlay 2D, panel host AI, 8 ekspresi karakter, latar kelas sore, theme |
+| `themes/bites/` | Dua host Live2D, overlay, theme, aset model |
+| `themes/template/` | Kerangka tema 2D kosong |
+| `themes/template-3d/` | Kerangka tema 3D kosong |
 | `themes/template/`, `themes/template-3d/` | Kerangka kosong untuk theme baru (tidak tampil di halaman Game) |
 | `public/app.html`, `public/pwa/app.js` | Shell aplikasi: Beranda, Game, Panel, Live, Server, Setelan, Bantuan, Privasi |
 | `public/sdk/` | SDK overlay: `kit.js`, `scene.js`, `scene3d.js`, `stage3d.js`, `fx.js`, `audio.js`, `voice-fx.js`, `host-life.js`, `hud.js`, `live-board.js`, `host-stats.js` |
@@ -110,7 +110,7 @@ Nilai bawaan ada di `config.json`. Perubahan dari aplikasi disimpan ke `data/set
 {
   "host": "127.0.0.1",
   "port": 3939,
-  "theme": "mbg-sawit",
+  "theme": "bites",
   "provider": "connector",
   "tiktokUsername": "",
   "autoConnect": true,
@@ -123,7 +123,7 @@ Nilai bawaan ada di `config.json`. Perubahan dari aplikasi disimpan ke `data/set
 |---|---|
 | `host`, `HOST` | Alamat listen. Bawaan `127.0.0.1`; server tetap mendengarkan semua antarmuka agar kontrol LAN bisa dinyalakan tanpa restart, tetapi permintaan non-lokal tetap ditolak sampai `allowLan` aktif. Set `KIT_LOOPBACK_ONLY=1` untuk benar-benar hanya loopback. |
 | `port`, `PORT` | Port HTTP/WebSocket. Bawaan `3939`. Dapat diubah dari halaman Server dan berlaku setelah aplikasi atau server dibuka ulang. |
-| `theme` | Theme aktif: `mbg-sawit`, `meme-battle`, atau `niszaaa`. Bisa diganti lewat halaman Game. |
+| `theme` | Tema aktif, bawaannya `bites`. Bisa diganti lewat halaman Game. |
 | `provider` | Sumber live. UI memakai `connector` (konektor langsung). `tikfinity` dan `auto` tetap didukung di konfigurasi server. |
 | `tiktokUsername` | Username TikTok tanpa `@`. Kosong berarti autopilot tanpa event TikTok. |
 | `autoConnect` | Menyambung otomatis saat server start bila username dan provider tersedia. |
@@ -146,94 +146,36 @@ Catatan koneksi langsung: konektor memakai pencarian room publik TikTok dan mele
 - **Perangkat utama**: pengaturan jaringan, tunnel, token, dan port hanya dapat diubah dari perangkat utama yang menjalankan server. Perangkat jarak jauh hanya dapat mengontrol game dan live.
 - **Keamanan**: token tidak pernah ditampilkan ke perangkat jarak jauh, WebSocket menolak origin asing, dan permintaan pengubahan server dari host jarak jauh ditolak dengan `403`.
 
-## Aturan game
+## Aturan tema BITES
 
-### MBG vs SAWIT
+- Dua host tetap: **Arian** di kiri, **Lucian** di kanan. Tidak ada penonton yang digambar.
+- Host bergiliran menjawab. Balasan pertama Arian, berikutnya Lucian, lalu berulang.
+- Gift kecil memberi kilau, gift 100 koin ke atas memberi confetti.
+- Chat `halo`, `hai`, atau `hi` membuat host menyapa dengan kilau kecil.
+- Judul penonton: `Penonton`, `Teman dekat` (50 koin), `Pendukung utama` (500 koin).
 
-- Dua warung: **Warung MBG** di kiri dan **Warung SAWIT** di kanan. Tidak ada ronde dan tidak ada pemenang; skor berjalan terus.
-- Penonton masuk warung lewat kata `mbg` atau `sawit` di komentar (kata berdiri sendiri, huruf besar kecil bebas). Penonton bisa pindah warung kapan saja. Komentar setelah masuk memberi isi ke warung saat itu.
-- Komentar di Warung MBG memberi satu menu acak dari 24 menu Indonesia (`themes/mbg-sawit/content/menu.json`).
-- Komentar di Warung SAWIT memberi sawit atau minyak acak dengan bobot 1, 2, 3, 4, 5, atau 10 kg (`themes/mbg-sawit/content/game.json`). Total kg tampil di layar.
-- **Role**: Penjual MBG adalah host. **Asisten** adalah penonton dengan total koin gift terbanyak. **Penjual SAWIT** adalah penonton dengan komentar terbanyak dari warung mana pun. Kedua role bisa bertukar saat ada penonton lain yang menyalip.
-- **Gift custom** diatur di tab Gift custom panel host: nama, ID gift, aksi, dan nilai. Aksi yang tersedia:
-  - `portion`: menambah porsi menu MBG (atau item SAWIT bila pengirim di warung SAWIT).
-  - `double`: menambah dua kali nilai.
-  - `special`: menambah paket spesial (minyak spesial untuk SAWIT).
-  - `sabotage`: mengurangi item warung lawan sebanyak nilai.
-- Gift yang dikirim sebelum memilih warung otomatis masuk Warung MBG. Gift yang tidak ada di daftar custom tetap dihitung untuk role Asisten.
-- Bawaan: Rose (`5655`, `portion`, nilai 3) dan Finger Heart (`5487`, `sabotage`, nilai 2). Perubahan gift disimpan ke `data/game-gifts-mbg-sawit.json` dan berlaku tanpa restart.
+## Menyetel tema BITES
 
-### Vote Kebiasaan sehari-hari
+Isi `themes/bites/theme.json`:
 
-- Satu match = 3 ronde. Tiap ronde: persiapan 3 detik, vote 20 detik, hasil 5 detik. Setelah ronde ke-3 tampil peringkat 12 detik, lalu match baru dimulai otomatis.
-- Tiap ronde: 1 situasi + 4 kartu. Ronde 1 memakai situasi level 1, ronde 2 level 2, ronde 3 level 3. Ada 80 situasi per level (240 total); tas diacak ulang per level tanpa mengulang situasi terakhir.
-- Vote memakai komentar angka saja (`1` sampai `4`, atau `5` bila kartu kelima sudah ada). Satu suara per orang per ronde; suara pertama yang dipakai. Vote di luar fase vote diabaikan.
-- Kartu dengan suara terbanyak menang. Tiap pemilih kartu pemenang mendapat 1 poin. Bila seri, semua kartu dengan suara terbanyak menang dan pemilihnya tetap mendapat 1 poin. Tanpa suara berarti tanpa poin.
-- Peringkat memakai total poin; poin sama berarti peringkat sama.
-- **Gift** (hanya saat fase vote, maksimal sekali per ronde per jenis; pengirim tidak mendapat poin):
-  - **Rose** (id `5655`, nama `rose`/`mawar`): ganti seluruh kartu dengan 4 kartu baru, kosongkan vote, mulai vote 20 detik lagi.
-  - **Finger Heart** (id `5487`, nama `finger heart`/`fingerheart`/`jari hati`): tambah kartu ke-5. Vote dan timer tidak direset.
-- Tidak ada taruhan atau mekanik judi.
+| Bagian | Arti |
+|---|---|
+| `hosts` | Daftar host: `id`, `label`, `model`, `x`, `y`, `height` |
+| `ai.persona` | Watak kedua host untuk AI |
+| `voice` | Suara TTS Indonesia dan prosodi |
 
-## Mengganti konten
+`x` dan `y` adalah rasio 0 sampai 1 pada frame 1080 x 1920. `height` adalah tinggi host
+sebagai rasio tinggi frame. Contoh: `x: 0.28` berarti host di 28 persen lebar layar.
 
-File konten dibaca saat theme diaktifkan atau server dijalankan ulang. Gift custom MBG vs SAWIT dapat diubah langsung dari panel host tanpa restart.
+### Menambah atau mengganti host
 
-### Vote Kebiasaan sehari-hari (`themes/meme-battle/content/`)
+1. Taruh model Live2D Cubism 3 di `themes/bites/assets/live2d/<nama>/`.
+2. Perbaiki `FileReferences.Textures` di `.model3.json` ke `texture/texture_00.png`.
+3. Tambah entri baru di `hosts` pada `theme.json`.
+4. Sesuaikan `x` supaya tidak bertumpuk dengan host lain.
 
-`situations.json` berisi array situasi bertingkat:
-
-```json
-{
-  "id": "s01",
-  "level": 1,
-  "text": "Bangun tidur, HP menunjukkan pukul 07.15 padahal kelas mulai...",
-  "options": [
-    { "id": "s01a", "text": "Langsung lompat dari kasur" },
-    { "id": "s01b", "text": "Cek dulu, mungkin masih mimpi" }
-  ]
-}
-```
-
-- `level` 1 sampai 3 menentukan situasi tiap ronde. Setiap level berisi 80 situasi.
-- Setiap situasi punya 8 `options` dengan `id` unik. Empat kartu per ronde diambil dari pilihan situasi itu tanpa mengulang; Rose mengambil empat pilihan baru dari situasi yang sama.
-- `cards.json` adalah kartu cadangan teks polos (`id`, `text`, tanpa emoji atau field warna) untuk situasi kustom yang opsinya kurang.
-- `game.json` mengatur durasi fase, jumlah ronde, jumlah kartu, dan pemetaan gift:
-
-```json
-{
-  "prepMs": 3000,
-  "voteMs": 20000,
-  "resultMs": 5000,
-  "rankingMs": 12000,
-  "rounds": 3,
-  "cardsPerRound": 4,
-  "extraCards": 1,
-  "gifts": {
-    "shuffle": { "names": ["rose", "mawar"], "ids": ["5655"], "label": "Rose" },
-    "extraCard": { "names": ["finger heart", "fingerheart", "jari hati"], "ids": ["5487"], "label": "Finger Heart" }
-  }
-}
-```
-
-Gift dikenali dari `id` atau `names` (huruf kecil, spasi dirapikan). Kunci efek hanya `shuffle` dan `extraCard`. Aturan visual kit ada di `theme.json`, sedangkan aturan game cukup di `game.json`.
-
-### MBG vs SAWIT (`themes/mbg-sawit/content/`)
-
-- `menu.json`: array 24 nama menu Indonesia. Minimal satu menu wajib ada.
-- `game.json`:
-
-```json
-{
-  "weights": [1, 2, 3, 4, 5, 10],
-  "gifts": [
-    { "id": "5655", "name": "Rose", "action": "portion", "amount": 3, "label": "Rose: 3 porsi" },
-    { "id": "5487", "name": "Finger Heart", "action": "sabotage", "amount": 2, "label": "Finger Heart: sabotase 2 item" }
-  ]
-}
-```
-
-`weights` adalah bobot sawit/minyak dalam kg. `action` berisi `portion`, `double`, `special`, atau `sabotage`; `amount` dibatasi 1 sampai 100. Gift dari panel host disimpan ke `data/game-gifts-mbg-sawit.json` dan menimpa daftar bawaan saat server menyala. Teks suara ada di `themes/mbg-sawit/theme.json`.
+Model harus punya `ParamEyeLOpen`, `ParamMouthOpenY`, dan `ParamAngleX` agar kedip, mulut,
+dan toleh kepala bekerja. Parameter lain opsional.
 
 ## Suara, SFX, dan host hidup
 
@@ -357,14 +299,14 @@ pnpm test
 
 Cakupan utama:
 
-- `test/meme-battle.test.js` dan `test/meme-battle-server.test.js`: fase vote, pemenang/seri, Rose, Finger Heart, konten bertingkat, panel host, dan state server.
-- `test/mbg-sawit.test.js` dan `test/mbg-sawit-server.test.js`: menu, bobot sawit, role, gift custom, panel host, overlay Three.js, dan reset/jeda.
+- `test/bites-theme.test.js`: dua host Live2D, kelengkapan moc3 dan tekstur, urutan pemuatan engine, dan api key rahasia.
 - `test/ai-host.test.js` dan `test/ai-host-settings.test.js`: antrean AI, jeda, fallback lokal, redaksi API key, dan input teks setelan.
-- `test/niszaaa-server.test.js` dan `test/niszaaa-theme.test.js`: integrasi AI host, setting rahasia, overlay 8 ekspresi, dan panel host Niszaaa.
+- `test/soak.test.js`: 20 menit lalu lintas komentar dan gift dengan jam semu, antrean tetap terbatas.
+- `test/audit-fixes.test.js`: keamanan route, token remote, dan CSP.
 - `test/app-update.test.js` dan `test/mobile-url.test.js`: updater APK sadar ABI, validasi URL, dan layar pembuka mobile.
 - `test/pwa.test.js`: manifest, service worker, dan penjaga overlay.
-- `test/tts.test.js`: voice `id-ID`, prosody, cache, dan kelengkapan voice kedua game.
-- `test/core.test.js`, `test/engine.test.js`, `test/progression.test.js`, `test/soak.test.js`, `test/game-overlays.test.js`: pipeline event, progresi, telemetri, soak 2 jam, dan kepatuhan overlay.
+- `test/tts.test.js`: voice `id-ID`, prosody, dan cache.
+- `test/core.test.js`, `test/engine.test.js`, `test/progression.test.js`: pipeline event, aturan, sesi, dan progresi.
 
 ### Konvensi theme
 

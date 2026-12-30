@@ -1,0 +1,182 @@
+// Kit.live2d: dua host Live2D Cubism di satu kanvas 1080 x 1920, tanpa WebGL? Tidak, tetap
+// pakai WebGL lewat Pixi, karena Cubism Core hanya menyiapkan geometri dan tekstur.
+//
+// Antarmuka sama dengan scene 2D/3D sejauh yang dipakai tema ini:
+//   Kit.live2d.init({ canvas, theme, settings })   dipanggil kit.js
+//   Kit.live2d.configure(settings)                 setelan dari panel
+//   Kit.live2d.frame(t, dt)                        dipanggil tiap frame
+//   Kit.live2d.talk(who, ms)                       gerakkan mulut host selama balasan
+//   Kit.live2d.expression(who, mood)               ganti ekspresi
+//
+// Dua host: "arian" dan "lucian", masing-masing satu model3.json. Posisi diatur lewat
+// theme.json bagian "hosts": [{ id, model, x, y, scale }]. x/y adalah rasio 0..1 pada frame.
+
+(function () {
+  const K = window.Kit;
+  const W = () => K.W || 1080;
+  const H = () => K.H || 1920;
+
+  let app = null;
+  let hosts = [];
+  let settings = {};
+  let ready = false;
+  let stageEl = null;
+
+  // Parameter Live2D yang dipakai untuk hidup: kedip, mulut, kepala, badan
+  const EYE = ['ParamEyeLOpen', 'ParamEyeROpen'];
+  const MOUTH = 'ParamMouthOpenY';
+
+  // mood -> nilai parameter ekspresi (0..1). Nama mengikuti cdi3 model BITES.
+  const MOODS = {
+    netral: { ParamMouthForm: 0.2, ParamBrowLY: 0, ParamBrowRY: 0, ParamEyeLSmile: 0, ParamEyeRSmile: 0 },
+    senyum: { ParamMouthForm: 0.7, ParamBrowLY: 0.3, ParamBrowRY: 0.3, ParamEyeLSmile: 0.6, ParamEyeRSmile: 0.6 },
+    kaget: { ParamMouthForm: -0.2, ParamBrowLY: 0.8, ParamBrowRY: 0.8, ParamEyeLSmile: 0, ParamEyeRSmile: 0 },
+    sedih: { ParamMouthForm: -0.8, ParamBrowLY: -0.6, ParamBrowRY: -0.6, ParamEyeLSmile: 0, ParamEyeRSmile: 0 },
+    mikir: { ParamMouthForm: -0.3, ParamBrowLY: -0.2, ParamBrowRY: 0.4, ParamEyeLSmile: 0, ParamEyeRSmile: 0 },
+  };
+
+  async function init({ canvas, theme, settings: s } = {}) {
+    settings = s || {};
+    const cfg = (theme && theme.hosts) || [];
+    if (!cfg.length) { console.warn('[Kit.live2d] theme.json tidak punya "hosts"'); return; }
+    if (!window.PIXI || !window.PIXI.live2d) {
+      console.error('[Kit.live2d] Pixi atau cubism4.min.js belum dimuat');
+      return;
+    }
+    // Ukuran kanvas ditetapkan sebelum Pixi, supaya tidak jatuh ke 300x150 bawaan.
+    canvas.width = W();
+    canvas.height = H();
+    app = new window.PIXI.Application({
+      view: canvas, width: W(), height: H(),
+      backgroundAlpha: 0, antialias: true,
+      resolution: Math.min(window.devicePixelRatio || 1, 2),
+      autoDensity: true,
+    });
+    stageEl = canvas.parentElement;
+
+    for (const host of cfg) {
+      try {
+        const model = await window.PIXI.live2d.Live2DModel.from(host.model, { autoInteract: false });
+        app.stage.addChild(model);
+        place(model, host);
+        hosts.push({
+          id: host.id,
+          model,
+          core: model.internalModel.coreModel,
+          host,
+          blinkAt: performance.now() + Math.random() * 3000,
+          talkUntil: 0,
+          mood: 'netral',
+          lookX: 0, lookY: 0,
+        });
+      } catch (err) {
+        console.warn(`[Kit.live2d] gagal memuat ${host.model}`, err && err.message);
+      }
+    }
+    ready = hosts.length > 0;
+    applySettings();
+  }
+
+  // Tempatkan model: x/y adalah rasio frame, scale relatif terhadap lebar model.
+  function place(model, host) {
+    const targetH = (host.height ?? 0.62) * H();
+    const b = model.getBounds();
+    const s = targetH / Math.max(1, b.height);
+    model.scale.set(s);
+    model.anchor?.set?.(0.5, 1);
+    model.x = (host.x ?? 0.5) * W();
+    model.y = (host.y ?? 1) * H();
+  }
+
+  function applySettings() {
+    for (const h of hosts) {
+      h.model.visible = settings[`host${h.id[0].toUpperCase()}${h.id.slice(1)}Visible`] !== false;
+    }
+  }
+
+  function setParam(h, id, v) {
+    try { h.core.setParameterValueById(id, v); } catch {}
+  }
+
+  // Mulut: host bicara selama ms. Dipakai dari event "host" di theme.js.
+  function talk(who, ms = 1500) {
+    const h = hosts.find((x) => x.id === who) || hosts[0];
+    if (!h) return false;
+    h.talkUntil = performance.now() + Math.max(400, ms);
+    return true;
+  }
+
+  function expression(who, mood) {
+    const h = hosts.find((x) => x.id === who) || hosts[0];
+    if (!h) return false;
+    h.mood = MOODS[mood] ? mood : 'netral';
+    return true;
+  }
+
+  // Satu frame: kedip, mulut, napas, toleh pelan.
+  function frame(t) {
+    if (!ready) return;
+    for (const h of hosts) {
+      const time = t / 1000;
+      const talking = performance.now() < h.talkUntil;
+
+      // kedip: sekali tiap 3-6 detik
+      if (t > h.blinkAt) {
+        h.blinkStart = t;
+        h.blinkAt = t + 3000 + Math.random() * 3000;
+      }
+      const blinkK = h.blinkStart ? Math.min(1, (t - h.blinkStart) / 130) : 0;
+      const eyeOpen = h.blinkStart && blinkK < 1 ? 1 - Math.sin(blinkK * Math.PI) : 1;
+      if (blinkK >= 1) h.blinkStart = 0;
+      for (const id of EYE) setParam(h, id, eyeOpen);
+
+      // mulut: buka-tutup cepat saat bicara, diam saat tidak
+      const open = talking ? 0.15 + 0.55 * Math.abs(Math.sin(time * 11)) : 0;
+      setParam(h, MOUTH, open);
+
+      // kepala: toleh pelan, lebih hidup saat bicara
+      const amp = talking ? 4 : 2.2;
+      setParam(h, 'ParamAngleX', Math.sin(time * 0.55) * amp);
+      setParam(h, 'ParamAngleY', Math.sin(time * 0.42 + 1) * amp * 0.7);
+      setParam(h, 'ParamBodyAngleZ', Math.sin(time * 0.5) * 2.2);
+      setParam(h, 'ParamBreath', 0.5 + 0.5 * Math.sin(time * 1.6));
+
+      // ekspresi dari mood terakhir
+      const m = MOODS[h.mood] || MOODS.netral;
+      for (const [id, v] of Object.entries(m)) setParam(h, id, v);
+
+      // wings (kalau model punya) bergerak halus
+      setParam(h, 'BatWingIdle', 0.5 + 0.5 * Math.sin(time * 1.2));
+    }
+  }
+
+  function reset() {
+    for (const h of hosts) { h.mood = 'netral'; h.talkUntil = 0; }
+  }
+
+  function destroy() {
+    for (const h of hosts) { try { h.model.destroy(); } catch {} }
+    hosts = [];
+    try { app?.destroy?.(false); } catch {}
+    app = null;
+    ready = false;
+  }
+
+  // kit.js memanggil beberapa metode scene yang tidak berlaku untuk dua host tetap.
+  // Versi kosong di bawah menjaga alur bersama tetap jalan tanpa cabang khusus.
+  const noop = () => {};
+  const noPeople = () => [];
+
+  K.live2d = {
+    init,
+    configure: (s) => { settings = s || {}; applySettings(); },
+    frame, talk, expression, reset, destroy,
+    // penonton tidak digambar di tema ini: dua host tetap saja
+    ensure: noop, leave: noop, seatTop: noop, person: () => null,
+    people: noPeople, extras: noPeople, npc: (id) => hosts.find((h) => h.id === id) || null,
+    P: { head: () => ({ x: 0, y: 0, h: 0 }) },
+    point: () => null,
+    get ready() { return ready; },
+    get hosts() { const o = {}; for (const h of hosts) o[h.id] = h; return o; },
+  };
+})();

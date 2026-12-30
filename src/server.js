@@ -21,8 +21,6 @@ import { createProgression } from './core/progression.js';
 import { createTelemetry } from './core/telemetry.js';
 import { createSecondHost } from './core/second-host.js';
 import { createCrowdMeter, secondHostAllowed } from './core/crowd.js';
-import { createMemeBattle, loadMemeBattleContent, parseVote } from './core/meme-battle.js';
-import { createMbgSawit, loadMbgSawitContent } from './core/mbg-sawit.js';
 import { createAiHost } from './core/ai-host.js';
 import {
   TUNNEL_HOST, loadRemoteToken, regenerateRemoteToken, lanAddresses, readCookie, createTunnelHub,
@@ -58,7 +56,7 @@ const require = createRequire(import.meta.url);
 
 // ---------- Theme, rules, session ----------
 let theme, rules, session, engine, themeSettings, progression;
-let game = null, gameTimer = null, gameKind = '';
+let gameTimer = null;
 let aiHost = null;
 const publicSettings = () => redactSettings(theme, themeSettings);
 let liveConnected = false;
@@ -149,15 +147,11 @@ function emitEvent(ev) {
   // chat commands with a draw: the server draws so the overlay and the voice share one result
   if (ev.kind === 'command' && typeof ev.draw === 'string') { const d = draws.pick(theme.draws, ev.draw, ev.user?.id || ''); if (d) ev.draw = d; else delete ev.draw; }
   broadcast({ type: 'event', ev });
-  game?.ingest(ev);
-  // chat votes ("1", "pilih 2", ...) belong to the game; the host does not read them aloud
-  const voteOnly = gameKind === 'vote' && ev.kind === 'chat' && parseVote(ev.text) > 0;
-  if (!ev.test && !voteOnly) speak(voice.line(voiceCfg(), ev), { for: ev.user?.id || '', about: ev.draw ? 'draw' : ev.kind });
+  if (!ev.test) speak(voice.line(voiceCfg(), ev), { for: ev.user?.id || '', about: ev.draw ? 'draw' : ev.kind });
   if (aiHost && themeSettings.hostComment !== false && !ev.test && (ev.kind === 'chat' || ev.kind === 'gift')) aiHost.push(ev);
 }
 const rulesFile = (id) => path.join(DATA, `rules-${id}.json`);
 const settingsFile = (id) => path.join(DATA, `theme-settings-${id}.json`);
-const giftsFile = (id) => path.join(DATA, `game-gifts-${id}.json`);
 
 function activate(themeId) {
   theme = loadTheme(THEME_DIRS, themeId);
@@ -213,27 +207,7 @@ function activate(themeId) {
     onChange: () => pushState(),
     maxJoinsPerSecond: config.maxJoinsPerSecond || 15,
   });
-  game?.destroy();
-  game = null;
-  gameKind = '';
   warmup = !liveConnected;
-  try {
-    const hasMeme = fs.existsSync(path.join(theme.dir, 'content', 'game.json'));
-    const hasMbg = fs.existsSync(path.join(theme.dir, 'content', 'menu.json'));
-    const common = {
-      rng: Math.random,
-      onChange: () => pushGame(),
-      onSpeak: (text, meta) => { if (!meta?.silent && !warmup) speak(text, { about: meta?.about || 'game' }); },
-    };
-    if (hasMbg) {
-      const content = loadMbgSawitContent(theme.dir);
-      const savedGifts = readJson(giftsFile(theme.id)).gifts;
-      if (Array.isArray(savedGifts)) content.config.gifts = savedGifts;
-      game = createMbgSawit({ ...content, ...common });
-      gameKind = 'mbg';
-    } else if (hasMeme) { game = createMemeBattle({ ...loadMemeBattleContent(theme.dir), ...common }); gameKind = 'vote'; }
-    if (game) game.start(); // autopilot: runs without a host
-  } catch (err) { console.warn(`[${theme.id}] gagal memuat game:`, err.message); game = null; }
   console.log(`[theme] ${theme.name} (${theme.id})`);
   schedulePeriodic();
   schedulePrompts();
@@ -293,7 +267,7 @@ function saveConfig(patch) {
 }
 
 // ---------- HTTP ----------
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.mp4': 'video/mp4', '.webm': 'video/webm', '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json', '.bin': 'application/octet-stream', '.hdr': 'application/octet-stream', '.ktx2': 'image/ktx2', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.mp4': 'video/mp4', '.webm': 'video/webm', '.moc3': 'application/octet-stream', '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json', '.bin': 'application/octet-stream', '.hdr': 'application/octet-stream', '.ktx2': 'image/ktx2', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
 
 function serveFile(res, base, rel) {
   const file = path.normalize(path.join(base, rel));
@@ -404,7 +378,10 @@ function readBody(req, limit = 8192) {
 // worker-src/connect-src mengizinkan blob: karena GLTFLoader membuat Web Worker dari blob
 // untuk mendekode tekstur (model Sketchfab 10+ tekstur memakai jalur ini). Tanpa ini
 // teksturnya gagal dimuat dan model tampil polos tanpa tekstur.
-const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self' ws: wss: blob: data: https://api.github.com; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'";
+// Live2D lewat Pixi memakai new Function() untuk kompilasi shader-nya, jadi 'unsafe-eval'
+// wajib ada di script-src. Tanpa itu Pixi berhenti dengan "Current environment does not
+// allow unsafe-eval" dan model tidak pernah tampil.
+const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self' ws: wss: blob: data: https://api.github.com; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'";
 const csrfOk = (req) => {
   const origin = req.headers.origin;
   if (origin && !sameOrigin(origin, req.headers.host)) return false;
@@ -575,6 +552,8 @@ const server = http.createServer(async (req, res) => {
   // Three.js untuk theme 3D (scene.json "renderer": "3d"): /vendor/three/three.module.js, /vendor/three/addons/... (examples/jsm)
   if (p.startsWith('/vendor/three/addons/')) return serveFile(res, path.join(ROOT, 'node_modules', 'three', 'examples', 'jsm'), p.slice(21));
   if (p.startsWith('/vendor/three/')) return serveFile(res, path.join(ROOT, 'node_modules', 'three', 'build'), p.slice(14));
+  // Live2D Cubism: inti model + renderer Pixi. File milik Live2D Inc. dan PixiJS, disajikan apa adanya.
+  if (p.startsWith('/vendor/live2d/')) return serveFile(res, path.join(ROOT, 'public', 'vendor', 'live2d'), p.slice(14));
   if (p === '/control' || p === '/control/' || p.startsWith('/control/')) return res.writeHead(302, { Location: '/panel' }).end();
   if (p.startsWith('/sdk/')) return serveFile(res, path.join(ROOT, 'public', 'sdk'), p.slice(5));
   if (p.startsWith('/themes/')) {
@@ -640,13 +619,6 @@ function stateMsg() {
     telemetry: telemetry.snapshot(),
   };
 }
-function pushGame() {
-  const gs = game?.state() || null;
-  progression.observe(gs);
-  telemetry.observeGame(gs);
-  if (gameTimer) return;
-  gameTimer = setTimeout(() => { gameTimer = null; broadcast({ type: 'game', state: game?.state() || null }); }, 80);
-}
 function pushState() {
   if (stateTimer) return;
   stateTimer = setTimeout(() => { stateTimer = null; broadcast(stateMsg()); }, 250);
@@ -655,13 +627,13 @@ function pushState() {
 const publicTheme = () => ({
   id: theme.id, name: theme.name, width: theme.width, height: theme.height, actions: theme.actions, titles: theme.titles,
   text: theme.text || {}, settings: theme.settings, characters: theme.characters, animations: theme.animations, npcs: theme.npcs,
-  hud: theme.hud, colors: theme.colors, sounds: theme.sounds, bigGift: theme.bigGift, reactions: theme.reactions, scene: theme.scene, goals: theme.goals,
+  hud: theme.hud, colors: theme.colors, sounds: theme.sounds, bigGift: theme.bigGift, reactions: theme.reactions, scene: theme.scene, goals: theme.goals, hosts: theme.hosts || [],
 });
 // The overlay needs the rules to build its "what each gift does" table; includes names and images of gifts seen so far
 const guideData = () => ({ rules, gifts: catalog.list().map((g) => ({ id: g.id, name: g.name, coins: g.coins, image: g.image })) });
 
 function init(ws) {
-  const base = { type: 'init', theme: publicTheme(), state: stateMsg(), settings: publicSettings(), game: game?.state() || null };
+  const base = { type: 'init', theme: publicTheme(), state: stateMsg(), settings: publicSettings(), };
   if (ws.role === 'control') send(ws, { ...base, ai: aiHost?.status() || null, rules, gifts: catalog.list(), presetGifts: demo.gifts.map((g) => ({ id: g.id, name: g.name, coins: g.unitCoins, image: '' })), themes: listThemes(THEME_DIRS).filter((t) => !t.template).map(({ dir, ...t }) => t), config: { provider: config.provider || 'auto', tiktokUsername: config.tiktokUsername || '', tikfinityUrl: config.tikfinityUrl } });
   else send(ws, { ...base, players: session.active(config.snapshotPlayers || 300), guide: guideData() });
 }
@@ -690,53 +662,7 @@ const CONTROL = {
     broadcast({ type: 'event', ev });
     speak(voice.line(voiceCfg(), { ...ev, test: false }), { for: p.id });
   },
-  reset() { session.reset(); engine.reset(); telemetry.reset(); game?.reset?.(); broadcast({ type: 'reset' }); pushState(); pushGame(); },
-  gameControl(m) {
-    if (!game) return;
-    warmup = false;
-    if (m.action === 'newMatch') game.newMatch?.();
-    else if (m.action === 'skip') game.skipPhase?.();
-    else if (m.action === 'pause') game.pause?.();
-    else if (m.action === 'resume') game.resume?.();
-    else if (m.action === 'start') game.start?.();
-    pushGame();
-  },
-  saveGameGifts(m) {
-    if (gameKind !== 'mbg' || !game?.setGifts) return;
-    const gifts = game.setGifts(m.gifts);
-    fs.mkdirSync(DATA, { recursive: true });
-    fs.writeFileSync(giftsFile(theme.id), JSON.stringify({ gifts }, null, 2));
-  },
-  gameTest(m) {
-    if (!game) return;
-    warmup = false;
-    if (gameKind === 'mbg') {
-      const user = { id: `tes-${m.kind || 'chat'}-${Date.now()}`, uniqueId: 'tes', name: m.name || 'Penonton Tes', avatar: '' };
-      if (m.kind === 'gift') {
-        engine.ingest({ kind: 'gift', user, gift: { id: String(m.giftId || '5655'), name: m.giftName || 'Rose', unitCoins: Math.max(1, Number(m.coins) || 1), streakable: false, repeatCount: 1, repeatEnd: true, groupId: '', image: '' }, total: Math.max(1, Number(m.coins) || 1), count: 1 }, { simulated: true });
-      } else {
-        engine.ingest({ kind: 'chat', user, text: m.kind === 'sawit' ? 'sawit' : 'mbg' }, { simulated: true });
-      }
-      return;
-    }
-    const cards = game.state().cards;
-    if (m.kind === 'votes') {
-      const n = Math.max(1, Math.min(30, Number(m.n) || 5));
-      for (let i = 0; i < n; i++) {
-        const user = { id: `tes-${i}`, uniqueId: `tes-${i}`, name: `Penonton Tes ${i + 1}`, avatar: '' };
-        engine.ingest({ kind: 'chat', user, text: String((i % Math.max(1, cards.length)) + 1) }, { simulated: true });
-      }
-      return;
-    }
-    if (m.kind === 'rose' || m.kind === 'fingerHeart') {
-      const isRose = m.kind === 'rose';
-      const gift = isRose
-        ? { id: '5655', name: 'Rose', unitCoins: 1, streakable: false, repeatCount: 1, repeatEnd: true, groupId: '', image: '' }
-        : { id: '5487', name: 'Finger Heart', unitCoins: 5, streakable: false, repeatCount: 1, repeatEnd: true, groupId: '', image: '' };
-      const user = { id: `tes-gift-${isRose ? 'rose' : 'heart'}`, uniqueId: `tes-gift-${isRose ? 'rose' : 'heart'}`, name: `Pengirim ${isRose ? 'Rose' : 'Finger Heart'}`, avatar: '' };
-      engine.ingest({ kind: 'gift', user, gift }, { simulated: true });
-    }
-  },
+  reset() { session.reset(); engine.reset(); telemetry.reset(); broadcast({ type: 'reset' }); pushState(); },
   saveRules(m) {
     rules = sanitizeRules(m.rules, theme.actions.map((a) => a.id));
     fs.mkdirSync(DATA, { recursive: true });

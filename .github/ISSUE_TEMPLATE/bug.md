@@ -30,9 +30,7 @@ body:
     attributes:
       label: Tema aktif
       options:
-        - mbg-sawit
-        - meme-battle
-        - niszaaa
+        - bites
         - template
         - lain
     validations:

@@ -52,7 +52,7 @@ test('ai-host: valid OpenAI-compatible reply is used and request carries auth an
       return okJson(JSON.stringify({ teks: 'Halo Rina, senang kamu datang!', mood: 'senyum' }));
     },
   });
-  assert.equal(host.push(chat('Rina', 'halo niszaaa')), true);
+  assert.equal(host.push(chat('Rina', 'halo kak')), true);
   await wait(5);
   assert.equal(replies.length, 1);
   assert.equal(replies[0].text, 'Halo Rina, senang kamu datang!');

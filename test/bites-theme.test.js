@@ -1,0 +1,107 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadTheme, listThemes, settingValues, redactSettings } from '../src/themes.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DIR = path.join(ROOT, 'themes', 'bites');
+const read = (f) => fs.readFileSync(path.join(DIR, f), 'utf8');
+
+test('bites: theme loads as Live2D with two hosts', () => {
+  const theme = loadTheme(path.join(ROOT, 'themes'), 'bites');
+  assert.equal(theme.id, 'bites');
+  assert.equal(theme.width, 1080);
+  assert.equal(theme.height, 1920);
+  assert.equal(theme.scene.renderer, 'live2d');
+  assert.equal(theme.hosts.length, 2, 'harus ada dua host');
+  const ids = theme.hosts.map((h) => h.id);
+  assert.deepEqual(ids, ['arian', 'lucian']);
+  for (const h of theme.hosts) {
+    assert.match(h.model, /\.model3\.json$/, `${h.id} harus menunjuk model3.json`);
+    assert.ok(h.x > 0 && h.x < 1, `${h.id} x berupa rasio`);
+    assert.ok(h.y > 0 && h.y <= 1, `${h.id} y berupa rasio`);
+  }
+});
+
+test('bites: every Live2D model file and texture exists', () => {
+  const theme = loadTheme(path.join(ROOT, 'themes'), 'bites');
+  for (const h of theme.hosts) {
+    const modelPath = path.join(DIR, h.model);
+    assert.ok(fs.existsSync(modelPath), `${h.model} ada`);
+    const model = JSON.parse(fs.readFileSync(modelPath, 'utf8'));
+    const moc = path.join(path.dirname(modelPath), model.FileReferences.Moc);
+    assert.ok(fs.existsSync(moc), `moc untuk ${h.id} ada`);
+    assert.ok(fs.statSync(moc).size > 100_000, `moc ${h.id} tidak kosong`);
+    for (const tex of model.FileReferences.Textures) {
+      const p = path.join(path.dirname(modelPath), tex);
+      assert.ok(fs.existsSync(p), `tekstur ${h.id} ada`);
+      const png = fs.readFileSync(p);
+      assert.equal(png.subarray(1, 4).toString('ascii'), 'PNG', `tekstur ${h.id} PNG valid`);
+    }
+  }
+});
+
+test('bites: the two hosts do not overlap on the frame', () => {
+  const theme = loadTheme(path.join(ROOT, 'themes'), 'bites');
+  const [a, b] = theme.hosts;
+  assert.ok(Math.abs(a.x - b.x) > 0.2, 'posisi x kedua host berjauhan');
+});
+
+test('bites: the AI key is secret and never sent to the overlay', () => {
+  const theme = loadTheme(path.join(ROOT, 'themes'), 'bites');
+  const key = theme.settings.find((s) => s.id === 'aiApiKey');
+  assert.equal(key.secret, true);
+  const values = settingValues(theme, { aiApiKey: 'sk-rahasia' });
+  assert.equal(values.aiApiKey, 'sk-rahasia');
+  assert.equal(redactSettings(theme, values).aiApiKey, '********');
+  assert.equal(settingValues(theme, {}).aiCooldownMs, 3000);
+});
+
+test('bites: overlay loads the Live2D engine before kit.js', () => {
+  const html = read('index.html');
+  const core = html.indexOf('/vendor/live2d/live2dcubismcore.min.js');
+  const pixi = html.indexOf('/vendor/live2d/pixi.min.js');
+  const cubism = html.indexOf('/vendor/live2d/cubism4.min.js');
+  const bridge = html.indexOf('/sdk/live2d.js');
+  const kit = html.indexOf('/sdk/kit.js');
+  const themeJs = html.indexOf('theme.js');
+  for (const [name, at] of [['core', core], ['pixi', pixi], ['cubism4', cubism], ['bridge', bridge], ['kit', kit], ['theme', themeJs]]) {
+    assert.ok(at > 0, `${name} dimuat`);
+  }
+  assert.ok(core < pixi && pixi < cubism, 'core lalu pixi lalu cubism4');
+  assert.ok(cubism < bridge && bridge < kit, 'jembatan Live2D harus sebelum kit.js');
+  assert.ok(kit < themeJs, 'kit.js sebelum theme.js');
+  assert.match(html, /id="scene"/, 'kanvas Live2D disediakan index.html');
+});
+
+test('bites: two reply bubbles, one per host', () => {
+  const html = read('index.html');
+  assert.match(html, /id="bubbleA"/);
+  assert.match(html, /id="bubbleB"/);
+  const js = read('theme.js');
+  assert.match(js, /nextHost/, 'host bergiliran');
+  assert.match(js, /Kit\.live2d\?\.talk/, 'mulut host digerakkan saat balasan');
+});
+
+test('bites: user text never reaches innerHTML', () => {
+  const code = read('theme.js').replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(!/innerHTML/.test(code), 'theme.js tidak memakai innerHTML');
+  assert.match(code, /textContent/);
+});
+
+test('bites: no em dash, emoji, or Vietnamese in the theme files', () => {
+  for (const f of ['theme.json', 'scene.json', 'index.html', 'theme.js', 'overlay.css', 'CREDITS.md']) {
+    const raw = read(f);
+    assert.ok(!/\u2014/.test(raw), `${f} ada em dash`);
+    assert.ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(raw), `${f} ada emoji`);
+    assert.ok(!/vi-VN/.test(raw), `${f} ada teks Vietnam`);
+  }
+});
+
+test('bites: listed as a ready theme, not a template', () => {
+  const t = listThemes(path.join(ROOT, 'themes')).find((x) => x.id === 'bites');
+  assert.ok(t, 'bites terdaftar');
+  assert.equal(t.template, false);
+});

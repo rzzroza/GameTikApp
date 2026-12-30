@@ -201,18 +201,28 @@
     settings = Live.settings || {};
     if (!started) {
       started = true;
-      const stage = document.getElementById('stage') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'stage' }));
-      stage.style.overflow = 'hidden';
-      const canvas = document.createElement('canvas');
-      canvas.width = K.W; canvas.height = K.H;
-      canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
-      stage.prepend(canvas);
-      Live.stage(stage, K.W, K.H);
-      // scene.json "renderer": "3d": use the Three.js scene (sdk/scene3d.js), same interface as the 2D scene
-      if (theme.scene?.renderer === '3d') {
+      // Pilih renderer DULU, sebelum kanvas dibuat atau K.scene dipakai di mana pun.
+      // scene.json "renderer": "3d" -> Three.js (scene3d.js); "live2d" -> host Cubism (live2d.js).
+      // Keduanya memakai antarmuka yang sama dengan scene 2D, jadi kit.js tidak berubah.
+      const renderer = theme.scene?.renderer;
+      if (renderer === '3d') {
         if (K.scene3d) K.scene = K.scene3d;
         else console.error('[Kit] scene.json "renderer": "3d" perlu memuat /sdk/scene3d.js di index.html (lihat themes/template-3d)');
+      } else if (renderer === 'live2d') {
+        if (K.live2d) K.scene = K.live2d;
+        else console.error('[Kit] scene.json "renderer": "live2d" perlu memuat /sdk/live2d.js di index.html');
       }
+      const stage = document.getElementById('stage') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'stage' }));
+      stage.style.overflow = 'hidden';
+      // Live2D memakai <canvas id="scene"> dari index.html; scene 2D dan 3D dibuatkan kit.
+      let canvas = renderer === 'live2d' ? document.getElementById('scene') : null;
+      if (!canvas) {
+        canvas = document.createElement('canvas');
+        canvas.width = K.W; canvas.height = K.H;
+        canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+        stage.prepend(canvas);
+      }
+      Live.stage(stage, K.W, K.H);
       K.scene.init({ canvas, theme, settings });
       K.hud.init({ stage, theme });
       if (new URLSearchParams(location.search).has('safe')) showSafeZones(stage);

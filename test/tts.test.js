@@ -63,29 +63,6 @@ test('tts: only Indonesian voices are allowed', async () => {
   assert.ok(VOICES.includes('id-ID-ArdiNeural'));
 });
 
-test('voice lines for meme-battle TTS are Indonesian and present in theme.json', async () => {
-  const theme = JSON.parse((await import('node:fs')).readFileSync(new URL('../themes/meme-battle/theme.json', import.meta.url), 'utf8'));
-  assert.equal(theme.voice.voice, 'id-ID-GadisNeural');
-  assert.equal(theme.voice.voices.female.voice, 'id-ID-GadisNeural');
-  assert.equal(theme.voice.voices.male.voice, 'id-ID-ArdiNeural');
-  assert.ok(theme.voice.chat.length >= 4 && theme.voice.gift.length >= 2);
-  assert.ok(theme.settings.some((s) => s.id === 'gameHostVoice'));
-  assert.ok(theme.settings.some((s) => s.id === 'commentHostVoice'));
-  assert.ok(!/vi-VN/.test(JSON.stringify(theme)));
-});
-
-
-test('voice lines for mbg-sawit TTS are Indonesian and present in theme.json', async () => {
-  const theme = JSON.parse((await import('node:fs')).readFileSync(new URL('../themes/mbg-sawit/theme.json', import.meta.url), 'utf8'));
-  assert.equal(theme.voice.voice, 'id-ID-GadisNeural');
-  assert.equal(theme.voice.voices.female.voice, 'id-ID-GadisNeural');
-  assert.equal(theme.voice.voices.male.voice, 'id-ID-ArdiNeural');
-  assert.ok(theme.voice.chat.length >= 4 && theme.voice.gift.length >= 2);
-  assert.ok(theme.settings.some((s) => s.id === 'gameHostVoice'));
-  assert.ok(theme.settings.some((s) => s.id === 'commentHostVoice'));
-  assert.ok(!/vi-VN/.test(JSON.stringify(theme)));
-});
-
 test('tts: prosody is forwarded to synthesis and part of the cache key', async () => {
   const calls = [];
   const synthesize = async (text, voice, ms, prosody) => { calls.push({ text, voice, prosody }); return Buffer.from('mp3'); };

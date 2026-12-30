@@ -21,6 +21,8 @@
   let settings = {};
   let ready = false;
   let stageEl = null;
+  let fallbackEl = null;      // gambaran diam bila WebGL tidak bisa dipakai
+  let glWatch = null;         // pemantau konteks WebGL hilang
 
   // Parameter Live2D yang dipakai untuk hidup: kedip, mulut, kepala, badan
   const EYE = ['ParamEyeLOpen', 'ParamEyeROpen'];
@@ -41,16 +43,17 @@
     if (!cfg.length) { console.warn('[Kit.live2d] theme.json tidak punya "hosts"'); return; }
     if (!window.PIXI || !window.PIXI.live2d) {
       console.error('[Kit.live2d] Pixi atau cubism4.min.js belum dimuat');
+      fallback(cfg);
       return;
     }
     // Ukuran kanvas ditetapkan sebelum Pixi, supaya tidak jatuh ke 300x150 bawaan.
     canvas.width = W();
     canvas.height = H();
+    // Opsi minimal. `resolution` > 1 dan `antialias` membuat canvas 2x-3x lebih besar
+    // dan pada GPU lemah (termasuk SwiftShader) konteks WebGL langsung hilang.
     app = new window.PIXI.Application({
       view: canvas, width: W(), height: H(),
-      backgroundAlpha: 0, antialias: true,
-      resolution: Math.min(window.devicePixelRatio || 1, 2),
-      autoDensity: true,
+      backgroundAlpha: 0, antialias: false, resolution: 1,
     });
     stageEl = canvas.parentElement;
 
@@ -75,6 +78,43 @@
     }
     ready = hosts.length > 0;
     applySettings();
+    watchContext();
+  }
+
+  // WebGL bisa hilang di tengah live (GPU lemah, HP panas, driver software).
+  // Saat itu kanvas jadi kosong tanpa penjelasan. Pantau dan tampilkan pengganti.
+  function watchContext() {
+    const gl = app && app.renderer && (app.renderer.gl || app.renderer.context?.gl);
+    if (!gl) { fallbackFor(cfgFromHosts(), 'WebGL tidak tersedia'); return; }
+    glWatch = setInterval(() => {
+      if (!gl.isContextLost()) return;
+      clearInterval(glWatch);
+      glWatch = null;
+      fallbackFor(cfgFromHosts(), 'konteks WebGL hilang');
+    }, 1000);
+  }
+
+  function cfgFromHosts() { return hosts.map((h) => h.host); }
+
+  // Tampilkan gambar diam model + keterangan, supaya host tidak hilang begitu saja.
+  function fallbackFor(cfg, reason) {
+    if (fallbackEl || !cfg.length) return;
+    console.warn(`[Kit.live2d] ${reason}: memakai gambar diam`);
+    fallbackEl = document.createElement('div');
+    fallbackEl.className = 'live2d-fallback';
+    fallbackEl.style.cssText = 'position:absolute;inset:0;z-index:2;pointer-events:none';
+    for (const host of cfg) {
+      const img = new Image();
+      // tekstur atlas tidak bisa dipakai langsung; pakai thumbnail model bila ada
+      img.src = host.fallback || host.model.replace(/\.model3\.json$/, '.png');
+      img.alt = '';
+      img.dataset.host = host.id;
+      img.style.cssText = `position:absolute;left:${(host.x ?? 0.5) * 100}%;bottom:0;`
+        + `transform:translateX(-50%);height:${(host.height ?? 0.62) * 100}%;object-fit:contain;opacity:.85`;
+      img.onerror = () => { img.remove(); };
+      fallbackEl.append(img);
+    }
+    stageEl?.append(fallbackEl);
   }
 
   // Tempatkan model: x/y adalah rasio frame, scale relatif terhadap lebar model.
@@ -155,10 +195,14 @@
   }
 
   function destroy() {
+    clearInterval(glWatch);
+    glWatch = null;
     for (const h of hosts) { try { h.model.destroy(); } catch {} }
     hosts = [];
     try { app?.destroy?.(false); } catch {}
     app = null;
+    fallbackEl?.remove();
+    fallbackEl = null;
     ready = false;
   }
 

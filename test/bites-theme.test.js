@@ -127,3 +127,22 @@ test('bites: the overlay stage has a real size and a visible background', () => 
   const h = Number((btn.match(/min-height:\s*(\d+)px/) || [])[1]);
   assert.ok(h >= 88, `tombol ${h}px terlalu pendek`);
 });
+
+test('bites: Pixi is created without resolution scaling that kills weak GPUs', () => {
+  const js = fs.readFileSync(path.join(ROOT, 'public', 'sdk', 'live2d.js'), 'utf8');
+  const opts = js.slice(js.indexOf('new window.PIXI.Application('), js.indexOf('});', js.indexOf('new window.PIXI.Application(')));
+  assert.match(opts, /resolution:\s*1/, 'resolution harus 1: nilai 2-3 membuat konteks hilang di GPU lemah');
+  assert.match(opts, /antialias:\s*false/, 'antialias mematikan konteks pada renderer software');
+});
+
+test('bites: a lost WebGL context falls back to a still image', () => {
+  const js = fs.readFileSync(path.join(ROOT, 'public', 'sdk', 'live2d.js'), 'utf8');
+  assert.match(js, /function watchContext/, 'konteks dipantau');
+  assert.match(js, /isContextLost\(\)/, 'kehilangan konteks terdeteksi');
+  assert.match(js, /function fallbackFor/, 'ada pengganti gambar diam');
+  const theme = loadTheme(path.join(ROOT, 'themes'), 'bites');
+  for (const h of theme.hosts) {
+    assert.ok(h.fallback, `${h.id} punya gambar cadangan`);
+    assert.ok(fs.existsSync(path.join(DIR, h.fallback)), `${h.fallback} ada`);
+  }
+});

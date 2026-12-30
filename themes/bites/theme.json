@@ -10,7 +10,8 @@
       "model": "assets/live2d/arian/Arian Chibi.model3.json",
       "x": 0.28,
       "y": 0.94,
-      "height": 0.52
+      "height": 0.52,
+      "fallback": "assets/live2d/arian/fallback.jpg"
     },
     {
       "id": "lucian",
@@ -18,7 +19,8 @@
       "model": "assets/live2d/lucian/Lucian Chibi.model3.json",
       "x": 0.72,
       "y": 0.94,
-      "height": 0.52
+      "height": 0.52,
+      "fallback": "assets/live2d/lucian/fallback.jpg"
     }
   ],
   "ai": {
@@ -38,8 +40,15 @@
       "card": "GIFT",
       "description": "Host tersenyum dan berkilau",
       "steps": [
-        { "sound": "small" },
-        { "fx": "emit", "preset": "spark", "at": "center", "count": 12 }
+        {
+          "sound": "small"
+        },
+        {
+          "fx": "emit",
+          "preset": "spark",
+          "at": "center",
+          "count": 12
+        }
       ]
     },
     {
@@ -49,37 +58,85 @@
       "card": "GIFT BESAR",
       "description": "Confetti dan host bersorak",
       "steps": [
-        { "sound": "big" },
-        { "fx": "emit", "preset": "confetti", "at": "center", "count": 70 }
+        {
+          "sound": "big"
+        },
+        {
+          "fx": "emit",
+          "preset": "confetti",
+          "at": "center",
+          "count": 70
+        }
       ]
     }
   ],
   "rules": {
     "joinMode": "all",
-    "joinKeywords": ["halo", "hai", "hi"],
+    "joinKeywords": [
+      "halo",
+      "hai",
+      "hi"
+    ],
     "bigGiftCoins": 100,
     "giftTiers": [
-      { "minCoins": 1, "action": "spark", "label": "Gift kecil" },
-      { "minCoins": 100, "action": "party", "label": "Gift besar" }
+      {
+        "minCoins": 1,
+        "action": "spark",
+        "label": "Gift kecil"
+      },
+      {
+        "minCoins": 100,
+        "action": "party",
+        "label": "Gift besar"
+      }
     ],
     "giftOverrides": [],
     "chatCommands": [
-      { "keywords": ["halo", "hai", "hi"], "match": "exact", "action": "spark", "label": "Sapa", "cooldownMs": 8000 }
+      {
+        "keywords": [
+          "halo",
+          "hai",
+          "hi"
+        ],
+        "match": "exact",
+        "action": "spark",
+        "label": "Sapa",
+        "cooldownMs": 8000
+      }
     ]
   },
   "characters": [],
   "animations": {},
   "npcs": [],
   "titles": [
-    { "minCoins": 0, "label": "Penonton" },
-    { "minCoins": 50, "label": "Teman dekat" },
-    { "minCoins": 500, "label": "Pendukung utama" }
+    {
+      "minCoins": 0,
+      "label": "Penonton"
+    },
+    {
+      "minCoins": 50,
+      "label": "Teman dekat"
+    },
+    {
+      "minCoins": 500,
+      "label": "Pendukung utama"
+    }
   ],
-  "goals": [{ "id": "likes", "metric": "likes", "label": "Target suka", "every": 1000 }],
+  "goals": [
+    {
+      "id": "likes",
+      "metric": "likes",
+      "label": "Target suka",
+      "every": 1000
+    }
+  ],
   "voice": {
     "enabled": true,
     "voice": "id-ID-GadisNeural",
-    "prosody": { "pitch": "+18%", "rate": 0.96 },
+    "prosody": {
+      "pitch": "+18%",
+      "rate": 0.96
+    },
     "fallback": "local",
     "giftMinCoins": 1,
     "gift": [],
@@ -94,12 +151,33 @@
     "delay": {},
     "fallbackWords": [],
     "voices": {
-      "female": { "voice": "id-ID-GadisNeural", "prosody": { "pitch": "+18%", "rate": 0.96 } },
-      "male": { "voice": "id-ID-ArdiNeural", "prosody": { "pitch": "-2%", "rate": 0.97 } }
+      "female": {
+        "voice": "id-ID-GadisNeural",
+        "prosody": {
+          "pitch": "+18%",
+          "rate": 0.96
+        }
+      },
+      "male": {
+        "voice": "id-ID-ArdiNeural",
+        "prosody": {
+          "pitch": "-2%",
+          "rate": 0.97
+        }
+      }
     }
   },
-  "periodic": { "everyMinutes": 4, "quietSeconds": 20, "title": "INFO", "items": [] },
-  "prompts": { "everySeconds": 90, "quietSeconds": 25, "items": [] },
+  "periodic": {
+    "everyMinutes": 4,
+    "quietSeconds": 20,
+    "title": "INFO",
+    "items": []
+  },
+  "prompts": {
+    "everySeconds": 90,
+    "quietSeconds": 25,
+    "items": []
+  },
   "hud": {
     "title": false,
     "counters": false,
@@ -110,18 +188,81 @@
     "goal": false,
     "guide": false
   },
-  "colors": { "accent": "#e05b8a", "border": "rgba(224,91,138,.55)", "panel": "rgba(42,29,42,.9)", "glow": "rgba(107,192,232,.7)" },
+  "colors": {
+    "accent": "#e05b8a",
+    "border": "rgba(224,91,138,.55)",
+    "panel": "rgba(42,29,42,.9)",
+    "glow": "rgba(107,192,232,.7)"
+  },
   "sounds": {},
   "text": {},
   "settings": [
-    { "id": "aiApiKey", "label": "API key DeepSeek", "type": "text", "secret": true, "default": "" },
-    { "id": "aiBaseUrl", "label": "Alamat API (OpenAI-compatible)", "type": "text", "default": "https://api.deepseek.com" },
-    { "id": "aiModel", "label": "Model AI", "type": "text", "default": "deepseek-chat" },
-    { "id": "aiCooldownMs", "label": "Jeda setelah balasan", "type": "range", "min": 1000, "max": 10000, "step": 500, "default": 3000, "unit": " ms" },
-    { "id": "voiceEnabled", "label": "Suara host aktif", "type": "toggle", "default": true },
-    { "id": "hostComment", "label": "Host membalas komentar dan gift", "type": "toggle", "default": true },
-    { "id": "voiceVolume", "label": "Volume suara host", "type": "range", "min": 0, "max": 100, "step": 5, "default": 90, "unit": "%" },
-    { "id": "voiceFx", "label": "Efek suara lembut", "type": "toggle", "default": true },
-    { "id": "voiceSoftness", "label": "Tingkat kelembutan suara", "type": "range", "min": 0, "max": 100, "step": 5, "default": 70, "unit": "%" }
+    {
+      "id": "aiApiKey",
+      "label": "API key DeepSeek",
+      "type": "text",
+      "secret": true,
+      "default": ""
+    },
+    {
+      "id": "aiBaseUrl",
+      "label": "Alamat API (OpenAI-compatible)",
+      "type": "text",
+      "default": "https://api.deepseek.com"
+    },
+    {
+      "id": "aiModel",
+      "label": "Model AI",
+      "type": "text",
+      "default": "deepseek-chat"
+    },
+    {
+      "id": "aiCooldownMs",
+      "label": "Jeda setelah balasan",
+      "type": "range",
+      "min": 1000,
+      "max": 10000,
+      "step": 500,
+      "default": 3000,
+      "unit": " ms"
+    },
+    {
+      "id": "voiceEnabled",
+      "label": "Suara host aktif",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "hostComment",
+      "label": "Host membalas komentar dan gift",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "voiceVolume",
+      "label": "Volume suara host",
+      "type": "range",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "default": 90,
+      "unit": "%"
+    },
+    {
+      "id": "voiceFx",
+      "label": "Efek suara lembut",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "voiceSoftness",
+      "label": "Tingkat kelembutan suara",
+      "type": "range",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "default": 70,
+      "unit": "%"
+    }
   ]
 }

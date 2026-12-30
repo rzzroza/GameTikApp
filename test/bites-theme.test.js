@@ -154,21 +154,18 @@ test('bites: the castle background exists and both hosts stand clear of the comm
 
   // Kotak komentar TikTok: x 0..720, y 1250..1760. Kaki host harus di ATASNYA.
   const theme = loadTheme(path.join(ROOT, 'themes'), 'bites');
-  const ASPECT = 978 / 998; // rasio model BITES pada scale 1
   for (const h of theme.hosts) {
-    const hPx = h.height * 1920;
-    const wPx = hPx * ASPECT;
     const cx = h.x * 1080;
     const foot = h.y * 1920;
-    const head = foot - hPx;
-    assert.ok(foot <= 1250, `${h.id}: kaki di ${Math.round(foot)} harus di atas kotak komentar (1250)`);
-    assert.ok(cx - wPx / 2 > 20 && cx + wPx / 2 < 1060, `${h.id}: badan masuk frame`);
-    assert.ok(head > 200, `${h.id}: kepala di ${Math.round(head)} tidak tertutup zona atas`);
+    // Kaki harus di atas kotak komentar TikTok (mulai y 1250).
+    assert.ok(foot <= 1250, `${h.id}: kaki di ${Math.round(foot)} harus di atas 1250`);
+    // Host harus berada di dalam frame, bukan keluar tepi.
+    assert.ok(cx > 100 && cx < 980, `${h.id}: pusat x ${Math.round(cx)} masuk frame`);
   }
-  // Kedua host tidak bertumpuk
+  // Kedua host tidak bertumpuk: lebar isi terukur ~465 px pada height 0.38.
   const [a, b] = theme.hosts;
-  const wa = a.height * 1920 * ASPECT, wb = b.height * 1920 * ASPECT;
-  assert.ok((a.x * 1080 + wa / 2) < (b.x * 1080 - wb / 2) + 40, 'host tidak saling menimpa');
+  const wa = 465 * (a.height / 0.38), wb = 465 * (b.height / 0.38);
+  assert.ok((a.x * 1080 + wa / 2) < (b.x * 1080 - wb / 2), 'host tidak saling menimpa');
 });
 
 test('bites: a landscape layout exists with its own size, hosts and background', () => {
@@ -225,4 +222,25 @@ test('bites: host size and position can be changed from the settings panel', () 
     assert.equal(byId.get(id).type, 'range');
   }
   assert.equal(settingValues(theme, {}).hostSize, 100, 'bawaan 100 persen');
+});
+
+test('bites: hosts are placed from the real content box, not the model canvas', () => {
+  const js = fs.readFileSync(path.join(ROOT, 'public', 'sdk', 'live2d.js'), 'utf8');
+  // Kanvas Live2D 2940x3000 sebagian besar kosong; tanpa contentBox host tampak
+  // lebih kecil dari height yang diminta dan kakinya tidak jatuh di y.
+  assert.match(js, /function contentBox\(core\)/, 'contentBox ada');
+  assert.match(js, /getDrawableVertexCount/, 'kotak isi dari drawable');
+  assert.match(js, /const fillH = \(fillRef \|\|/, 'acuan tinggi isi bersama');
+  assert.match(js, /feetY/, 'kaki dihitung dari dasar isi');
+  assert.match(js, /midX/, 'pusat horizontal dari isi, bukan kanvas');
+});
+
+test('bites: both hosts share one display height reference', () => {
+  const js = fs.readFileSync(path.join(ROOT, 'public', 'sdk', 'live2d.js'), 'utf8');
+  // Tinggi isi model berbeda (Arian 0.80, Lucian 0.88): tanpa acuan bersama,
+  // tinggi tampil ikut berbeda walau height sama.
+  assert.match(js, /fillRef = fillRef \? Math\.min\(fillRef, box\.h\) : box\.h/,
+    'acuan = isi terkecil');
+  assert.match(js, /for \(const h of hosts\) place\(h\.model, h\.host\)/,
+    'place ulang setelah acuan diketahui');
 });

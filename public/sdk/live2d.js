@@ -78,6 +78,13 @@
         console.warn(`[Kit.live2d] gagal memuat ${host.model}`, err && err.message);
       }
     }
+    // Samakan tinggi tampil: acuan = isi terkecil di antara semua host.
+    for (const h of hosts) {
+      const box = contentBox(h.model.internalModel?.coreModel);
+      if (box && box.h > 0) fillRef = fillRef ? Math.min(fillRef, box.h) : box.h;
+    }
+    // Place ulang setelah acuan diketahui, supaya kedua host benar-benar seukuran.
+    for (const h of hosts) place(h.model, h.host);
     ready = hosts.length > 0;
     applySettings();
     watchContext();
@@ -122,18 +129,61 @@
     stageEl?.append(fallbackEl);
   }
 
-  // Tempatkan model. `height` adalah tinggi tampil sebagai rasio tinggi kanvas.
-  // Ukuran asli diambil dari internalModel (lebar/tinggi kanvas Live2D), bukan
-  // getBounds(): nilainya bisa 0 sebelum frame pertama dirender.
+  // Tempatkan model. `height` = tinggi tampil sebagai rasio tinggi kanvas.
+  //
+  // PENTING: pivot model Live2D ada di tengah kanvas modelnya, bukan di kaki.
+  // `anchor` hanya memindahkan titik gambar, tidak mengubah arti x/y. Jadi x/y harus
+  // dihitung dari kotak gambar sebenarnya (getBounds) supaya host berdiri tepat di kaki.
+  // Kotak isi model: kanvas Live2D 2940x3000 sebagian besar kosong, karakter hanya
+  // mengisi sekitar 80% tingginya di tengah. Tanpa ini, host tampak jauh lebih kecil
+  // dari `height` yang diminta dan kakinya tidak jatuh di `y`.
+  function contentBox(core) {
+    if (!core || typeof core.getDrawableCount !== 'function') return null;
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, n = 0;
+    const count = core.getDrawableCount();
+    for (let i = 0; i < count; i++) {
+      if (!core.getDrawableDynamicFlagIsVisible(i)) continue;
+      const vc = core.getDrawableVertexCount(i);
+      if (!vc) continue;
+      const vp = core.getDrawableVertices(i);
+      if (!vp) continue;
+      n++;
+      for (let k = 0; k < vc * 2; k += 2) {
+        const x = vp[k], y = vp[k + 1];
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+    return n ? { minX, maxX, minY, maxY, w: maxX - minX, h: maxY - minY } : null;
+  }
+
+  // Tinggi isi tiap model berbeda (Arian 0.80, Lucian 0.88 dari kanvasnya), sehingga
+  // dengan height yang sama Lucian tampil lebih besar. Acuan disamakan supaya kedua
+  // host terlihat seukuran.
+  let fillRef = 0;
   function place(model, host) {
     const im = model.internalModel;
     const nativeH = Math.max(1, im?.height || model.height || 1);
-    const s = ((host.height ?? 0.62) * H()) / nativeH;
-    model.scale.set(s);
-    // Titik jangkar di tengah-bawah supaya x/y menunjuk ke kaki karakter.
+    const box = contentBox(model.internalModel?.coreModel);
+    // Tinggi isi sebenarnya, dalam satuan yang sama dengan nativeH.
+    // Pakai tinggi isi terkecil sebagai acuan bersama: host yang isinya lebih kecil
+    // tidak dikecilkan lagi, host yang lebih besar ikut disamakan.
+    const fillH = (fillRef || (box ? box.h : 1)) * nativeH;
+    const targetH = (host.height ?? 0.62) * H();
+    const scale = targetH / Math.max(1, fillH);
+    model.scale.set(scale);
     model.anchor?.set?.(0.5, 1);
-    model.x = (host.x ?? 0.5) * W();
-    model.y = (host.y ?? 0.94) * H();
+
+    // Pusat horizontal isi karakter (bukan pusat kanvas model).
+    const midX = box ? (box.minX + box.maxX) / 2 : 0;
+    model.x = (host.x ?? 0.5) * W() - midX * nativeH * scale;
+
+    // Kaki: dasar isi karakter harus jatuh di (host.y * H).
+    const feetY = box ? box.minY : -0.5; // vertex Y naik ke atas; kaki = minY
+    const half = nativeH / 2;
+    model.y = (host.y ?? 0.94) * H() - (half + feetY * nativeH) * scale;
   }
 
   // Ukuran dan posisi host bisa diubah dari panel Setelan tanpa mengedit theme.json.

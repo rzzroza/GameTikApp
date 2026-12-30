@@ -8,17 +8,17 @@
       "id": "arian",
       "label": "Arian",
       "model": "assets/live2d/arian/Arian Chibi.model3.json",
-      "x": 0.26,
-      "y": 0.64,
-      "height": 0.26
+      "x": 0.25,
+      "y": 0.62,
+      "height": 0.38
     },
     {
       "id": "lucian",
       "label": "Lucian",
       "model": "assets/live2d/lucian/Lucian Chibi.model3.json",
-      "x": 0.74,
-      "y": 0.64,
-      "height": 0.26
+      "x": 0.75,
+      "y": 0.62,
+      "height": 0.38
     }
   ],
   "ai": {
@@ -298,17 +298,17 @@
       "id": "arian",
       "label": "Arian",
       "model": "assets/live2d/arian/Arian Chibi.model3.json",
-      "x": 0.32,
-      "y": 0.97,
-      "height": 0.5
+      "x": 0.3,
+      "y": 0.96,
+      "height": 0.66
     },
     {
       "id": "lucian",
       "label": "Lucian",
       "model": "assets/live2d/lucian/Lucian Chibi.model3.json",
-      "x": 0.68,
-      "y": 0.97,
-      "height": 0.5
+      "x": 0.7,
+      "y": 0.96,
+      "height": 0.66
     }
   ]
 }

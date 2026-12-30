@@ -24,9 +24,28 @@
     theme: null,
     state: null,
     settings: {},
+    init: null,
     muted: new URLSearchParams(location.search).has('mute'),
     connected: false,
-    on(kind, fn) { (handlers[kind] ||= []).push(fn); return Live; },
+    on(kind, fn) {
+      (handlers[kind] ||= []).push(fn);
+      // Listener yang mendaftar setelah koneksi siap tetap menerima keadaan awal.
+      // Tanpa ini, kit.js yang dimuat setelah pustaka besar (Live2D) tidak pernah
+      // mendapat "ready" dan overlay tidak pernah dibangun.
+      if (Live.init) {
+        if (kind === 'ready') {
+          const m = Live.init;
+          queueMicrotask(() => { try { fn({ theme: m.theme, players: m.players || [], state: m.state, guide: m.guide, game: m.game || null }); } catch (e) { console.error(e); } });
+        } else if (kind === 'state') {
+          queueMicrotask(() => { try { fn(Live.state); } catch (e) { console.error(e); } });
+        } else if (kind === 'settings') {
+          queueMicrotask(() => { try { fn(Live.settings); } catch (e) { console.error(e); } });
+        } else if (kind === 'guide' && Live.init.guide) {
+          queueMicrotask(() => { try { fn(Live.init.guide); } catch (e) { console.error(e); } });
+        }
+      }
+      return Live;
+    },
     emit(kind, data) {
       for (const fn of handlers[kind] || []) try { fn(data); } catch (e) { console.error(`[Live] kesalahan di handler "${kind}"`, e); }
       if (kind !== 'state' && kind !== 'ready') for (const fn of handlers['*'] || []) try { fn(data); } catch (e) { console.error(e); }
@@ -47,6 +66,9 @@
         Live.game = msg.game || null;
         Live.settings = msg.settings || {};
         Live.connected = true;
+        // Disimpan supaya listener yang mendaftar belakangan (kit.js dimuat setelah
+        // pustaka besar seperti Live2D) tetap menerima "ready" dan "state" awal.
+        Live.init = msg;
         banner(false);
         Live.emit('ready', { theme: msg.theme, players: msg.players || [], state: msg.state, guide: msg.guide, game: msg.game || null });
         Live.emit('state', msg.state);

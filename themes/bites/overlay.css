@@ -6,9 +6,25 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #2a1d2a; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: var(--ink); }
+html, body { margin: 0; height: 100%; width: 100%; overflow: hidden; background: #2a1d2a; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: var(--ink); }
 
-#stage { position: relative; overflow: hidden; background: radial-gradient(circle at 50% 30%, #3d2a3d, #241a24 70%); user-select: none; }
+/* #stage diukur oleh Live.stage() (1080x1920 lalu diskalakan). Tanpa posisi absolut
+   dan latar sendiri, elemen ini tidak punya tinggi dan kanvas ikut 0 px.
+   Latar ini juga yang terlihat di belakang kanvas Live2D yang transparan. */
+#stage {
+  position: absolute; left: 0; top: 0; overflow: hidden; user-select: none;
+  background:
+    radial-gradient(ellipse at 50% 18%, rgba(224, 91, 138, .22), transparent 55%),
+    radial-gradient(ellipse at 50% 88%, rgba(107, 192, 232, .16), transparent 60%),
+    linear-gradient(180deg, #3d2a3d 0%, #2a1d2a 45%, #1d141d 100%);
+}
+/* Garis lengkung seperti panggung, memberi kedalaman tanpa gambar tambahan. */
+#stage::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 70% 42% at 50% 100%, rgba(255, 214, 232, .10), transparent 70%),
+    radial-gradient(circle at 50% 46%, rgba(255, 240, 250, .06), transparent 42%);
+}
 #scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
 /* Gelembung balasan. Dua posisi supaya tidak bertumpuk: Arian kiri, Lucian kanan.
@@ -53,19 +69,26 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2a1d2a; fon
 }
 @keyframes pulse { 0%, 100% { opacity: .85; } 50% { opacity: 1; } }
 
+/* Tombol mulai: harus jelas dan besar, karena ini satu-satunya kontrol yang disentuh
+   operator sebelum live. Di kanvas 1080 px, 30 px terlalu kecil saat ditonton di HP. */
 .start-btn {
-  position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%);
-  z-index: 20; min-height: 60px; padding: 12px 30px;
-  border: 4px solid var(--paper); border-radius: 16px;
+  position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%);
+  z-index: 20; min-height: 110px; padding: 24px 56px;
+  border: 6px solid var(--paper); border-radius: 20px;
   background: var(--ink); color: var(--paper);
-  font: 800 30px 'Plus Jakarta Sans', system-ui, sans-serif;
-  box-shadow: 5px 5px 0 var(--accent); cursor: pointer;
+  font: 800 44px 'Plus Jakarta Sans', system-ui, sans-serif;
+  box-shadow: 8px 8px 0 var(--accent); cursor: pointer;
+  white-space: nowrap;
   transition: opacity .3s ease, transform .15s ease;
 }
+.start-btn::before { content: '▶  '; font-size: 34px; vertical-align: 2px; }
 .start-btn:hover { background: var(--accent); }
-.start-btn:active { transform: translate(-50%, 2px); box-shadow: 3px 3px 0 var(--accent); }
-.start-btn:focus-visible { outline: 4px solid var(--accent-2); outline-offset: 3px; }
+.start-btn:active { transform: translate(-50%, 3px); box-shadow: 5px 5px 0 var(--accent); }
+.start-btn:focus-visible { outline: 6px solid var(--accent-2); outline-offset: 4px; }
 .start-btn.gone { opacity: 0; pointer-events: none; }
+
+/* Tombol suara bawaan kit diperbesar: teks 26 px sulit dibaca di HP. */
+#stage .kit-unmute { font-size: 34px !important; padding: 20px 34px !important; min-height: 88px !important; }
 
 @media (prefers-reduced-motion: reduce) {
   .bubble, .thinking { animation: none !important; }

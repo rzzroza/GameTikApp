@@ -105,3 +105,25 @@ test('bites: listed as a ready theme, not a template', () => {
   assert.ok(t, 'bites terdaftar');
   assert.equal(t.template, false);
 });
+
+test('bites: a late listener still receives ready and state after connecting', () => {
+  // Kit dimuat SETELAH pustaka Live2D. Tanpa replay, "ready" sudah lewat dan overlay
+  // tidak pernah dibangun: stage 0x0, kanvas 300x150, tidak ada host.
+  const sdk = fs.readFileSync(path.join(ROOT, 'public', 'sdk', 'live-sdk.js'), 'utf8');
+  assert.match(sdk, /Live\.init = msg/, 'payload init disimpan');
+  assert.match(sdk, /if \(Live\.init\)/, 'listener baru memutar ulang keadaan awal');
+  assert.match(sdk, /kind === 'ready'[\s\S]{0,200}fn\(\{ theme: m\.theme/, 'ready diputar ulang');
+  assert.match(sdk, /kind === 'state'[\s\S]{0,120}fn\(Live\.state\)/, 'state diputar ulang');
+});
+
+test('bites: the overlay stage has a real size and a visible background', () => {
+  const css = read('overlay.css');
+  const stage = css.slice(css.indexOf('#stage {'), css.indexOf('}', css.indexOf('#stage {')));
+  assert.match(stage, /position:\s*absolute/, '#stage tidak boleh mengandalkan alur dokumen');
+  assert.match(css, /#scene \{[^}]*height:\s*100%/, 'kanvas mengisi panggung');
+  const btn = css.slice(css.indexOf('.start-btn {'), css.indexOf('}', css.indexOf('.start-btn {')));
+  const size = Number((btn.match(/font:\s*800 (\d+)px/) || [])[1]);
+  assert.ok(size >= 40, `teks tombol ${size}px terlalu kecil untuk disentuh`);
+  const h = Number((btn.match(/min-height:\s*(\d+)px/) || [])[1]);
+  assert.ok(h >= 88, `tombol ${h}px terlalu pendek`);
+});

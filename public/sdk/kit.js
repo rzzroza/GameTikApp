@@ -166,6 +166,8 @@
       }
       case 'prompt': K.hud.toast(ev.text, 6000); break;
       case 'tts': if (!Live.muted) K.audio.voice(ev.url, () => K.events.emit('speak', ev), () => K.events.emit('speakEnd', ev)); break;
+      // Server tidak bisa membuat audio (layanan TTS mati): bersuara dengan TTS perangkat.
+      case 'speak': if (!Live.muted) K.audio.deviceVoice(ev.text, { onStart: () => K.events.emit('speak', ev), onEnd: () => K.events.emit('speakEnd', ev) }); break;
     }
     K.events.emit(kind, ev);
   }
@@ -265,7 +267,7 @@
   Live.on('settings', (v) => { settings = v; K.scene.configure(v); K.audio.configure(v, theme?.sounds); });
   Live.on('reset', () => { K.scene.reset(); K.hud.reset(); });
   Live.on('guide', (g) => K.hud.guide(g, theme?.characters));
-  for (const k of ['join', 'chat', 'like', 'gift', 'command', 'follow', 'share', 'title', 'goal', 'periodic', 'prompt', 'tts']) Live.on(k, (ev) => theme && onEvent(k, ev));
+  for (const k of ['join', 'chat', 'like', 'gift', 'command', 'follow', 'share', 'title', 'goal', 'periodic', 'prompt', 'tts', 'speak']) Live.on(k, (ev) => theme && onEvent(k, ev));
 
   // Opening the page while the server is restarting can leave it stuck on a blank screen: reload if the scene has not been built
   setTimeout(function watchdog() {

@@ -219,3 +219,25 @@ test('server: a registered external tunnel host is accepted but still needs the 
     assert.equal(unknown.status, 403, 'host asing ditolak');
   });
 });
+
+test('sdk: event speak dipakai kit, kalau tidak cadangan suara tidak pernah diputar', () => {
+  // Bug nyata: Kit menangani 'speak' di onEvent, tapi 'speak' tidak ada di daftar
+  // Live.on. Akibatnya event dari server tidak pernah sampai dan overlay tetap sunyi.
+  const kit = fs.readFileSync(path.join(ROOT, 'public', 'sdk', 'kit.js'), 'utf8');
+  const daftar = kit.match(/for \(const k of \[([^\]]+)\]\) Live\.on/);
+  assert.ok(daftar, 'ada daftar event yang diteruskan ke onEvent');
+  assert.match(daftar[1], /'speak'/, "'speak' harus ada di daftar itu");
+  assert.match(kit, /case 'speak':/, 'kit menangani speak');
+  assert.match(kit, /deviceVoice/, 'memakai TTS perangkat');
+});
+
+test('sdk: TTS perangkat memakai bahasa Indonesia dan menangani Android', () => {
+  const audio = fs.readFileSync(path.join(ROOT, 'public', 'sdk', 'audio.js'), 'utf8');
+  assert.match(audio, /function deviceVoice/, 'ada jalur TTS perangkat');
+  assert.match(audio, /window\.speechSynthesis/, 'memakai API bawaan browser');
+  assert.match(audio, /SpeechSynthesisUtterance/, 'membuat ucapan');
+  // Android melaporkan "id_ID" (garis bawah) dan butuh lang diset eksplisit.
+  assert.match(audio, /replace\('_', '-'\)/, 'awalan garis bawah Android dinormalkan');
+  assert.match(audio, /u\.lang = lang/, 'lang diset eksplisit');
+  assert.match(audio, /onerror/, 'kegagalan tidak menggantung antrean');
+});

@@ -75,6 +75,10 @@ const tts = createTTS({
   cacheDir: path.join(DATA, 'tts-cache'),
   onReady: (r) => broadcast({ type: 'event', ev: { kind: 'tts', at: Date.now(), url: `/tts/${r.file}`, text: r.text, for: r.for || '', about: r.about || '' } }),
   onError: (msg) => { console.warn('[suara]', msg); broadcast({ type: 'error', message: msg }, 'control'); },
+  // Layanan TTS tidak resmi dan bisa mati (pernah terjadi Desember 2025). Daripada live
+  // jadi sunyi, overlay diminta bersuara dengan TTS bawaan perangkat. Tanpa akun,
+  // tanpa unduhan model, dan jalan di Android.
+  onFallback: (r) => broadcast({ type: 'event', ev: { kind: 'speak', at: Date.now(), text: r.text, about: r.meta?.about || '', for: r.meta?.for || '' } }),
 });
 
 /** Speak a line in the theme's voice (if enabled). */

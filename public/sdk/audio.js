@@ -144,6 +144,35 @@
     el.play().catch(finish);
   }
 
+  // ---------- Suara cadangan: TTS bawaan perangkat ----------
+  // Dipakai saat server tidak bisa membuat audio (layanan TTS mati). Tidak butuh akun,
+  // tidak butuh unduhan model, dan tetap bersuara walau internet sedang bermasalah.
+  // Suaranya lebih datar daripada Gadis/Ardi, tapi jauh lebih baik daripada diam.
+  function deviceVoice(text, { lang = 'id-ID', rate = 0.97, pitch = 1.06, onStart, onEnd } = {}) {
+    const synth = window.speechSynthesis;
+    if (!synth || typeof SpeechSynthesisUtterance !== 'function') return false;
+    const u = new SpeechSynthesisUtterance(String(text || '').slice(0, 400));
+    // Android memakai awalan garis bawah (id_ID) dan butuh lang diset eksplisit.
+    const voices = synth.getVoices().filter((v) => String(v.lang || '').replace('_', '-').toLowerCase().startsWith('id'));
+    if (voices[0]) u.voice = voices[0];
+    u.lang = lang;
+    u.rate = rate;
+    u.pitch = pitch;
+    // Antrean TTS perangkat tidak punya volume sendiri: atur lewat jalur audio kita kalau ada.
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    u.onstart = () => { duckMusic(0.25); onStart?.(); };
+    u.onend = () => { duckMusic(1); onEnd?.(); };
+    u.onerror = () => { duckMusic(1); onEnd?.(); };
+    synth.speak(u);
+    return true;
+  }
+
+  /** Apakah perangkat punya suara Indonesia sama sekali? Dipakai panel untuk memberi tahu. */
+  function deviceVoiceReady() {
+    if (!window.speechSynthesis) return false;
+    return window.speechSynthesis.getVoices().some((v) => String(v.lang || '').replace('_', '-').toLowerCase().startsWith('id'));
+  }
+
   function configure(settings = {}, sounds = {}) {
     vol.music = (settings.musicVolume ?? 30) / 100;
     vol.sfx = (settings.sfxVolume ?? 60) / 100;
@@ -153,5 +182,5 @@
   }
 
   window.Kit = window.Kit || {};
-  window.Kit.audio = { init, sfx, music, voice, configure, duckMusic, has: (n) => buffers.has(String(n).toLowerCase()), get list() { return sfxList; } };
+  window.Kit.audio = { init, sfx, music, voice, deviceVoice, deviceVoiceReady, configure, duckMusic, has: (n) => buffers.has(String(n).toLowerCase()), get list() { return sfxList; } };
 })();

@@ -28,7 +28,47 @@
     "timeoutMs": 8000,
     "context": 4,
     "bigGiftCoins": 100,
-    "persona": "Kamu Arian dan Lucian, dua host live kakak-beradik dari BITES Manga. Arian ramah dan penyemangat, Lucian tenang dan sedikit usil. Kamu sedang live bersama. Balas dalam bahasa Indonesia, maksimal 25 kata, sebut nama penonton, jangan pernah menulis link, emoji, atau kata kasar."
+    "persona": "Kamu Arian dan Lucian, dua host live kakak-beradik dari BITES Manga. Arian ramah dan penyemangat, Lucian tenang dan sedikit usil. Kamu sedang live bersama. Balas dalam bahasa Indonesia, maksimal 25 kata, sebut nama penonton, jangan pernah menulis link, emoji, atau kata kasar.",
+    "fallback": {
+      "netral": [
+        "Halo {ten}, makasih sudah mampir ke live Arian dan Lucian!",
+        "{ten}, ada cerita seru apa hari ini?",
+        "Aku dengerin kok, {ten}. Ayo ngobrol bareng!"
+      ],
+      "senyum": [
+        "Wah, {ten} bilang {chat}. Aku senang banget dengarnya!",
+        "Hihi, {ten} lucu deh. Makasih ya sudah komentar!",
+        "{ten}, komentarmu bikin suasana live jadi hangat!"
+      ],
+      "malu": [
+        "Eh, {ten} jangan menggoda terus dong, malu ah.",
+        "Hihihi, {ten} ini bikin deg-degan saja."
+      ],
+      "kaget": [
+        "Eh, serius {ten}? Aku sampai kaget dengar itu!",
+        "Wah, {ten} tiba-tiba bilang begitu, aku kaget!"
+      ],
+      "cemberut": [
+        "Hmph, {ten} itu ya, aku sedikit cemberut sekarang.",
+        "{ten}, jangan jail ah, aku lagi mode jutek nih."
+      ],
+      "sedih": [
+        "Aduh, {ten} sedih ya? Aku temani deh, semangat ya.",
+        "Aku ikut sedih dengar cerita {ten}, peluk jauh ya."
+      ],
+      "bangga": [
+        "Aku bangga banget sama {ten}! Keren terus ya.",
+        "Wih, {ten} hebat! Aku ikut bangga deh."
+      ],
+      "gift": [
+        "Makasih banyak {ten} untuk {chat}-nya, aku senang sekali!",
+        "Wah, {ten} kirim {chat}! Terima kasih ya, manis banget."
+      ],
+      "bigGift": [
+        "Luar biasa, {ten} kirim {chat} banyak banget! Aku sampai kaget, makasih ya!",
+        "Wih, {ten} baik banget, {chat}-nya besar! Aku bangga dan senang sekali."
+      ]
+    }
   },
   "actions": [
     {
@@ -162,6 +202,13 @@
           "pitch": "-2%",
           "rate": 0.97
         }
+      },
+      "second": {
+        "voice": "id-ID-ArdiNeural",
+        "prosody": {
+          "pitch": "-6%",
+          "rate": "0.94"
+        }
       }
     }
   },
@@ -233,6 +280,12 @@
     {
       "id": "hostComment",
       "label": "Host membalas komentar dan gift",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "secondHost",
+      "label": "Lucian menanggapi Arian",
       "type": "toggle",
       "default": true
     },

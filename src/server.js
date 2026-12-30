@@ -20,7 +20,7 @@ import { createDraws } from './core/draws.js';
 import { createProgression } from './core/progression.js';
 import { createTelemetry } from './core/telemetry.js';
 import { createSecondHost } from './core/second-host.js';
-import { createCrowdMeter, secondHostAllowed } from './core/crowd.js';
+import { createCrowdMeter } from './core/crowd.js';
 import { createAiHost } from './core/ai-host.js';
 import {
   TUNNEL_HOST, loadRemoteToken, regenerateRemoteToken, lanAddresses, readCookie, createTunnelHub,
@@ -60,7 +60,6 @@ let gameTimer = null;
 let aiHost = null;
 const publicSettings = () => redactSettings(theme, themeSettings);
 let liveConnected = false;
-let warmup = true; // game voice stays quiet on an empty room until a live/demo event or host command
 let periodicTimer = null;
 let lastAiTestAt = 0;
 let periodicIdx = 0;
@@ -133,7 +132,6 @@ function warmDraws() {
 
 /** Every event bound for the overlay passes through here: remember what viewers said, speak lines from the theme's templates. */
 function emitEvent(ev) {
-  warmup = false;
   telemetry.record(ev);
   if (ev.kind === 'chat') { voice.remember(ev.user?.id, ev.text, voiceCfg().blockWords); lastChatAt = Date.now(); crowd.hit(); }
   if (['chat', 'gift', 'follow', 'share'].includes(ev.kind)) {
@@ -170,12 +168,12 @@ function activate(themeId) {
       getSettings: () => themeSettings,
       onReply: (r) => {
         broadcast({ type: 'event', ev: { kind: 'host', ...r } });
-        warmup = false;
         speak(r.text, { for: '', about: r.gift ? 'gift' : 'chat', priority: r.big || r.test });
-        // Host kedua menanggapi sesudah Niszaaa, dengan jeda agar suara tidak bertumpuk.
-        if (r.test || !themeSettings.secondHost) return;
-        const keputusan = secondHostAllowed({ rate: crowd.rate(), lastChatAt });
-        if (!keputusan.allow) return;
+        // Host kedua menanggapi sesudah Arian, dengan jeda agar suara tidak bertumpuk.
+        // Syaratnya hanya "jangan saat chat ramai": balasan AI tiba beberapa detik
+        // setelah komentar masuk, jadi syarat "harus sepi 45 detik" tidak pernah terpenuhi.
+        if (r.test || themeSettings.secondHost === false) return;
+        if (crowd.busy()) return;
         const line = secondHost.should(r.mood, { gift: Boolean(r.gift) });
         if (!line) return;
         const jeda = Math.min(12000, 2500 + String(r.text || '').length * 85);
@@ -207,7 +205,6 @@ function activate(themeId) {
     onChange: () => pushState(),
     maxJoinsPerSecond: config.maxJoinsPerSecond || 15,
   });
-  warmup = !liveConnected;
   console.log(`[theme] ${theme.name} (${theme.id})`);
   schedulePeriodic();
   schedulePrompts();
@@ -790,7 +787,6 @@ const manager = createManager({
   onStatus: (st) => {
     // once a real live is connected, turn off the simulator: only real viewers from here on
     liveConnected = st?.state === 'connected';
-    if (liveConnected) warmup = false;
     if (st?.state === 'connected' && demo.running) { demo.stop(); console.log('[live] tersambung, simulasi dimatikan'); }
     pushState();
   },

@@ -300,3 +300,40 @@ test('bites: both hosts stand on the hall floor and never overlap', () => {
   const lebar = 478; // lebar isi pada height 0.39
   assert.ok((a.x * 1080 + lebar / 2) < (b.x * 1080 - lebar / 2), 'host tidak bertumpuk');
 });
+
+test('bites: the second host can actually speak', () => {
+  // Bug nyata: gerbang server memeriksa themeSettings.secondHost, pengaturan milik tema
+  // niszaaa yang sudah dihapus. Di bites kuncinya tidak ada, nilainya undefined,
+  // dan host kedua tidak pernah bicara sama sekali.
+  const theme = loadTheme(path.join(ROOT, 'themes'), 'bites');
+  const s = settingValues(theme, {});
+  assert.equal(s.secondHost, true, 'sakelar host kedua harus ada dan menyala secara bawaan');
+
+  // Suara Lucian harus beda dari Arian, kalau tidak terdengar seperti satu orang.
+  const v = JSON.parse(read('theme.json')).voice;
+  assert.ok(v.voices.second, 'voices.second harus ada');
+  assert.notEqual(v.voices.second.voice, v.voice, 'suara host kedua beda dari host utama');
+});
+
+test('bites: the overlay shows what the second host says', () => {
+  // Server menyiarkan event hostSecond, tapi theme.js tidak punya pendengarnya:
+  // suara terdengar tanpa teks di layar.
+  const js = read('theme.js');
+  assert.match(js, /Live\.on\('hostSecond'/, 'theme.js harus mendengarkan hostSecond');
+  assert.match(js, /showBubble\('b', ev\.text\)/, 'kalimat host kedua tampil di gelembung Lucian');
+});
+
+test('bites: the theme supplies its own fallback lines with the right host names', () => {
+  // Nama host milik tema. Kalau core yang menyediakan, penonton mendengar nama
+  // karakter dari tema lain.
+  const raw = JSON.parse(read('theme.json'));
+  const fb = raw.ai.fallback;
+  assert.ok(fb && typeof fb === 'object', 'ai.fallback harus ada');
+  for (const mood of ['netral', 'senyum', 'gift', 'bigGift']) {
+    assert.ok(Array.isArray(fb[mood]) && fb[mood].length >= 1, `${mood} perlu kalimat`);
+    for (const line of fb[mood]) {
+      assert.doesNotMatch(line, /Niszaaa/i, 'nama host lama tidak boleh muncul');
+      assert.doesNotMatch(line, /[—–]/, 'tidak pakai em dash');
+    }
+  }
+});

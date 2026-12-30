@@ -1,12 +1,12 @@
 // Host kedua: reaktor, bukan AI kedua.
 //
-// Niszaaa (AI) bicara lebih dulu. Setelah itu host kedua menanggapi singkat dengan
+// Host utama (AI) bicara lebih dulu. Setelah itu host kedua menanggapi singkat dengan
 // kalimat siap pakai dari theme.json, bukan panggilan AI baru. Hasilnya terasa seperti
 // dua orang mengobrol, biaya AI tetap satu panggilan, dan tidak ada dua suara bertumpuk.
 
 const REACTIONS = {
   senyum: [
-    'Iiih, Niszaaa senyum terus dari tadi.',
+    'Iiih, senyum terus dari tadi.',
     'Nah gitu dong, jangan tegang.',
     'Ketawanya ketularan sampai sini.',
   ],
@@ -17,12 +17,12 @@ const REACTIONS = {
   ],
   kaget: [
     'Eh, beneran? Aku juga kaget.',
-    'Niszaaa sampai loncat tuh.',
+    'Sampai loncat tuh dia.',
     'Wah, gede banget reaksinya.',
   ],
   cemberut: [
     'Sudah, sudah, jangan berantem.',
-    'Niszaaa lagi jutek, hati-hati.',
+    'Lagi jutek nih, hati-hati.',
     'Aku netral ya, jangan bawa-bawa aku.',
   ],
   sedih: [
@@ -38,20 +38,20 @@ const REACTIONS = {
   netral: [
     'Iya, aku dengerin.',
     'Lanjut, aku masih di sini.',
-    'Betul kata Niszaaa.',
+    'Betul kata dia.',
   ],
 };
 
 const GIFT_REACTIONS = [
   'Wih, ada yang baik hati nih.',
   'Makasih ya, aku ikut senang.',
-  'Niszaaa sampai bingung mau bilang apa.',
+  'Aku sampai bingung mau bilang apa.',
 ];
 
 const pick = (list, rng) => list[Math.floor((rng || Math.random)() * list.length) % list.length];
 
 /**
- * Tentukan kalimat reaksi untuk mood terakhir Niszaaa.
+ * Tentukan kalimat reaksi untuk mood terakhir host utama.
  * Mengembalikan string kosong bila tidak ada yang cocok, supaya pemanggil bisa diam.
  */
 export function reactionFor(mood, { gift = false, rng } = {}) {

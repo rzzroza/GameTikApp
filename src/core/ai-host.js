@@ -6,49 +6,22 @@ import { spokenName, fill, readableChat, containsBlocked } from './voice.js';
 
 export const MOODS = ['netral', 'senyum', 'malu', 'kaget', 'cemberut', 'sedih', 'bangga', 'mikir'];
 
+// Jaring terakhir saat tema tidak menyediakan ai.fallback sendiri. Netral saja:
+// nama host milik tema, jadi core tidak boleh menyebut nama siapa pun.
 export const FALLBACK = {
   netral: [
-    'Halo {ten}, makasih sudah mampir ke kelas Niszaaa!',
+    'Halo {ten}, makasih sudah mampir!',
     '{ten}, ada cerita seru apa hari ini?',
-    'Niszaaa dengerin kok, {ten}. Ayo ngobrol bareng!',
+    'Aku dengerin kok, {ten}. Ayo ngobrol bareng!',
   ],
-  senyum: [
-    'Wah, {ten} bilang {chat}. Niszaaa senang banget dengarnya!',
-    'Hihi, {ten} lucu deh. Makasih ya sudah komentar!',
-    '{ten}, komentarmu bikin suasana kelas jadi hangat!',
-  ],
-  malu: [
-    'Eh, {ten} jangan menggoda Niszaaa terus dong, malu ah.',
-    'Hihihi, {ten} ini bikin Niszaaa deg-degan saja.',
-  ],
-  kaget: [
-    'Eh, serius {ten}? Niszaaa sampai kaget dengar itu!',
-    'Wah, {ten} tiba-tiba bilang begitu, Niszaaa kaget!',
-  ],
-  cemberut: [
-    'Hmph, {ten} itu ya, Niszaaa sedikit cemberut sekarang.',
-    '{ten}, jangan jail ah, Niszaaa lagi mode jutek nih.',
-  ],
-  sedih: [
-    'Aduh, {ten} sedih ya? Niszaaa temani deh, semangat ya.',
-    'Niszaaa ikut sedih dengar cerita {ten}, peluk jauh ya.',
-  ],
-  bangga: [
-    'Niszaaa bangga banget sama {ten}! Keren terus ya.',
-    'Wih, {ten} hebat! Niszaaa ikut bangga deh.',
-  ],
-  mikir: [
-    'Hmm, Niszaaa mikir dulu ya soal {ten} bilang {chat}.',
-    'Sebentar, {ten}, Niszaaa coba pikirkan sebentar.',
-  ],
-  gift: [
-    'Makasih banyak {ten} untuk {chat}-nya, Niszaaa senang sekali!',
-    'Wah, {ten} kirim {chat}! Terima kasih ya, manis banget.',
-  ],
-  bigGift: [
-    'Luar biasa, {ten} kirim {chat} banyak banget! Niszaaa sampai kaget, makasih ya!',
-    'Wih, {ten} baik banget, {chat}-nya besar! Niszaaa bangga dan senang sekali!',
-  ],
+  senyum: ['Hihi, {ten} lucu deh. Makasih ya sudah komentar!'],
+  malu: ['Eh, {ten} jangan menggoda terus dong, malu ah.'],
+  kaget: ['Eh, serius {ten}? Aku sampai kaget dengar itu!'],
+  cemberut: ['Hmph, {ten} itu ya, aku sedikit cemberut sekarang.'],
+  sedih: ['Aduh, {ten} sedih ya? Aku temani deh, semangat ya.'],
+  bangga: ['Aku bangga banget sama {ten}! Keren terus ya.'],
+  gift: ['Makasih banyak {ten} untuk {chat}-nya!', 'Wah, {ten} kirim {chat}! Terima kasih ya.'],
+  bigGift: ['Luar biasa, {ten} kirim {chat} banyak banget! Makasih ya!'],
 };
 
 const pick = (list, rng = Math.random) => list[Math.floor(rng() * list.length) % list.length];
@@ -66,6 +39,9 @@ export function safeBaseUrl(raw) {
   const isPrivate = /^10\./.test(host) || /^192\.168\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host)
     || host.endsWith('.local') || /^f[cd]/.test(host) || /^fe80/.test(host);
   if (/^169\.254\./.test(host)) return ''; // link-local: cloud metadata lives here
+  // URL menormalkan [::ffff:169.254.169.254] jadi [::ffff:a9fe:a9fe], jadi pemeriksaan
+  // IPv4 di atas tidak kena. Tidak ada alasan sah memakai bentuk IPv6-mapped di sini.
+  if (/^::ffff:/i.test(host)) return '';
   if (u.protocol === 'http:' && !isLoopback && !isPrivate) return '';
   return (u.origin + u.pathname).replace(/\/+$/, '');
 }
@@ -117,17 +93,20 @@ export function createAiHost({ config = {}, getSettings = () => ({}), fetchImpl 
   }
   const notify = () => { try { onStatus?.(baseStatus()); } catch {} };
 
-  function localReply(ev, moodHint) {
+  // Kalimat cadangan milik tema (ai.fallback) didahulukan supaya nama host sesuai persona;
+  // FALLBACK di core hanya jaring terakhir.
+  function localReply(ev) {
     const isGift = ev.kind === 'gift';
+    const custom = config.fallback && typeof config.fallback === 'object' ? config.fallback : {};
     let mood;
     let templates;
     if (isGift) {
-      templates = ev.big ? FALLBACK.bigGift : FALLBACK.gift;
-      mood = ev.big ? (moodHint === 'bangga' ? 'bangga' : 'kaget') : (moodHint && MOODS.includes(moodHint) && moodHint !== 'mikir' ? moodHint : 'senyum');
+      const key = ev.big ? 'bigGift' : 'gift';
+      templates = custom[key]?.length ? custom[key] : FALLBACK[key];
+      mood = ev.big ? 'kaget' : 'senyum';
     } else {
-      const m = moodHint && MOODS.includes(moodHint) && moodHint !== 'mikir' ? moodHint : pick(['netral', 'senyum', 'malu', 'cemberut']);
-      mood = m;
-      templates = FALLBACK[m] || FALLBACK.netral;
+      mood = pick(['netral', 'senyum', 'malu', 'cemberut']);
+      templates = custom[mood]?.length ? custom[mood] : FALLBACK.netral;
     }
     const text = fill(pick(templates), { ten: ev.name, chat: ev.text || ev.gift || 'itu' });
     return { text, mood, source: 'local' };
@@ -142,7 +121,7 @@ export function createAiHost({ config = {}, getSettings = () => ({}), fetchImpl 
   }
 
   function systemPrompt() {
-    const persona = config.persona || 'Kamu Niszaaa, host live anime 2D yang lembut dan ramah.';
+    const persona = config.persona || 'Kamu host live yang lembut dan ramah.';
     return `${persona} Balas dalam bahasa Indonesia, maksimal 25 kata, sebut nama penonton, tanpa emoji, tanpa link, tanpa kata kasar. Balas ketat JSON {"teks":"...","mood":"..."} dengan mood salah satu dari ${MOODS.filter((m) => m !== 'mikir').join(', ')}.`;
   }
 
@@ -172,8 +151,10 @@ export function createAiHost({ config = {}, getSettings = () => ({}), fetchImpl 
       const parsed = parseContent(content);
       if (!parsed) throw new Error('balasan AI bukan JSON');
       const rawText = String(parsed.teks ?? '').trim();
-      const clean = readableChat(rawText, config.blockWords);
-      if (!clean || clean.length > 180 || containsBlocked(rawText, config.blockWords)) throw new Error('balasan AI kosong atau tidak pantas');
+      // Batas 180, bukan 90 milik komentar: persona meminta 25 kata, dan 25 kata
+      // bahasa Indonesia sudah lewat 100 karakter.
+      const clean = readableChat(rawText, config.blockWords, 180);
+      if (!clean || containsBlocked(rawText, config.blockWords)) throw new Error('balasan AI kosong atau tidak pantas');
       const mood = MOODS.includes(parsed.mood) && parsed.mood !== 'mikir' ? parsed.mood : 'netral';
       return { text: clean, mood, source: 'ai' };
     } finally {
@@ -182,7 +163,6 @@ export function createAiHost({ config = {}, getSettings = () => ({}), fetchImpl 
   }
 
   async function makeReply(ev) {
-    let moodHint = null;
     if (ready()) {
       try {
         const reply = await askAi(ev);
@@ -194,9 +174,7 @@ export function createAiHost({ config = {}, getSettings = () => ({}), fetchImpl 
     } else if (config.enabled) {
       lastError = 'API key belum diisi';
     }
-    const local = localReply(ev, moodHint);
-    if (ev.kind === 'gift') local.mood = ev.big ? (local.mood === 'bangga' ? 'bangga' : 'kaget') : local.mood;
-    return local;
+    return localReply(ev);
   }
 
   function remember(ev, reply) {
@@ -216,7 +194,6 @@ export function createAiHost({ config = {}, getSettings = () => ({}), fetchImpl 
   async function run(ev) {
     const gen = generation;
     busy = true;
-    pending = pending || null;
     notify();
     try { onThinking?.({ at: now(), name: ev.name }); } catch {}
     let reply;
@@ -224,7 +201,7 @@ export function createAiHost({ config = {}, getSettings = () => ({}), fetchImpl 
       reply = await makeReply(ev);
     } catch (err) {
       lastError = String(err?.message || err);
-      reply = localReply(ev, null);
+      reply = localReply(ev);
     }
     if (gen !== generation) return;
     if (!ev.test) {
@@ -273,7 +250,9 @@ export function createAiHost({ config = {}, getSettings = () => ({}), fetchImpl 
   function normalize(ev) {
     if (!ev || !config.enabled) return null;
     if (ev.kind === 'chat') {
-      const text = readableChat(ev.text, config.blockWords);
+      // 150 = batas komentar TikTok. Batas 90 milik baris suara terlalu pendek:
+      // komentar wajar (122 karakter) dibuang sebelum AI sempat melihatnya.
+      const text = readableChat(ev.text, config.blockWords, 150);
       if (!text) return null;
       return { kind: 'chat', name: spokenName(ev.user?.name), text, gift: '', count: 1, big: false, at: ev.at || now() };
     }
@@ -296,8 +275,7 @@ export function createAiHost({ config = {}, getSettings = () => ({}), fetchImpl 
       const rank = (x) => (x ? (x.kind === 'gift' ? (x.big ? 3 : 2) : 1) : 0);
       const nowRank = rank(item);
       const pendRank = rank(pending);
-      if (nowRank > pendRank || nowRank === pendRank) pending = item;
-      else if (!pending) pending = item;
+      if (nowRank >= pendRank) pending = item;
       if (item.big) {
         urgent = true;
         clearTimeout(timer);
@@ -315,7 +293,7 @@ export function createAiHost({ config = {}, getSettings = () => ({}), fetchImpl 
   }
 
   async function test({ name, text } = {}) {
-    const clean = readableChat(String(text || ''), config.blockWords) || String(text || '').slice(0, 90).trim() || 'halo Niszaaa';
+    const clean = readableChat(String(text || ''), config.blockWords) || String(text || '').slice(0, 90).trim() || 'halo';
     const ev = { kind: 'chat', name: spokenName(name || 'Penguji'), text: clean, gift: '', count: 1, big: false, at: now(), test: true };
     try { onThinking?.({ at: now(), name: ev.name }); } catch {}
     const reply = await makeReply(ev);

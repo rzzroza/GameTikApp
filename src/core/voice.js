@@ -14,9 +14,9 @@ export const containsBlocked = (text, extraBlock = []) => {
   const w = plainWords(text);
   return [...BLOCK, ...extraBlock].some((b) => w.includes(` ${String(b).toLowerCase()} `));
 };
-export function readableChat(text, extraBlock = []) {
+export function readableChat(text, extraBlock = [], maxLen = 90) {
   const t = String(text || '').replace(/\s+/g, ' ').trim();
-  if (t.length < 2 || t.length > 90) return '';
+  if (t.length < 2 || t.length > maxLen) return '';
   if (/https?:|www\.|\.(com|vn|net|me)\b|@\w/i.test(t)) return '';
   if (!/\p{L}{2,}/u.test(t)) return '';
   const w = plainWords(t);

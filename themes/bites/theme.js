@@ -94,6 +94,17 @@
     }
   });
 
+  // Lucian menanggapi kalimat Arian barusan. Tanpa ini suaranya terdengar
+  // tapi tidak ada teks di layar.
+  Live.on('hostSecond', (ev) => {
+    if (!ev || !ev.text) return;
+    reattach();
+    showBubble('b', ev.text);
+    const ms = Math.max(1200, Math.min(6000, String(ev.text).length * 85));
+    try { Kit.live2d?.talk(WHO.b, ms); } catch {}
+    try { Kit.live2d?.expression(WHO.b, ev.mood); } catch {}
+  });
+
   // Komentar dan gift yang masuk tampil sebentar di sisi kiri.
   Live.on('chat', (ev) => {
     if (Live.settings?.hostComment === false) return;

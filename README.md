@@ -23,7 +23,7 @@ pnpm install
 pnpm start
 ```
 
-Buka <http://localhost:3939/home>. Game langsung berjalan tanpa username TikTok. Untuk komentar dan gift sungguhan, buka halaman Live, isi username, klik **Sambung**.
+Buka `http://localhost:3939/home`. Game langsung berjalan tanpa username TikTok. Untuk komentar dan gift sungguhan, buka halaman Live, isi username, klik **Sambung**.
 
 ```bash
 pnpm preview   # autopilot lokal, folder data sementara
@@ -34,6 +34,8 @@ pnpm dev       # server dengan watch mode
 Prasyarat: Node.js 20 atau lebih baru, dan pnpm atau npm. Build native butuh JDK 21 dan Android SDK untuk Android, atau macOS dengan Xcode untuk iOS. Utilitas aset butuh `uv` dan ffmpeg.
 
 ## Halaman
+
+Semua halaman dilayani server yang sama. Perangkat lokal membukanya tanpa token; perangkat jarak jauh wajib token.
 
 | Alamat | Isi |
 |---|---|
@@ -62,7 +64,7 @@ Server Node (src/server.js)
   - AI host, TTS, progresi, telemetri
   - HTTP + WebSocket (/ws)
         |
-        +--> halaman aplikasi (/home, /panel, /live, /settings, ...)
+        +--> halaman aplikasi (/home, /panel, /live, /settings, dan lainnya)
         +--> /overlay (tema aktif, 1080 x 1920)
         +--> aplikasi Android/iOS (WebView ke server tertanam)
 ```
@@ -70,6 +72,8 @@ Server Node (src/server.js)
 Server adalah satu-satunya sumber state. Overlay bisa dimuat ulang kapan saja tanpa kehilangan skor, antrean, atau sesi.
 
 ## Struktur repo
+
+Folder utama dan isinya:
 
 | Path | Isi |
 |---|---|
@@ -123,6 +127,8 @@ Token kontrol tersimpan di `data/remote-token` dengan izin `0600`. Perangkat lok
 
 ## Kontrol jarak jauh
 
+Dua cara mengendalikan live dari perangkat lain. Keduanya wajib token kontrol.
+
 - **Satu jaringan**: nonaktif secara default. Saat dinyalakan di halaman Server, halaman menampilkan alamat `http://<ip-lan>:<port>` beserta token. Hanya perangkat di Wi-Fi yang sama yang bisa membukanya, dan tetap wajib token.
 - **Tunnel**: dinyalakan dan dihentikan manual dari halaman Server. URL publik acak, tetap wajib token. Hentikan bila tidak dipakai.
 - **Perangkat utama**: pengaturan jaringan, tunnel, token, dan port hanya bisa diubah dari perangkat yang menjalankan server. Perangkat jarak jauh hanya mengontrol game dan live.
@@ -164,6 +170,8 @@ Model harus punya `ParamEyeLOpen`, `ParamMouthOpenY`, dan `ParamAngleX` agar ked
 
 ## Suara
 
+Host bicara memakai TTS, bukan rekaman. Dua voice Indonesia, satu untuk tiap host.
+
 - Hanya voice Indonesia: `id-ID-GadisNeural` (perempuan) dan `id-ID-ArdiNeural` (laki-laki). Prosodi diatur di `voice.voices`. `voice.voices.second` memberi prosodi berbeda untuk host kedua.
 - TTS memakai layanan Microsoft Edge lewat `msedge-tts`, jadi butuh internet.
 - Kalau layanan itu gagal, tema dengan `voice.fallback` terisi tetap bersuara memakai TTS bawaan perangkat (`window.speechSynthesis`). Tanpa akun, tanpa unduhan, jalan di Android. Kualitasnya lebih datar, tetapi lebih baik daripada sunyi.
@@ -185,6 +193,8 @@ Batas yang sudah diuji:
 - Komentar beruntun digabung. Enam puluh komentar menghasilkan dua panggilan API, bukan enam puluh.
 
 ## Overlay
+
+Overlay adalah halaman yang ditangkap OBS atau LIVE Studio. Isinya 1080 x 1920, atau 1920 x 1080 di landscape.
 
 - Di HP portrait, kanvas 1080x1920 diskalakan memenuhi layar. Landscape memakai 1920x1080.
 - Semua ikon berupa bentuk, badge, dan tipografi tanpa emoji. Teks utama minimal 20px.
@@ -252,6 +262,8 @@ domainmu.example.com {
 ```
 
 ## Pengembangan
+
+Semua yang kamu perlukan untuk mengubah dan menguji kode.
 
 ### Script
 

@@ -291,13 +291,23 @@ const isLocalSocket = (addr) => {
   const a = String(addr || '').replace(/^::ffff:/, '');
   return a === '127.0.0.1' || a === '::1' || a === 'localhost';
 };
+// Domain tunnel dari penyedia luar (cloudflared quick tunnel, ngrok) diteruskan apa adanya
+// oleh penyedianya, jadi harus didaftarkan lewat KIT_TUNNEL_HOSTS, dipisah koma.
+const EXTRA_TUNNEL_HOSTS = new Set(
+  String(process.env.KIT_TUNNEL_HOSTS || '')
+    .split(',')
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean),
+);
 const hostOk = (h) => {
   const name = hostName(h);
   if (name === TUNNEL_HOST || localHostNames.has(name)) return true;
+  if (EXTRA_TUNNEL_HOSTS.has(name)) return true;
   return Boolean(config.allowLan) && (lanAddresses().map((a) => a.toLowerCase()).includes(name) || name.endsWith('.local'));
 };
 const isRemoteHost = (h) => {
   const name = hostName(h);
+  if (EXTRA_TUNNEL_HOSTS.has(name)) return true; // tunnel luar selalu dianggap remote: wajib token
   return name === TUNNEL_HOST || (!localHostNames.has(name) && Boolean(config.allowLan));
 };
 // Local means a loopback socket AND a local Host header: a LAN client spoofing Host: localhost is still remote.

@@ -132,33 +132,41 @@ export function createAiHost({ config = {}, getSettings = () => ({}), fetchImpl 
     const model = String(s.aiModel || config.model || 'deepseek-chat').replace(/[^A-Za-z0-9._:\/-]/g, '').slice(0, 80) || 'deepseek-chat';
     const key = String(s.aiApiKey || '').trim();
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), Number(config.timeoutMs) || 8000);
+    const ms = Number(config.timeoutMs) || 8000;
+    // Abort saja tidak cukup: kalau koneksi menggantung tanpa menghormati signal,
+    // busy tidak pernah dilepas dan host berhenti membalas selamanya. Jadi ada
+    // batas waktu di sisi kita juga, apa pun yang dilakukan fetch.
+    let watchdog;
+    const deadline = new Promise((_, reject) => {
+      watchdog = setTimeout(() => { controller.abort(); reject(new Error('waktu habis')); }, ms);
+    });
     try {
       const messages = [
         { role: 'system', content: systemPrompt() },
         ...history,
         { role: 'user', content: promptFor(ev) },
       ];
-      const res = await fetchImpl(`${baseUrl}/chat/completions`, {
+      const res = await Promise.race([fetchImpl(`${baseUrl}/chat/completions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
         body: JSON.stringify({ model, temperature: 0.8, max_tokens: 120, response_format: { type: 'json_object' }, messages }),
         signal: controller.signal,
-      });
+      }), deadline]);
       if (res && res.ok === false) throw new Error(`HTTP ${res.status || 'gagal'}`);
-      const data = await res.json();
+      const data = await Promise.race([res.json(), deadline]);
       const content = data?.choices?.[0]?.message?.content;
       const parsed = parseContent(content);
       if (!parsed) throw new Error('balasan AI bukan JSON');
       const rawText = String(parsed.teks ?? '').trim();
       // Batas 180, bukan 90 milik komentar: persona meminta 25 kata, dan 25 kata
-      // bahasa Indonesia sudah lewat 100 karakter.
-      const clean = readableChat(rawText, config.blockWords, 180);
+      // bahasa Indonesia sudah lewat 100 karakter. Model yang mengabaikan batas kata
+      // dipotong di batas kalimat, bukan dibuang seluruhnya.
+      const clean = readableChat(rawText, config.blockWords, 180, { truncate: true });
       if (!clean || containsBlocked(rawText, config.blockWords)) throw new Error('balasan AI kosong atau tidak pantas');
       const mood = MOODS.includes(parsed.mood) && parsed.mood !== 'mikir' ? parsed.mood : 'netral';
       return { text: clean, mood, source: 'ai' };
     } finally {
-      clearTimeout(timeout);
+      clearTimeout(watchdog);
     }
   }
 
@@ -184,11 +192,17 @@ export function createAiHost({ config = {}, getSettings = () => ({}), fetchImpl 
     while (history.length > maxContext * 2) history.splice(0, 2);
   }
 
-  function waitFor(ev, text) {
-    if (ev.big) return 0;
+  // Berapa lama sejak balasan terakhir sebelum host boleh bicara lagi.
+  // Dihitung dari waktu balasan terakhir, jadi jeda tetap berlaku walau tidak ada
+  // yang menunggu saat timer habis.
+  let spokenUntil = 0;
+  function noteSpoken(text, big) {
     const speechMs = Math.min(12000, baseSpeechMs + String(text || '').length * msPerChar);
-    const cooldown = Math.max(0, Number(settings().aiCooldownMs ?? cooldownDefault) || 0);
-    return speechMs + cooldown;
+    const cooldown = big ? 0 : Math.max(0, Number(settings().aiCooldownMs ?? cooldownDefault) || 0);
+    spokenUntil = now() + speechMs + cooldown;
+  }
+  function waitFor() {
+    return Math.max(0, spokenUntil - now());
   }
 
   async function run(ev) {
@@ -217,32 +231,49 @@ export function createAiHost({ config = {}, getSettings = () => ({}), fetchImpl 
       });
     } catch {}
     if (ev.test) { notify(); return; }
-    const waitMs = waitFor(ev, reply.text);
-    if ((pending && urgent) || waitMs <= 0) {
-      if (pending) {
-        const next = pending;
+    // Jeda dihitung sejak balasan terakhir, bukan sejak menitnya timer berbunyi:
+    // dulu kalau tidak ada yang menunggu saat timer habis, jedanya hilang dan
+    // komentar berikutnya dibalas tanpa jeda sama sekali.
+    noteSpoken(reply.text, ev.big);
+    schedule(
+      () => (pending?.big && urgent ? 0 : waitFor()),
+      urgent && Boolean(pending),
+    );
+  }
+
+  /** Timer tunggal untuk antrean. `decide` mengembalikan sisa tunggu dalam ms. */
+  function schedule(decide, skip) {
+    clearTimeout(timer);
+    timer = null;
+    notify();
+    if (skip) {
+      const next = pending;
+      if (next) {
         pending = null;
         urgent = false;
-        clearTimeout(timer);
-        timer = null;
-        notify();
         run(next);
         return;
       }
-      timer = null;
-      notify();
-      return;
     }
-    clearTimeout(timer);
-    timer = setTimeout(() => {
+    const pump = () => {
       timer = null;
       if (!pending) { notify(); return; }
+      const left = decide();
+      if (left > 0) {
+        timer = setTimeout(pump, left);
+        timer.unref?.();
+        notify();
+        return;
+      }
       const next = pending;
       pending = null;
       urgent = false;
       notify();
       run(next);
-    }, waitMs);
+    };
+    const left = decide();
+    if (left > 0) timer = setTimeout(pump, left);
+    else return pump();
     timer.unref?.();
     notify();
   }
@@ -269,26 +300,21 @@ export function createAiHost({ config = {}, getSettings = () => ({}), fetchImpl 
   function push(ev) {
     const item = normalize(ev);
     if (!item) return false;
-    if (busy || timer) {
-      // Urutan prioritas: gift besar > gift kecil > komentar.
-      // Komentar tidak boleh menimpa gift apa pun yang sedang menunggu.
-      const rank = (x) => (x ? (x.kind === 'gift' ? (x.big ? 3 : 2) : 1) : 0);
-      const nowRank = rank(item);
-      const pendRank = rank(pending);
-      if (nowRank >= pendRank) pending = item;
-      if (item.big) {
-        urgent = true;
-        clearTimeout(timer);
-        timer = null;
-        if (!busy) {
-          const next = pending; pending = null; urgent = false;
-          run(next);
-        }
-      }
-      notify();
+    // Jeda juga menahan event baru walau tidak ada yang sedang menunggu: dulu cek ini
+    // hanya (busy || timer), jadi begitu timer habis tanpa antrean, komentar berikutnya
+    // dibalas seketika dan aiCooldownMs tidak berefek sama sekali.
+    if (!busy && !timer && waitFor() <= 0) {
+      run(item);
       return true;
     }
-    run(item);
+    // Urutan prioritas: gift besar > gift kecil > komentar.
+    // Komentar tidak boleh menimpa gift apa pun yang sedang menunggu.
+    const rank = (x) => (x ? (x.kind === 'gift' ? (x.big ? 3 : 2) : 1) : 0);
+    if (rank(item) >= rank(pending)) pending = item;
+    if (item.big) urgent = true;
+    if (busy) { notify(); return true; }
+    // Tidak sedang sibuk: hanya menunggu sisa jeda. Pasang timer supaya antrean tetap jalan.
+    schedule(() => (pending?.big && urgent ? 0 : waitFor()), Boolean(pending?.big && urgent));
     return true;
   }
 

@@ -287,3 +287,20 @@ test('bites: the portrait background was shifted so the floor clears the comment
   const stat = fs.statSync(bg);
   assert.ok(stat.size > 50_000 && stat.size < 500_000, `latar ${Math.round(stat.size / 1024)} KB wajar`);
 });
+
+test('bites: both hosts stand inside the walkway, not on the parapet', () => {
+  // Lorong di latar (diukur dari piksel): x 120..780 dari 1080.
+  // Di luar itu pagar/tembok, jadi host tidak boleh berdiri di sana.
+  const theme = loadTheme(path.join(ROOT, 'themes'), 'bites');
+  const LORONG = [120, 780];
+  for (const h of theme.hosts) {
+    const cx = h.x * 1080;
+    assert.ok(cx > LORONG[0] && cx < LORONG[1],
+      `${h.id}: pusat x ${Math.round(cx)} harus di dalam lorong ${LORONG[0]}..${LORONG[1]}`);
+  }
+  // Kedua host tidak boleh bertumpuk.
+  const [a, b] = theme.hosts;
+  assert.ok(a.x < b.x, 'urutan kiri-ke-kanan');
+  const lebar = 316; // lebar isi pada height 0.26
+  assert.ok((a.x * 1080 + lebar / 2) < (b.x * 1080 - lebar / 2), 'host tidak bertumpuk');
+});

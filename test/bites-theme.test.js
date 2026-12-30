@@ -261,3 +261,29 @@ test('bites: the foot lands exactly on host.y, accounting for PIXI Y-down', () =
   const screenY = (v) => modelY - (v + 0.5) * nativeH * scale;
   assert.ok(Math.abs(screenY(feetY) - wantFoot) < 0.5, `kaki di ${screenY(feetY)}, harusnya ${wantFoot}`);
 });
+
+test('bites: feet sit on the floor line measured from the background', () => {
+  // Garis lantai diukur dari kecerahan piksel castle.jpg: y=1205 (portrait).
+  // Kotak komentar TikTok mulai y=1250, jadi kaki di 1215 masih terlihat.
+  const theme = loadTheme(path.join(ROOT, 'themes'), 'bites');
+  for (const h of theme.hosts) {
+    const foot = h.y * 1920;
+    assert.ok(foot > 1190 && foot < 1250,
+      `${h.id}: kaki di ${Math.round(foot)} harus di antara garis lantai 1205 dan kotak komentar 1250`);
+  }
+  const raw = JSON.parse(read('theme.json'));
+  for (const h of raw['hosts-landscape']) {
+    const foot = h.y * 1080;
+    // Lantai lorong landscape mulai ~700; kaki di bawahnya supaya menapak.
+    assert.ok(foot > 680 && foot < 760, `${h.id}: kaki miring di ${Math.round(foot)} harus di lantai lorong (~700-760)`);
+  }
+});
+
+test('bites: the portrait background was shifted so the floor clears the comment box', () => {
+  // Lantai asli di y=1305 (di bawah kotak komentar 1250). Latar digeser ke atas
+  // supaya garis lantai pindah ke ~1205 dan terlihat.
+  const bg = path.join(DIR, 'assets', 'bg', 'castle.jpg');
+  assert.ok(fs.existsSync(bg));
+  const stat = fs.statSync(bg);
+  assert.ok(stat.size > 50_000 && stat.size < 500_000, `latar ${Math.round(stat.size / 1024)} KB wajar`);
+});

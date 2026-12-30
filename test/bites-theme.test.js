@@ -152,13 +152,14 @@ test('bites: the castle background exists and both hosts stand clear of the comm
   const jpg = fs.readFileSync(bg);
   assert.equal(jpg.subarray(0, 2).toString('hex'), 'ffd8', 'latar JPEG valid');
 
-  // Kotak komentar TikTok: x 0..720, y 1250..1760. Kaki host harus di ATASNYA.
+  // Lantai aula mulai di y~1290 (lantai marmer lebar); bawah frame 1920.
+  // Kaki host harus di lantai itu, bukan di tangga atau di luar frame.
   const theme = loadTheme(path.join(ROOT, 'themes'), 'bites');
   for (const h of theme.hosts) {
     const cx = h.x * 1080;
     const foot = h.y * 1920;
-    // Kaki harus di atas kotak komentar TikTok (mulai y 1250).
-    assert.ok(foot <= 1250, `${h.id}: kaki di ${Math.round(foot)} harus di atas 1250`);
+    assert.ok(foot > 1290 && foot < 1820,
+      `${h.id}: kaki di ${Math.round(foot)} harus di lantai aula (1290..1820)`);
     // Host harus berada di dalam frame, bukan keluar tepi.
     assert.ok(cx > 100 && cx < 980, `${h.id}: pusat x ${Math.round(cx)} masuk frame`);
   }
@@ -266,20 +267,20 @@ test('bites: feet sit on the floor line measured from the background', () => {
   const theme = loadTheme(path.join(ROOT, 'themes'), 'bites');
   for (const h of theme.hosts) {
     const foot = h.y * 1920;
-    assert.ok(foot > 1150 && foot < 1250,
-      `${h.id}: kaki di ${Math.round(foot)} harus di antara garis lantai dan kotak komentar 1250`);
+    assert.ok(foot > 1290 && foot < 1820,
+      `${h.id}: kaki di ${Math.round(foot)} harus di lantai aula (1290..1820)`);
   }
   const raw = JSON.parse(read('theme.json'));
   for (const h of raw['hosts-landscape']) {
     const foot = h.y * 1080;
-    // Lantai aula miring: garis ~432 dari analisis kecerahan.
-    assert.ok(foot > 400 && foot < 560, `${h.id}: kaki miring di ${Math.round(foot)} harus di lantai aula (~432..560)`);
+    // Lantai aula miring: marmer depan mulai ~700 dari analisis kecerahan.
+    assert.ok(foot > 700 && foot <= 1080, `${h.id}: kaki miring di ${Math.round(foot)} harus di lantai depan (700..1080)`);
   }
 });
 
-test('bites: the portrait background was shifted so the floor clears the comment box', () => {
-  // Lantai asli di y=1305 (di bawah kotak komentar 1250). Latar digeser ke atas
-  // supaya garis lantai pindah ke ~1205 dan terlihat.
+test('bites: the portrait background was shifted so the front floor is reachable', () => {
+  // Latar digeser ke atas (crop 1080x1770+0+150) supaya lantai marmer depan
+  // masuk frame pada y~1290 dan kaki host bisa menapak di sana.
   const bg = path.join(DIR, 'assets', 'bg', 'hall.jpg');
   assert.ok(fs.existsSync(bg));
   const stat = fs.statSync(bg);
@@ -287,12 +288,11 @@ test('bites: the portrait background was shifted so the floor clears the comment
 });
 
 test('bites: both hosts stand on the hall floor and never overlap', () => {
-  // Latar sekarang aula singgasana (bg-341): lantai marmer selebar penuh,
-  // garis lantai di y ~1180 setelah digeser, kotak komentar TikTok mulai 1250.
+  // Latar aula singgasana (bg-341): lantai marmer selebar penuh mulai y~1290.
   const theme = loadTheme(path.join(ROOT, 'themes'), 'bites');
   for (const h of theme.hosts) {
     const foot = h.y * 1920;
-    assert.ok(foot > 1150 && foot < 1250, `${h.id}: kaki di ${Math.round(foot)} harus di lantai 1180..1250`);
+    assert.ok(foot > 1290 && foot < 1820, `${h.id}: kaki di ${Math.round(foot)} harus di lantai aula 1290..1820`);
     assert.ok(h.x * 1080 > 60 && h.x * 1080 < 1020, `${h.id}: pusat x masuk frame`);
   }
   const [a, b] = theme.hosts;

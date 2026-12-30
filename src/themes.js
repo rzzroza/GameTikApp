@@ -68,6 +68,10 @@ export function loadTheme(dirs, id) {
     ai: t.ai || {},
     hosts: t.hosts || [],
     scene: readJson(path.join(dir, 'scene.json'), {}),
+    // Tata letak alternatif per orientasi. `scene.json` = portrait (bawaan),
+    // `scene-landscape.json` = miring. Isinya boleh menimpa width/height/renderer
+    // dan punya hosts sendiri.
+    sceneLandscape: readJson(path.join(dir, 'scene-landscape.json'), null),
   };
 }
 

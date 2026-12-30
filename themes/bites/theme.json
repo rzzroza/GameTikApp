@@ -262,5 +262,23 @@
       "default": 70,
       "unit": "%"
     }
+  ],
+  "hosts-landscape": [
+    {
+      "id": "arian",
+      "label": "Arian",
+      "model": "assets/live2d/arian/Arian Chibi.model3.json",
+      "x": 0.32,
+      "y": 0.97,
+      "height": 0.5
+    },
+    {
+      "id": "lucian",
+      "label": "Lucian",
+      "model": "assets/live2d/lucian/Lucian Chibi.model3.json",
+      "x": 0.68,
+      "y": 0.97,
+      "height": 0.5
+    }
   ]
 }

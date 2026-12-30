@@ -170,3 +170,39 @@ test('bites: the castle background exists and both hosts stand clear of the comm
   const wa = a.height * 1920 * ASPECT, wb = b.height * 1920 * ASPECT;
   assert.ok((a.x * 1080 + wa / 2) < (b.x * 1080 - wb / 2) + 40, 'host tidak saling menimpa');
 });
+
+test('bites: a landscape layout exists with its own size, hosts and background', () => {
+  const theme = loadTheme(path.join(ROOT, 'themes'), 'bites');
+  assert.ok(theme.sceneLandscape, 'scene-landscape.json ada');
+  assert.equal(theme.sceneLandscape.orientation, 'landscape');
+  assert.equal(theme.sceneLandscape.width, 1920);
+  assert.equal(theme.sceneLandscape.height, 1080);
+
+  const land = fs.readFileSync(path.join(DIR, 'scene-landscape.json'), 'utf8');
+  assert.match(land, /"renderer": "live2d"/);
+
+  // Latar khusus miring, supaya tidak ada pita hitam di kiri-kanan.
+  const css = read('overlay.css');
+  assert.match(css, /data-orient="landscape"/, 'CSS membedakan orientasi');
+  assert.match(css, /castle-wide\.jpg/, 'latar miring punya berkas sendiri');
+  const wide = path.join(DIR, 'assets', 'bg', 'castle-wide.jpg');
+  assert.ok(fs.existsSync(wide), 'latar miring ada');
+  assert.equal(fs.readFileSync(wide).subarray(0, 2).toString('hex'), 'ffd8');
+});
+
+test('bites: hosts stand clear of the comment box in landscape too', () => {
+  const raw = JSON.parse(read('theme.json'));
+  const hosts = raw['hosts-landscape'];
+  assert.ok(Array.isArray(hosts) && hosts.length === 2, 'dua host untuk miring');
+  const W = 1920, H = 1080;
+  const ASPECT = 978 / 998;
+  for (const h of hosts) {
+    const hPx = h.height * H;
+    const wPx = hPx * ASPECT;
+    const cx = h.x * W;
+    const foot = h.y * H;
+    // Kotak komentar TikTok miring: perkiraan konservatif y 780..1000
+    assert.ok(foot > 1000 || foot < 780, `${h.id}: kaki di ${Math.round(foot)} tidak di dalam kotak komentar`);
+    assert.ok(cx - wPx / 2 > 20 && cx + wPx / 2 < W - 20, `${h.id}: badan masuk frame miring`);
+  }
+});

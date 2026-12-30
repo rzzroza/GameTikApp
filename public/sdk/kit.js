@@ -212,8 +212,12 @@
         if (K.live2d) K.scene = K.live2d;
         else console.error('[Kit] scene.json "renderer": "live2d" perlu memuat /sdk/live2d.js di index.html');
       }
+      // Ukuran kanvas mengikuti tema (portrait 1080x1920 atau miring 1920x1080).
+      if (theme.width) K.W = theme.width;
+      if (theme.height) K.H = theme.height;
       const stage = document.getElementById('stage') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'stage' }));
       stage.style.overflow = 'hidden';
+      stage.dataset.orient = K.W > K.H ? 'landscape' : 'portrait';
       // Live2D memakai <canvas id="scene"> dari index.html; scene 2D dan 3D dibuatkan kit.
       let canvas = renderer === 'live2d' ? document.getElementById('scene') : null;
       if (!canvas) {
@@ -228,6 +232,8 @@
       if (new URLSearchParams(location.search).has('safe')) showSafeZones(stage);
       if (theme.scene?.bpm) K.fx.beat.bpm = theme.scene.bpm;
       loop();
+      // Layar berputar -> muat ulang dengan tata letak yang sesuai (?orient=landscape).
+      try { Live.startOrientationWatch?.(); } catch {}
       K.events.emit('start', theme);
     }
     K.audio.configure(settings, theme.sounds);

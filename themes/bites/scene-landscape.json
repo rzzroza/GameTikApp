@@ -1,0 +1,7 @@
+{
+  "renderer": "live2d",
+  "background": "#2a1d2a",
+  "orientation": "landscape",
+  "width": 1920,
+  "height": 1080
+}

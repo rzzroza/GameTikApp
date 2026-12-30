@@ -20,6 +20,14 @@ html, body { margin: 0; height: 100%; width: 100%; overflow: hidden; background:
     url('assets/bg/castle.jpg') center / cover no-repeat,
     #1d141d;
 }
+/* Mode miring: latar portrait 1080x1920 dipakai penuh lebar. `cover` akan memotong
+   menara, jadi pakai `contain` di tengah dengan warna dasar yang sama di kiri-kanan. */
+#stage[data-orient="landscape"] {
+  background:
+    linear-gradient(180deg, rgba(20, 12, 24, .28) 0%, rgba(20, 12, 24, 0) 32%, rgba(14, 9, 18, .55) 100%),
+    url('assets/bg/castle-wide.jpg') center / cover no-repeat,
+    #1d141d;
+}
 /* Garis lengkung seperti panggung, memberi kedalaman tanpa gambar tambahan. */
 #stage::before {
   content: ''; position: absolute; inset: 0; pointer-events: none;
@@ -95,4 +103,27 @@ html, body { margin: 0; height: 100%; width: 100%; overflow: hidden; background:
 @media (prefers-reduced-motion: reduce) {
   .bubble, .thinking { animation: none !important; }
   .start-btn { transition: none !important; }
+}
+
+/* ============ Tata letak layar miring (1920 x 1080) ============
+   Kotak komentar TikTok di mode miring ada di bawah, jadi host berdiri lebih tinggi
+   dan gelembung balasan ditaruh di kiri dan kanan atas. */
+#stage[data-orient="landscape"] .bubble {
+  width: 760px; max-height: 300px; font-size: 34px;
+}
+#stage[data-orient="landscape"] .bubble-a { left: 90px; top: 120px; }
+#stage[data-orient="landscape"] .bubble-b { right: 90px; top: 120px; }
+#stage[data-orient="landscape"] .bubble-a::after { left: 160px; }
+#stage[data-orient="landscape"] .bubble-b::after { right: 160px; }
+
+#stage[data-orient="landscape"] .comment {
+  left: 90px; bottom: 300px; max-width: 620px; font-size: 28px;
+}
+
+#stage[data-orient="landscape"] .thinking {
+  top: 700px; font-size: 28px;
+}
+
+#stage[data-orient="landscape"] .start-btn {
+  bottom: 40px; min-height: 88px; padding: 18px 44px; font-size: 36px;
 }

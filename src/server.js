@@ -637,16 +637,32 @@ function pushState() {
   stateTimer = setTimeout(() => { stateTimer = null; broadcast(stateMsg()); }, 250);
 }
 
-const publicTheme = () => ({
-  id: theme.id, name: theme.name, width: theme.width, height: theme.height, actions: theme.actions, titles: theme.titles,
-  text: theme.text || {}, settings: theme.settings, characters: theme.characters, animations: theme.animations, npcs: theme.npcs,
-  hud: theme.hud, colors: theme.colors, sounds: theme.sounds, bigGift: theme.bigGift, reactions: theme.reactions, scene: theme.scene, goals: theme.goals, hosts: theme.hosts || [],
-});
+// Tata letak per orientasi. Overlay mengirim ?orient=landscape saat layarnya melebar;
+// server memakai scene-landscape.json bila tema menyediakannya. Tanpa itu, portrait.
+function themeForOrientation(orient) {
+  const land = orient === 'landscape' && theme.sceneLandscape;
+  if (!land) return { scene: theme.scene, width: theme.width, height: theme.height, hosts: theme.hosts || [] };
+  return {
+    scene: { ...theme.scene, ...land },
+    width: Number(land.width) || theme.height,
+    height: Number(land.height) || theme.width,
+    hosts: land.hosts || theme['hosts-landscape'] || theme.hosts || [],
+  };
+}
+const publicTheme = (orient) => {
+  const v = themeForOrientation(orient);
+  return {
+    id: theme.id, name: theme.name, width: v.width, height: v.height, actions: theme.actions, titles: theme.titles,
+    text: theme.text || {}, settings: theme.settings, characters: theme.characters, animations: theme.animations, npcs: theme.npcs,
+    hud: theme.hud, colors: theme.colors, sounds: theme.sounds, bigGift: theme.bigGift, reactions: theme.reactions,
+    scene: v.scene, goals: theme.goals, hosts: v.hosts,
+  };
+};
 // The overlay needs the rules to build its "what each gift does" table; includes names and images of gifts seen so far
 const guideData = () => ({ rules, gifts: catalog.list().map((g) => ({ id: g.id, name: g.name, coins: g.coins, image: g.image })) });
 
 function init(ws) {
-  const base = { type: 'init', theme: publicTheme(), state: stateMsg(), settings: publicSettings(), };
+  const base = { type: 'init', theme: publicTheme(ws.orient), state: stateMsg(), settings: publicSettings(), };
   if (ws.role === 'control') send(ws, { ...base, ai: aiHost?.status() || null, rules, gifts: catalog.list(), presetGifts: demo.gifts.map((g) => ({ id: g.id, name: g.name, coins: g.unitCoins, image: '' })), themes: listThemes(THEME_DIRS).filter((t) => !t.template).map(({ dir, ...t }) => t), config: { provider: config.provider || 'auto', tiktokUsername: config.tiktokUsername || '', tikfinityUrl: config.tikfinityUrl } });
   else send(ws, { ...base, players: session.active(config.snapshotPlayers || 300), guide: guideData() });
 }
@@ -727,6 +743,8 @@ wss.on('connection', (ws, req) => {
   ws.role = null;
   ws.alive = true;
   ws.remote = isRemoteReq(req);
+  // ?orient=landscape dipakai overlay di layar melebar
+  try { ws.orient = new URL(req?.url || '/', 'http://x').searchParams.get('orient') || ''; } catch { ws.orient = ''; }
   ws.tokenOk = tokenAccepted(req, new URL(req?.url || '/', 'http://x'));
   ws.budget = { at: Date.now(), n: 0 };
   ws.on('pong', () => { ws.alive = true; });

@@ -135,14 +135,11 @@ test('bites: Pixi is created without resolution scaling that kills weak GPUs', (
   assert.match(opts, /antialias:\s*false/, 'antialias mematikan konteks pada renderer software');
 });
 
-test('bites: a lost WebGL context falls back to a still image', () => {
+test('bites: a lost WebGL context shows a clear explanation instead of a blank screen', () => {
   const js = fs.readFileSync(path.join(ROOT, 'public', 'sdk', 'live2d.js'), 'utf8');
   assert.match(js, /function watchContext/, 'konteks dipantau');
   assert.match(js, /isContextLost\(\)/, 'kehilangan konteks terdeteksi');
-  assert.match(js, /function fallbackFor/, 'ada pengganti gambar diam');
-  const theme = loadTheme(path.join(ROOT, 'themes'), 'bites');
-  for (const h of theme.hosts) {
-    assert.ok(h.fallback, `${h.id} punya gambar cadangan`);
-    assert.ok(fs.existsSync(path.join(DIR, h.fallback)), `${h.fallback} ada`);
-  }
+  assert.match(js, /function fallbackFor/, 'ada jalur cadangan');
+  assert.match(js, /WebGL tidak tersedia di perangkat ini/, 'keterangan menyebut WebGL');
+  assert.match(js, /balasan AI, suara, dan komentar masih tampil/, 'keterangan menjelaskan bagian yang tetap jalan');
 });

@@ -96,24 +96,23 @@
 
   function cfgFromHosts() { return hosts.map((h) => h.host); }
 
-  // Tampilkan gambar diam model + keterangan, supaya host tidak hilang begitu saja.
+  // Bila WebGL tidak bisa dipakai, host tidak bisa digambar. Daripada menampilkan
+  // gambar setengah jadi, tampilkan satu keterangan jelas supaya operator tahu
+  // apa yang terjadi dan tidak mengira tema rusak.
   function fallbackFor(cfg, reason) {
     if (fallbackEl || !cfg.length) return;
-    console.warn(`[Kit.live2d] ${reason}: memakai gambar diam`);
+    console.warn(`[Kit.live2d] ${reason}: host tidak bisa digambar`);
     fallbackEl = document.createElement('div');
     fallbackEl.className = 'live2d-fallback';
-    fallbackEl.style.cssText = 'position:absolute;inset:0;z-index:2;pointer-events:none';
-    for (const host of cfg) {
-      const img = new Image();
-      // tekstur atlas tidak bisa dipakai langsung; pakai thumbnail model bila ada
-      img.src = host.fallback || host.model.replace(/\.model3\.json$/, '.png');
-      img.alt = '';
-      img.dataset.host = host.id;
-      img.style.cssText = `position:absolute;left:${(host.x ?? 0.5) * 100}%;bottom:0;`
-        + `transform:translateX(-50%);height:${(host.height ?? 0.62) * 100}%;object-fit:contain;opacity:.85`;
-      img.onerror = () => { img.remove(); };
-      fallbackEl.append(img);
-    }
+    fallbackEl.style.cssText = 'position:absolute;inset:0;z-index:2;pointer-events:none;display:flex;'
+      + 'align-items:center;justify-content:center;padding:0 80px';
+    const box = document.createElement('div');
+    box.style.cssText = 'max-width:820px;padding:28px 32px;border-radius:22px;background:rgba(58,36,56,.94);'
+      + 'border:5px solid #e05b8a;color:#fbeff4;font:700 30px/1.35 system-ui,sans-serif;text-align:center';
+    box.textContent = 'Host tidak bisa digambar karena WebGL tidak tersedia di perangkat ini. '
+      + 'Coba buka di Chrome, nyalakan akselerasi perangkat keras, atau pakai perangkat lain. '
+      + 'Tema tetap berjalan: balasan AI, suara, dan komentar masih tampil.';
+    fallbackEl.append(box);
     stageEl?.append(fallbackEl);
   }
 

@@ -10,8 +10,7 @@
       "model": "assets/live2d/arian/Arian Chibi.model3.json",
       "x": 0.28,
       "y": 0.94,
-      "height": 0.52,
-      "fallback": "assets/live2d/arian/fallback.jpg"
+      "height": 0.52
     },
     {
       "id": "lucian",
@@ -19,8 +18,7 @@
       "model": "assets/live2d/lucian/Lucian Chibi.model3.json",
       "x": 0.72,
       "y": 0.94,
-      "height": 0.52,
-      "fallback": "assets/live2d/lucian/fallback.jpg"
+      "height": 0.52
     }
   ],
   "ai": {

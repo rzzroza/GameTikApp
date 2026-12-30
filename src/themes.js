@@ -67,6 +67,8 @@ export function loadTheme(dirs, id) {
     reactions: t.reactions || {},
     ai: t.ai || {},
     hosts: t.hosts || [],
+    // Tata letak host untuk layar miring; dibaca server sebagai hosts-landscape.
+    'hosts-landscape': t['hosts-landscape'] || null,
     scene: readJson(path.join(dir, 'scene.json'), {}),
     // Tata letak alternatif per orientasi. `scene.json` = portrait (bawaan),
     // `scene-landscape.json` = miring. Isinya boleh menimpa width/height/renderer

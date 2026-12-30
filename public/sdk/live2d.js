@@ -67,6 +67,8 @@
           model,
           core: model.internalModel.coreModel,
           host,
+          // Nilai asli dari theme.json, dipakai sebagai dasar pengali di panel.
+          base: { height: host.height, x: host.x, y: host.y },
           blinkAt: performance.now() + Math.random() * 3000,
           talkUntil: 0,
           mood: 'netral',
@@ -120,20 +122,47 @@
     stageEl?.append(fallbackEl);
   }
 
-  // Tempatkan model: x/y adalah rasio frame, scale relatif terhadap lebar model.
+  // Tempatkan model. `height` adalah tinggi tampil sebagai rasio tinggi kanvas.
+  // Ukuran asli diambil dari internalModel (lebar/tinggi kanvas Live2D), bukan
+  // getBounds(): nilainya bisa 0 sebelum frame pertama dirender.
   function place(model, host) {
-    const targetH = (host.height ?? 0.62) * H();
-    const b = model.getBounds();
-    const s = targetH / Math.max(1, b.height);
+    const im = model.internalModel;
+    const nativeH = Math.max(1, im?.height || model.height || 1);
+    const s = ((host.height ?? 0.62) * H()) / nativeH;
     model.scale.set(s);
+    // Titik jangkar di tengah-bawah supaya x/y menunjuk ke kaki karakter.
     model.anchor?.set?.(0.5, 1);
     model.x = (host.x ?? 0.5) * W();
-    model.y = (host.y ?? 1) * H();
+    model.y = (host.y ?? 0.94) * H();
+  }
+
+  // Ukuran dan posisi host bisa diubah dari panel Setelan tanpa mengedit theme.json.
+  // Nilainya PENGALI terhadap nilai tema, jadi tetap masuk akal saat layar berputar:
+  //   hostSize 100% = ukuran asli tema, 150% = 1,5x lebih besar
+  //   hostX / hostY = geser dalam persen lebar / tinggi kanvas
+  function multiplier(key, fallbackPct) {
+    const v = Number(settings[key]);
+    return Number.isFinite(v) && v > 0 ? v / 100 : fallbackPct / 100;
+  }
+  function shift(key) {
+    const v = Number(settings[key]);
+    return Number.isFinite(v) ? v / 100 : 0;
   }
 
   function applySettings() {
+    const sizeMul = multiplier('hostSize', 100);
+    const dx = shift('hostX');
+    const dy = shift('hostY');
     for (const h of hosts) {
       h.model.visible = settings[`host${h.id[0].toUpperCase()}${h.id.slice(1)}Visible`] !== false;
+      const base = h.base || { height: 0.62, x: 0.5, y: 0.94 };
+      h.host = {
+        ...h.host,
+        height: (base.height ?? 0.62) * sizeMul,
+        x: (base.x ?? 0.5) + dx,
+        y: (base.y ?? 0.94) + dy,
+      };
+      place(h.model, h.host);
     }
   }
 

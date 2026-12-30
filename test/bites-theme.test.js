@@ -206,3 +206,23 @@ test('bites: hosts stand clear of the comment box in landscape too', () => {
     assert.ok(cx - wPx / 2 > 20 && cx + wPx / 2 < W - 20, `${h.id}: badan masuk frame miring`);
   }
 });
+
+test('bites: host size and position can be changed from the settings panel', () => {
+  const js = fs.readFileSync(path.join(ROOT, 'public', 'sdk', 'live2d.js'), 'utf8');
+  // Nilai panel adalah PENGALI, bukan piksel, supaya tetap masuk akal saat layar berputar.
+  assert.match(js, /function multiplier\(key/, 'ada pengali ukuran');
+  assert.match(js, /function shift\(key/, 'ada geser posisi');
+  assert.match(js, /base: \{ height: host\.height, x: host\.x, y: host\.y \}/, 'nilai asli tema disimpan sebagai dasar');
+  assert.match(js, /sizeMul/, 'ukuran memakai pengali');
+  // place() harus memakai ukuran internal model, bukan getBounds yang bisa 0.
+  assert.match(js, /im\?\.height \|\| model\.height/, 'ukuran asli dari internalModel');
+  assert.doesNotMatch(js, /const b = model\.getBounds\(\);[\s\S]{0,80}targetH/, 'tidak memakai getBounds untuk skala');
+
+  const theme = loadTheme(path.join(ROOT, 'themes'), 'bites');
+  const byId = new Map(theme.settings.map((s) => [s.id, s]));
+  for (const id of ['hostSize', 'hostX', 'hostY']) {
+    assert.ok(byId.has(id), `setelan ${id} ada`);
+    assert.equal(byId.get(id).type, 'range');
+  }
+  assert.equal(settingValues(theme, {}).hostSize, 100, 'bawaan 100 persen');
+});

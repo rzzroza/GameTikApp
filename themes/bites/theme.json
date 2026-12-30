@@ -261,6 +261,36 @@
       "step": 5,
       "default": 70,
       "unit": "%"
+    },
+    {
+      "id": "hostSize",
+      "label": "Ukuran host",
+      "type": "range",
+      "min": 50,
+      "max": 250,
+      "step": 5,
+      "default": 100,
+      "unit": "%"
+    },
+    {
+      "id": "hostX",
+      "label": "Geser host kiri-kanan",
+      "type": "range",
+      "min": -50,
+      "max": 50,
+      "step": 5,
+      "default": 0,
+      "unit": "%"
+    },
+    {
+      "id": "hostY",
+      "label": "Geser host naik-turun",
+      "type": "range",
+      "min": -40,
+      "max": 40,
+      "step": 5,
+      "default": 0,
+      "unit": "%"
     }
   ],
   "hosts-landscape": [

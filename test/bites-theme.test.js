@@ -143,3 +143,30 @@ test('bites: a lost WebGL context shows a clear explanation instead of a blank s
   assert.match(js, /WebGL tidak tersedia di perangkat ini/, 'keterangan menyebut WebGL');
   assert.match(js, /balasan AI, suara, dan komentar masih tampil/, 'keterangan menjelaskan bagian yang tetap jalan');
 });
+
+test('bites: the castle background exists and both hosts stand clear of the comment box', () => {
+  const css = read('overlay.css');
+  assert.match(css, /assets\/bg\/castle\.jpg/, 'latar kastel dipakai');
+  const bg = path.join(DIR, 'assets', 'bg', 'castle.jpg');
+  assert.ok(fs.existsSync(bg), 'berkas latar ada');
+  const jpg = fs.readFileSync(bg);
+  assert.equal(jpg.subarray(0, 2).toString('hex'), 'ffd8', 'latar JPEG valid');
+
+  // Kotak komentar TikTok: x 0..720, y 1250..1760. Kaki host harus di ATASNYA.
+  const theme = loadTheme(path.join(ROOT, 'themes'), 'bites');
+  const ASPECT = 978 / 998; // rasio model BITES pada scale 1
+  for (const h of theme.hosts) {
+    const hPx = h.height * 1920;
+    const wPx = hPx * ASPECT;
+    const cx = h.x * 1080;
+    const foot = h.y * 1920;
+    const head = foot - hPx;
+    assert.ok(foot <= 1250, `${h.id}: kaki di ${Math.round(foot)} harus di atas kotak komentar (1250)`);
+    assert.ok(cx - wPx / 2 > 20 && cx + wPx / 2 < 1060, `${h.id}: badan masuk frame`);
+    assert.ok(head > 200, `${h.id}: kepala di ${Math.round(head)} tidak tertutup zona atas`);
+  }
+  // Kedua host tidak bertumpuk
+  const [a, b] = theme.hosts;
+  const wa = a.height * 1920 * ASPECT, wb = b.height * 1920 * ASPECT;
+  assert.ok((a.x * 1080 + wa / 2) < (b.x * 1080 - wb / 2) + 40, 'host tidak saling menimpa');
+});

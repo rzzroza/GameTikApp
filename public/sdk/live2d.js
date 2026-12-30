@@ -102,6 +102,10 @@
   function fallbackFor(cfg, reason) {
     if (fallbackEl || !cfg.length) return;
     console.warn(`[Kit.live2d] ${reason}: host tidak bisa digambar`);
+    // Kanvas yang kehilangan konteks menjadi putih dan menutupi latar tema.
+    // Sembunyikan supaya latar dan keterangan terlihat.
+    const cv = app?.view || document.getElementById('scene');
+    if (cv) cv.style.visibility = 'hidden';
     fallbackEl = document.createElement('div');
     fallbackEl.className = 'live2d-fallback';
     fallbackEl.style.cssText = 'position:absolute;inset:0;z-index:2;pointer-events:none;display:flex;'

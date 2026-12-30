@@ -8,17 +8,17 @@
       "id": "arian",
       "label": "Arian",
       "model": "assets/live2d/arian/Arian Chibi.model3.json",
-      "x": 0.28,
-      "y": 0.94,
-      "height": 0.52
+      "x": 0.26,
+      "y": 0.64,
+      "height": 0.26
     },
     {
       "id": "lucian",
       "label": "Lucian",
       "model": "assets/live2d/lucian/Lucian Chibi.model3.json",
-      "x": 0.72,
-      "y": 0.94,
-      "height": 0.52
+      "x": 0.74,
+      "y": 0.64,
+      "height": 0.26
     }
   ],
   "ai": {

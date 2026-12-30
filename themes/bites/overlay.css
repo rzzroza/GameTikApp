@@ -13,10 +13,12 @@ html, body { margin: 0; height: 100%; width: 100%; overflow: hidden; background:
    Latar ini juga yang terlihat di belakang kanvas Live2D yang transparan. */
 #stage {
   position: absolute; left: 0; top: 0; overflow: hidden; user-select: none;
+  /* Latar kastel malam. Gradasi di atasnya meredupkan tepi supaya teks tetap terbaca. */
   background:
-    radial-gradient(ellipse at 50% 18%, rgba(224, 91, 138, .22), transparent 55%),
-    radial-gradient(ellipse at 50% 88%, rgba(107, 192, 232, .16), transparent 60%),
-    linear-gradient(180deg, #3d2a3d 0%, #2a1d2a 45%, #1d141d 100%);
+    radial-gradient(ellipse at 50% 8%, rgba(24, 14, 26, .55), transparent 42%),
+    linear-gradient(180deg, rgba(20, 12, 24, .28) 0%, rgba(20, 12, 24, 0) 30%, rgba(20, 12, 24, 0) 62%, rgba(14, 9, 18, .62) 100%),
+    url('assets/bg/castle.jpg') center / cover no-repeat,
+    #1d141d;
 }
 /* Garis lengkung seperti panggung, memberi kedalaman tanpa gambar tambahan. */
 #stage::before {
@@ -38,8 +40,8 @@ html, body { margin: 0; height: 100%; width: 100%; overflow: hidden; background:
   overflow-wrap: anywhere; animation: bubbleIn .22s ease-out both;
   pointer-events: none;
 }
-.bubble-a { left: 100px; top: 300px; border-color: var(--accent-2); box-shadow: 9px 9px 0 rgba(107, 192, 232, .45); }
-.bubble-b { right: 100px; top: 760px; border-color: var(--accent); box-shadow: 9px 9px 0 rgba(224, 91, 138, .45); }
+.bubble-a { left: 100px; top: 250px; border-color: var(--accent-2); box-shadow: 9px 9px 0 rgba(107, 192, 232, .45); }
+.bubble-b { right: 100px; top: 250px; border-color: var(--accent); box-shadow: 9px 9px 0 rgba(224, 91, 138, .45); }
 .bubble::after {
   content: ''; position: absolute; bottom: -18px; width: 28px; height: 28px;
   background: var(--paper); border-right: 5px solid; border-bottom: 5px solid;
@@ -51,7 +53,7 @@ html, body { margin: 0; height: 100%; width: 100%; overflow: hidden; background:
 
 /* Komentar penonton: di atas kotak komentar TikTok (mulai y 1250). */
 .comment {
-  position: absolute; z-index: 5; left: 100px; bottom: 700px; max-width: 620px;
+  position: absolute; z-index: 5; left: 100px; bottom: 730px; max-width: 560px;
   padding: 18px 24px; background: rgba(58, 36, 56, .93); color: #fbeff4;
   border: 4px solid var(--accent); border-radius: 20px;
   font-size: 30px; line-height: 1.3; font-weight: 700;
@@ -60,7 +62,7 @@ html, body { margin: 0; height: 100%; width: 100%; overflow: hidden; background:
 }
 
 .thinking {
-  position: absolute; z-index: 7; left: 50%; top: 1180px; transform: translateX(-50%);
+  position: absolute; z-index: 7; left: 50%; top: 1280px; transform: translateX(-50%);
   padding: 18px 30px; background: var(--ink); color: var(--paper);
   border: 4px solid var(--accent-2); border-radius: 999px;
   font-size: 30px; font-weight: 700; white-space: nowrap;

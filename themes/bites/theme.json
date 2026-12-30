@@ -300,22 +300,6 @@
       "unit": "%"
     },
     {
-      "id": "voiceFx",
-      "label": "Efek suara lembut",
-      "type": "toggle",
-      "default": true
-    },
-    {
-      "id": "voiceSoftness",
-      "label": "Tingkat kelembutan suara",
-      "type": "range",
-      "min": 0,
-      "max": 100,
-      "step": 5,
-      "default": 70,
-      "unit": "%"
-    },
-    {
       "id": "hostSize",
       "label": "Ukuran host",
       "type": "range",

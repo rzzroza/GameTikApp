@@ -13,9 +13,8 @@ Open Stream: an autopilot TikTok LIVE app with two ready-made games. A Node serv
 | `src/core/` | Event pipeline: normalize -> streaks (combos) -> rules -> engine -> session; `ai-host.js`, `progression.js`, `telemetry.js`, `voice.js`, `tts.js`, `draws.js` |
 | `src/providers/` | Sources: TikFinity, direct connection, demo, manager (reconnect) |
 | `public/app.html`, `public/pwa/app.js` | App shell at `/home`, `/games`, `/panel`, `/live`, `/server`, `/settings`, `/help`, `/privacy`; `/` redirects to `/home` |
-| `public/sdk/` | Overlay SDK: `kit.js` (runs JSON actions), `scene.js` (2D crowd, camera), `scene3d.js` (same API in Three.js, `"renderer": "3d"`), `stage3d.js` (3D moving lights, lasers, video screens, `fx3d` effects), `fx.js`, `audio.js`, `voice-fx.js` (TTS filter chain), `host-life.js` (blinking/lip-sync host face), `hud.js`, `assets.js`, `geometry.js`, `live-sdk.js` |
+| `public/sdk/` | Overlay SDK: `kit.js` (runs JSON actions), `scene.js` (2D crowd, camera), `scene3d.js` (same API in Three.js, `"renderer": "3d"`), `stage3d.js` (3D moving lights, lasers, video screens, `fx3d` effects), `fx.js`, `audio.js`, `hud.js`, `assets.js`, `geometry.js`, `live-sdk.js` |
 | `public/sdk/live2d.js` | Live2D renderer: dua host Cubism, kedip, mulut, ekspresi (`"renderer": "live2d"`) |
-| `public/sdk/live-board.js`, `public/sdk/host-stats.js` | Tempel Live board in the overlay and host stats panel |
 | `public/pwa/` | Manifest, service worker, `app.css`, install button, `app-update.js` (ABI-aware Android APK updater) |
 | `themes/template/`, `themes/template-3d/` | Blank 2D / 3D templates to copy for a new theme (`"template": true`, hidden from the Game page) |
 | `themes/bites/` | Tema Live2D dua host (Arian dan Lucian): overlay 1080x1920, model moc3, AI host |

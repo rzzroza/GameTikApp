@@ -122,7 +122,6 @@
   if (btn) {
     btn.addEventListener('click', async () => {
       try { Kit.audio?.init(); Kit.audio?.music(true); } catch {}
-      try { VoiceFX?.unlock?.(); } catch {}
       try {
         if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
           await document.documentElement.requestFullscreen({ navigationUI: 'hide' });

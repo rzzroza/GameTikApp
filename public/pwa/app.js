@@ -312,7 +312,7 @@
     let send = null;
     let definitions = [];
     let values = {};
-    const rangeUnit = (def) => def.unit || (['voiceVolume', 'voiceSoftness', 'musicVolume', 'sfxVolume', 'liveBoardOpacity'].includes(def.id) ? '%' : ['hostCommentEvery', 'liveBoardInterval'].includes(def.id) ? ' detik' : '');
+    const rangeUnit = (def) => def.unit || (['voiceVolume', 'musicVolume', 'sfxVolume'].includes(def.id) ? '%' : ['hostCommentEvery'].includes(def.id) ? ' detik' : '');
     const renderOutputs = () => {
       for (const def of definitions) {
         if (def.type !== 'range') continue;
@@ -324,12 +324,6 @@
       const id = def.id;
       if (id.startsWith('ai')) return 'Otak AI';
       if (/^(voice|gameHostVoice|commentHostVoice|hostComment|hostAntiCollision|gameVoice)/.test(id)) return 'Suara host';
-      if (id === 'liveBoardEnabled') return 'Tempel Live';
-      if (id.startsWith('liveBoard')) {
-        return /^liveBoard(Like|Gift|Comment|Follow|Share|Active|Totals|Recent|Goal)$/.test(id)
-          ? 'Kategori Tempel Live'
-          : 'Tampilan Tempel Live';
-      }
       return 'Tampilan dan overlay';
     };
     let savedTimer = null;

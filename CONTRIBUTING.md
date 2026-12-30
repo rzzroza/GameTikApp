@@ -14,7 +14,7 @@ pnpm test       # semua tes
 Satu tes saja:
 
 ```bash
-node --test test/niszaaa-theme.test.js
+node --test test/bites-theme.test.js
 ```
 
 ## Sebelum membuka Pull Request
@@ -32,7 +32,7 @@ Ikuti langkah di `AGENTS.md` bagian "Making a theme". Ringkasnya:
 
 1. Salin `themes/template` (2D) atau `themes/template-3d` (3D).
 2. Beri nama kebab-case bahasa Inggris.
-3. Isi `theme.json`, `index.html`, `overlay.css`, `overlay.js`, `host.html`, `CREDITS.md`.
+3. Isi `theme.json`, `index.html`, `theme.js`, dan `CREDITS.md`.
 4. Tambahkan tes di `test/<id>-theme.test.js` yang memeriksa aset wajib dan aturan overlay.
 5. Pastikan tema tidak mengubah `src/` atau `public/sdk/`.
 
@@ -49,6 +49,6 @@ Perubahan `src/` atau `public/sdk/` memengaruhi semua tema. Sertakan tes dan jel
 
 ## Commit
 
-Format pesan: `<area>: <ringkasan>` misalnya `themes/niszaaa: lengkapi bagian atas kepala`.
+Format pesan: `<area>: <ringkasan>` misalnya `themes/bites: rapikan posisi kaki host`.
 
 Area yang dipakai: `themes/<id>`, `src`, `public`, `mobile`, `tools`, `test`, `docs`, `ci`.

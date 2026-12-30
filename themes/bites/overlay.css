@@ -17,7 +17,7 @@ html, body { margin: 0; height: 100%; width: 100%; overflow: hidden; background:
   background:
     radial-gradient(ellipse at 50% 8%, rgba(24, 14, 26, .55), transparent 42%),
     linear-gradient(180deg, rgba(20, 12, 24, .28) 0%, rgba(20, 12, 24, 0) 30%, rgba(20, 12, 24, 0) 62%, rgba(14, 9, 18, .62) 100%),
-    url('assets/bg/castle.jpg') center / cover no-repeat,
+    url('assets/bg/hall.jpg') center / cover no-repeat,
     #1d141d;
 }
 /* Mode miring: latar portrait 1080x1920 dipakai penuh lebar. `cover` akan memotong
@@ -25,7 +25,7 @@ html, body { margin: 0; height: 100%; width: 100%; overflow: hidden; background:
 #stage[data-orient="landscape"] {
   background:
     linear-gradient(180deg, rgba(20, 12, 24, .28) 0%, rgba(20, 12, 24, 0) 32%, rgba(14, 9, 18, .55) 100%),
-    url('assets/bg/castle-wide.jpg') center / cover no-repeat,
+    url('assets/bg/hall-wide.jpg') center / cover no-repeat,
     #1d141d;
 }
 /* Garis lengkung seperti panggung, memberi kedalaman tanpa gambar tambahan. */

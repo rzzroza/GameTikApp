@@ -146,8 +146,8 @@ test('bites: a lost WebGL context shows a clear explanation instead of a blank s
 
 test('bites: the castle background exists and both hosts stand clear of the comment box', () => {
   const css = read('overlay.css');
-  assert.match(css, /assets\/bg\/castle\.jpg/, 'latar kastel dipakai');
-  const bg = path.join(DIR, 'assets', 'bg', 'castle.jpg');
+  assert.match(css, /assets\/bg\/hall\.jpg/, 'latar aula dipakai');
+  const bg = path.join(DIR, 'assets', 'bg', 'hall.jpg');
   assert.ok(fs.existsSync(bg), 'berkas latar ada');
   const jpg = fs.readFileSync(bg);
   assert.equal(jpg.subarray(0, 2).toString('hex'), 'ffd8', 'latar JPEG valid');
@@ -181,8 +181,8 @@ test('bites: a landscape layout exists with its own size, hosts and background',
   // Latar khusus miring, supaya tidak ada pita hitam di kiri-kanan.
   const css = read('overlay.css');
   assert.match(css, /data-orient="landscape"/, 'CSS membedakan orientasi');
-  assert.match(css, /castle-wide\.jpg/, 'latar miring punya berkas sendiri');
-  const wide = path.join(DIR, 'assets', 'bg', 'castle-wide.jpg');
+  assert.match(css, /hall-wide\.jpg/, 'latar miring punya berkas sendiri');
+  const wide = path.join(DIR, 'assets', 'bg', 'hall-wide.jpg');
   assert.ok(fs.existsSync(wide), 'latar miring ada');
   assert.equal(fs.readFileSync(wide).subarray(0, 2).toString('hex'), 'ffd8');
 });
@@ -263,44 +263,40 @@ test('bites: the foot lands exactly on host.y, accounting for PIXI Y-down', () =
 });
 
 test('bites: feet sit on the floor line measured from the background', () => {
-  // Garis lantai diukur dari kecerahan piksel castle.jpg: y=1205 (portrait).
-  // Kotak komentar TikTok mulai y=1250, jadi kaki di 1215 masih terlihat.
   const theme = loadTheme(path.join(ROOT, 'themes'), 'bites');
   for (const h of theme.hosts) {
     const foot = h.y * 1920;
-    assert.ok(foot > 1190 && foot < 1250,
-      `${h.id}: kaki di ${Math.round(foot)} harus di antara garis lantai 1205 dan kotak komentar 1250`);
+    assert.ok(foot > 1150 && foot < 1250,
+      `${h.id}: kaki di ${Math.round(foot)} harus di antara garis lantai dan kotak komentar 1250`);
   }
   const raw = JSON.parse(read('theme.json'));
   for (const h of raw['hosts-landscape']) {
     const foot = h.y * 1080;
-    // Lantai lorong landscape mulai ~700; kaki di bawahnya supaya menapak.
-    assert.ok(foot > 680 && foot < 760, `${h.id}: kaki miring di ${Math.round(foot)} harus di lantai lorong (~700-760)`);
+    // Lantai aula miring: garis ~432 dari analisis kecerahan.
+    assert.ok(foot > 400 && foot < 560, `${h.id}: kaki miring di ${Math.round(foot)} harus di lantai aula (~432..560)`);
   }
 });
 
 test('bites: the portrait background was shifted so the floor clears the comment box', () => {
   // Lantai asli di y=1305 (di bawah kotak komentar 1250). Latar digeser ke atas
   // supaya garis lantai pindah ke ~1205 dan terlihat.
-  const bg = path.join(DIR, 'assets', 'bg', 'castle.jpg');
+  const bg = path.join(DIR, 'assets', 'bg', 'hall.jpg');
   assert.ok(fs.existsSync(bg));
   const stat = fs.statSync(bg);
   assert.ok(stat.size > 50_000 && stat.size < 500_000, `latar ${Math.round(stat.size / 1024)} KB wajar`);
 });
 
-test('bites: both hosts stand inside the walkway, not on the parapet', () => {
-  // Lorong di latar (diukur dari piksel): x 120..780 dari 1080.
-  // Di luar itu pagar/tembok, jadi host tidak boleh berdiri di sana.
+test('bites: both hosts stand on the hall floor and never overlap', () => {
+  // Latar sekarang aula singgasana (bg-341): lantai marmer selebar penuh,
+  // garis lantai di y ~1180 setelah digeser, kotak komentar TikTok mulai 1250.
   const theme = loadTheme(path.join(ROOT, 'themes'), 'bites');
-  const LORONG = [120, 780];
   for (const h of theme.hosts) {
-    const cx = h.x * 1080;
-    assert.ok(cx > LORONG[0] && cx < LORONG[1],
-      `${h.id}: pusat x ${Math.round(cx)} harus di dalam lorong ${LORONG[0]}..${LORONG[1]}`);
+    const foot = h.y * 1920;
+    assert.ok(foot > 1150 && foot < 1250, `${h.id}: kaki di ${Math.round(foot)} harus di lantai 1180..1250`);
+    assert.ok(h.x * 1080 > 60 && h.x * 1080 < 1020, `${h.id}: pusat x masuk frame`);
   }
-  // Kedua host tidak boleh bertumpuk.
   const [a, b] = theme.hosts;
   assert.ok(a.x < b.x, 'urutan kiri-ke-kanan');
-  const lebar = 316; // lebar isi pada height 0.26
+  const lebar = 478; // lebar isi pada height 0.39
   assert.ok((a.x * 1080 + lebar / 2) < (b.x * 1080 - lebar / 2), 'host tidak bertumpuk');
 });

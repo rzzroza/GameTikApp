@@ -205,3 +205,17 @@ test('front-end: redirects, backoff, shell-only SW fallback, touch targets, labe
   for (const token of ['#0F0F10', '#FF6B5A', '--radius: 22px', 'SF Pro', '1920x1080']) assert.ok(design.includes(token), `DESIGN.md mentions ${token}`);
   assert.ok(!design.includes('#141312'));
 });
+
+test('server: a registered external tunnel host is accepted but still needs the token', async () => {
+  const TUNNEL = 'contoh-tunnel.trycloudflare.com';
+  await withServer({ KIT_TUNNEL_HOSTS: TUNNEL, KIT_CONTROL_TOKEN: 'rahasia-tunnel' }, async (port) => {
+    // Host tunnel diterima (bukan 403), tapi tanpa token tetap 401.
+    const noToken = await request(port, { path: '/api/health', headers: { Host: TUNNEL } });
+    assert.equal(noToken.status, 401, 'tunnel luar wajib token');
+    const withToken = await request(port, { path: '/api/health', headers: { Host: TUNNEL, 'x-control-token': 'rahasia-tunnel' } });
+    assert.equal(withToken.status, 200, 'token benar diterima');
+    // Host asing yang tidak didaftarkan tetap ditolak.
+    const unknown = await request(port, { path: '/api/health', headers: { Host: 'jahat.example.com' } });
+    assert.equal(unknown.status, 403, 'host asing ditolak');
+  });
+});

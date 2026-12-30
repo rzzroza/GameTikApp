@@ -585,7 +585,10 @@ const wss = new WebSocketServer({
   verifyClient: ({ origin, req }) => {
     if (!hostOk(req.headers.host)) return false;
     if (!config.allowLan && !isLocalSocket(req.socket.remoteAddress)) return false;
-    const tunnel = hostName(req.headers.host) === TUNNEL_HOST;
+    // Tunnel (bawaan maupun pihak ketiga seperti Cloudflared) boleh tanpa Origin:
+    // browser tetap mengirimnya, tapi proxy tunnel kadang menghapusnya.
+    const name = hostName(req.headers.host);
+    const tunnel = name === TUNNEL_HOST || EXTRA_TUNNEL_HOSTS.has(name);
     const local = isLocalReq(req);
     if (!tunnel) {
       if (!origin) { if (!local) return false; } // native/local clients may omit Origin; remote must send a matching one

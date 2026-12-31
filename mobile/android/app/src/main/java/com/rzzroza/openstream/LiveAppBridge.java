@@ -22,6 +22,7 @@ import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.RandomAccessFile;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
@@ -223,6 +224,31 @@ public class LiveAppBridge {
         }
     }
 
+    // Unduhan yang terpotong menghasilkan APK setengah jadi. Android lalu menolaknya dengan
+    // "There was a problem parsing the package", pesan yang tidak menjelaskan apa pun.
+    // Periksa struktur ZIP-nya sebelum pemasang dibuka, supaya pengguna diberi tahu untuk
+    // mengunduh ulang alih-alih menebak-nebak.
+    private static boolean looksLikeApk(File f) {
+        if (!f.isFile() || f.length() < 1024 * 1024) return false;
+        try (RandomAccessFile raf = new RandomAccessFile(f, "r")) {
+            byte[] magic = new byte[4];
+            raf.readFully(magic);
+            if (magic[0] != 'P' || magic[1] != 'K' || magic[2] != 3 || magic[3] != 4) return false;
+            long len = raf.length();
+            int tailLen = (int) Math.min(len, 66_000L);
+            byte[] tail = new byte[tailLen];
+            raf.seek(len - tailLen);
+            raf.readFully(tail);
+            // End of central directory: PK\x05\x06. Tanpanya, berkas pasti terpotong.
+            for (int i = tailLen - 22; i >= 0; i--) {
+                if (tail[i] == 'P' && tail[i + 1] == 'K' && tail[i + 2] == 5 && tail[i + 3] == 6) return true;
+            }
+            return false;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private void downloadAndInstall(String rawUrl, String fileName) {
         File dir = new File(context.getCacheDir(), "updates");
         if (!dir.exists() && !dir.mkdirs()) {
@@ -260,6 +286,12 @@ public class LiveAppBridge {
                 while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
             }
             if (tmp.length() < 1024) throw new IllegalStateException("Berkas terlalu kecil");
+            if (!looksLikeApk(tmp)) {
+                try { tmp.delete(); } catch (Exception ignored) {}
+                toast("Unduhan tidak utuh. Coba Perbarui sekali lagi lewat Wi-Fi.");
+                postUpdateState("downloadFailed");
+                return;
+            }
             if (target.exists() && !target.delete()) throw new IllegalStateException("Gagal mengganti berkas");
             if (!tmp.renameTo(target)) throw new IllegalStateException("Gagal menyimpan berkas");
             Uri uri = FileProvider.getUriForFile(context, context.getPackageName() + ".fileprovider", target);

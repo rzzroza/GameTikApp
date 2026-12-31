@@ -224,7 +224,9 @@ Workflow `.github/workflows/mobile.yml` berjalan saat push ke `main` yang menyen
 3. Menerbitkan GitHub Release `v2.0.0-build.N` berisi ketiga APK.
 4. Membangun IPA unsigned di job macOS sebagai artifact.
 
-APK ditandatangani dengan keystore dari GitHub Secrets bila tersedia: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Tanpa secret itu, build tetap jalan sebagai APK unsigned untuk pengujian. Keystore tidak pernah di-commit.
+APK ditandatangani dengan keystore dari GitHub Secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Keempatnya wajib. Kalau salah satu kosong, workflow berhenti dengan pesan jelas, karena APK tanpa tanda tangan tidak bisa dipasang di HP dan pesan dari Android tidak menjelaskan sebabnya. Keystore tidak pernah di-commit.
+
+Setiap Release juga menyertakan `SHA256SUMS.txt`. Ukuran dan checksum APK yang benar ada di sana; kalau berkas yang kamu unduh berbeda, unduhannya terpotong dan Android akan menolaknya dengan pesan seperti "There was a problem parsing the package".
 
 Untuk build lokal:
 

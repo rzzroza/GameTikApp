@@ -10,8 +10,14 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 test('server: port yang terpakai gagal cepat dengan kode keluar bukan nol', async () => {
+  // Server bind ke 0.0.0.0 (semua antarmuka), jadi memblokir 127.0.0.1 saja tidak
+  // selalu memicu EADDRINUSE; di sebagian sistem dua bind itu tidak bertabrakan.
+  // Kunci port di semua antarmuka supaya tabrakannya pasti.
   const blocker = http.createServer((req, res) => res.end('ok'));
-  await new Promise((resolve) => blocker.listen(0, '127.0.0.1', resolve));
+  await new Promise((resolve, reject) => {
+    blocker.once('error', reject);
+    blocker.listen(0, resolve);
+  });
   const port = blocker.address().port;
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'listen-fail-'));
   const child = spawn(process.execPath, ['src/server.js'], {

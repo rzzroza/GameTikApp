@@ -72,12 +72,15 @@ Token didefinisikan di `:root` pada `public/pwa/app.css` (`--bg`, `--surface`, `
 - Navigasi bawah tetap menampilkan Beranda, Game, Panel, Live, Server, dan Setelan. Bantuan dan Privasi dibuka dari header atau kartu terkait. Overlay berdiri sendiri tanpa navigasi aplikasi.
 - Back Android kembali ke halaman sebelumnya atau Beranda, tidak langsung menutup aplikasi dari halaman panel, live, atau halaman lain.
 - Beranda menampilkan status server dan live, aksi utama (buka Live, pilih game), **Status sistem** terlipat berisi pemeriksaan perangkat dan detail diagnostik, panduan awal 4 langkah, dan banner pembaruan bila ada rilis baru.
-- Game menampilkan kartu per tema dengan nama, deskripsi, dan badge aktif; hanya kartu yang belum aktif yang punya tombol **Pakai untuk live**, dan hanya kartu aktif yang punya tautan **Lihat overlay**. Satu kolom di HP, dua kolom mulai 720px, tombol minimal 44px.
+- Game menampilkan kartu per tema dengan nama, deskripsi, dan badge aktif; hanya kartu yang belum aktif yang punya tombol **Pakai untuk live**, dan hanya kartu aktif yang punya tautan **Lihat overlay**. Tiap kartu punya **pita aksen 4px** di tepi atas yang warnanya diambil dari `colors.accent` tema (dikirim `/api/themes` sebagai `accent`, hanya hex yang diterima). Satu warna tema juga mengendalikan garis tepi kartu aktif, jadi tidak ada dua identitas warna dalam satu kartu. Satu kolom di HP, dua kolom mulai 720px, tombol minimal 44px.
+- Setelan mengelompokkan Otak AI, Suara host, dan Tampilan dan overlay sebagai `<details>` terlipat, masing-masing dengan ringkasan berisi nama grup, jumlah setelan, dan chevron. Grup pertama terbuka supaya halaman tidak terlihat kosong. Ini menggantikan satu halaman gulir tanpa jalan pintas.
+- Server menaruh **Port server** sebagai lipatan tersendiri dengan ringkasan `port 3939`, karena port hampir tidak pernah diubah dan menggantinya memutus koneksi. Status kontrol jaringan dan tunnel memakai penanda titik (isi = aktif, cincin = nonaktif, cincin kuning = menyambung) plus teks, bukan warna saja.
 - Panel menyematkan `host.html` tema aktif lewat `/panel?embed=1`. Tema tanpa `host.html` diarahkan ke `/games`. Tema `themes/bites` belum punya `host.html`, jadi panel tindakannya memakai halaman Setelan.
 - Panel host memakai `/pwa/app.css` yang sama. Kontrol tes manual sudah dihapus; pengaturan suara dan tampilan ditautkan ke `/settings`.
 - Live memuat status koneksi, form username TikTok (Sambung/Putus), serta tombol buka overlay dan cek area aman.
-- Server memuat port lokal, kontrol satu jaringan, tunnel luar jaringan, token kontrol, dan diagnostik. Pengaturan jaringan, tunnel, token, dan port disembunyikan untuk perangkat jarak jauh.
-- Setelan mengelompokkan Otak AI, Suara host, Tampilan dan overlay (termasuk ukuran dan posisi host), info aplikasi, serta hapus data lokal.
+- Server memuat lipatan port, kontrol satu jaringan, tunnel luar jaringan, token kontrol, dan diagnostik. Pengaturan jaringan, tunnel, token, dan port disembunyikan untuk perangkat jarak jauh.
+- `/api/themes` mengirim `accent` per tema (hex dari `colors.accent`, `null` bila tidak ada atau bukan hex). `colors` penuh tidak pernah dikirim ke shell aplikasi; isinya detail overlay.
+- Setelan juga memuat kartu Aplikasi (periksa pembaruan, izin baterai, ganti server) dan Data lokal (hapus data lokal), di luar grup setelan tema.
 
 ## PWA dan aplikasi mobile
 

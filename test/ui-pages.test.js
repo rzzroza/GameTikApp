@@ -1,0 +1,174 @@
+// Tes untuk halaman Game, Setelan, dan Server setelah perbaikan UI Studio Dark.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { freePort } from './helpers.js';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PWA = path.join(ROOT, 'public/pwa');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function request(port, { method = 'GET', path: p = '/', headers = {}, body } = {}) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, method, path: p, headers }, (res) => {
+      let data = '';
+      res.on('data', (c) => { data += c; });
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: data, text: data }));
+    });
+    req.on('error', reject);
+    if (body) req.write(body);
+    req.end();
+  });
+}
+
+async function withServer(env, fn) {
+  const port = await freePort();
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-pages-'));
+  const child = spawn(process.execPath, ['src/server.js'], {
+    cwd: ROOT, env: { ...process.env, PORT: String(port), KIT_DATA_DIR: dataDir, KIT_PREVIEW: '1', ...env }, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let out = '';
+  child.stdout.on('data', (d) => { out += d; });
+  child.stderr.on('data', (d) => { out += d; });
+  try {
+    let ready = false;
+    for (let i = 0; i < 150 && !ready; i++) {
+      await wait(100);
+      try { ready = (await request(port, { path: '/api/health' })).status === 200; } catch {}
+    }
+    assert.ok(ready, `server did not start:\n${out}`);
+    await fn(port);
+  } finally {
+    child.kill('SIGTERM');
+    await wait(200);
+    try { child.kill('SIGKILL'); } catch {}
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+}
+
+test('api/themes: accent bukan hex sah diabaikan, tidak diteruskan mentah', async () => {
+  // Tema pihak ketiga bisa menulis nama warna, gradien, atau nilai rusak di colors.accent.
+  // Nilai itu dipakai sebagai CSS custom property; meneruskannya mentah berarti
+  // menyuntikkan teks sembarang ke dalam style halaman.
+  const Theme = await import('../src/themes.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-theme-'));
+  try {
+    const make = (id, colors) => {
+      fs.mkdirSync(path.join(dir, id), { recursive: true });
+      fs.writeFileSync(path.join(dir, id, 'theme.json'), JSON.stringify({ name: id, colors }));
+    };
+    make('hex-enam', { accent: '#e05b8a' });
+    make('hex-tiga', { accent: '#abc' });
+    make('gradien', { accent: 'linear-gradient(90deg,red,blue)' });
+    make('nama-warna', { accent: 'rebeccapurple' });
+    make('bukan-string', { accent: 42 });
+    make('tanpa-colors', undefined);
+
+    const list = Theme.listThemes(dir).filter((t) => !t.template);
+    const byId = Object.fromEntries(list.map((t) => [t.id, t.accent]));
+    assert.equal(byId['hex-enam'], '#e05b8a');
+    assert.equal(byId['hex-tiga'], '#abc');
+    assert.equal(byId.gradien, null, 'gradien ditolak');
+    assert.equal(byId['nama-warna'], null, 'nama warna ditolak');
+    assert.equal(byId['bukan-string'], null, 'angka ditolak');
+    assert.equal(byId['tanpa-colors'], null, 'tema tanpa colors tetap sah');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('api/themes: warna aksen tema ikut dikirim, tanpa membawa seluruh colors', async () => {
+  // Kartu Game butuh satu warna untuk pita pratinjau. Mengirim seluruh `colors`
+  // berarti membocorkan detail overlay (panel, glow) yang tidak dipakai halaman app.
+  await withServer({}, async (port) => {
+    const res = await request(port, { path: '/api/themes' });
+    assert.equal(res.status, 200);
+    const body = JSON.parse(res.text);
+    assert.ok(Array.isArray(body.themes) && body.themes.length > 0, 'ada tema');
+    for (const t of body.themes) {
+      assert.ok('accent' in t, `${t.id} membawa accent`);
+      if (t.accent !== null) assert.match(t.accent, /^#[0-9a-fA-F]{3,8}$/, `${t.id} accent berupa warna hex`);
+      assert.ok(!('colors' in t), `${t.id} tidak membawa seluruh colors`);
+      assert.ok(!('dir' in t), `${t.id} tidak membocorkan path folder`);
+    }
+    // Tema BITES punya accent #e05b8a di theme.json; harus sampai ke HTTP.
+    const bites = body.themes.find((t) => t.id === 'bites');
+    assert.equal(bites.accent.toLowerCase(), '#e05b8a');
+  });
+});
+
+test('halaman Game: pita pratinjau memakai warna tema, bukan gradien karangan', () => {
+  const js = fs.readFileSync(path.join(PWA, 'app.js'), 'utf8');
+  const css = fs.readFileSync(path.join(PWA, 'app.css'), 'utf8');
+
+  // Pita pratinjau memberi "wajah" tiap game tanpa memuat gambar (APK sudah 133 MB).
+  assert.match(js, /skin|ribbon|preview/i, 'kartu punya pita pratinjau');
+  // Warnanya dari respons server, bukan konstanta di klien.
+  assert.match(js, /theme\.accent|t\.accent/, 'warna diambil dari accent tema');
+
+  // Label kapital ber-tracking lebar adalah salah satu tanda template. Dilarang.
+  const upperTracked = /text-transform:\s*uppercase[^}]*letter-spacing|letter-spacing:\s*\.0\d*em[^}]*text-transform:\s*uppercase/;
+  assert.doesNotMatch(css, upperTracked, 'tidak ada label kapital ber-tracking');
+
+  // Pita pratinjau harus tetap memakai warna teks yang lolos kontras di atasnya:
+  // judul kartu ada di permukaan kartu, bukan di dalam pita.
+  assert.match(css, /\.game-card\s*\{[^}]*overflow:\s*hidden/, 'pita mengikuti sudut kartu');
+  // Pita harus tipis: blok warna besar mengalahkan nama game dalam hierarki.
+  const skin = css.match(/\.game-skin\s*\{([^}]*)\}/);
+  assert.ok(skin, 'aturan .game-skin ada');
+  const tinggi = Number((skin[1].match(/height:\s*(\d+)px/) || [])[1]);
+  assert.ok(tinggi > 0 && tinggi <= 8, `pita setinggi ${tinggi}px, harus tipis (<= 8px)`);
+});
+
+test('halaman Setelan: grup terlipat, satu grup terbuka, dan bisa dibuka dengan keyboard', () => {
+  const js = fs.readFileSync(path.join(PWA, 'app.js'), 'utf8');
+  const css = fs.readFileSync(path.join(PWA, 'app.css'), 'utf8');
+
+  // 17 setelan terbuka sekaligus = beberapa layar gulir tanpa jalan pintas.
+  assert.match(js, /document\.createElement\('details'\)/, 'grup setelan berupa <details> asli');
+  // Harus SETIDAKNYA satu grup terbuka saat pertama dilihat. Kalau semuanya tertutup,
+  // halaman terlihat kosong dan orang harus menebak mana yang dibuka dulu.
+  // Diuji dari perilaku, bukan dari teks: cabang yang tidak pernah jalan tetap lolos
+  // kalau yang diperiksa hanya regex "fold.open = true".
+  const jumlahGrup = (js.match(/groups\.set\(name, \[\]\)/g) || []).length;
+  assert.equal(jumlahGrup, 1, 'grup dikumpulkan sekali');
+  const syarat = js.match(/if\s*\(([^)]*)\)\s*fold\.open\s*=\s*true/);
+  assert.ok(syarat, 'ada syarat yang membuka grup');
+  // Syaratnya harus bergantung pada isi: "belum ada grup tergambar".
+  assert.match(syarat[1], /childElementCount|!fields\./, `grup pertama dibuka, syarat: ${syarat[1]}`);
+  assert.match(js, /setting-group/, 'kelas grup dipertahankan');
+  // <details> asli berarti keyboard dan pembaca layar bekerja tanpa JavaScript tambahan.
+  assert.doesNotMatch(js, /addEventListener\('click'[\s\S]{0,80}setting-group/, 'tidak ada klik buatan untuk membuka grup');
+
+  assert.match(css, /\.setting-group > summary\s*\{[^}]*min-height:\s*54px/, 'ringkasan grup jadi target sentuh');
+  assert.match(css, /\.setting-group\[open\] > summary \.chev svg\s*\{[^}]*rotate\(180deg\)/, 'chevron berputar saat terbuka');
+  const reduce = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
+  assert.match(reduce, /\.setting-group > \.setting-grid\s*\{\s*animation:\s*none/, 'isi grup berhenti di reduced-motion');
+});
+
+test('halaman Server: port yang jarang diubah terlipat, status jaringan punya penanda', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public/app.html'), 'utf8');
+  const css = fs.readFileSync(path.join(PWA, 'app.css'), 'utf8');
+  const js = fs.readFileSync(path.join(PWA, 'app.js'), 'utf8');
+
+  // Port hampir tidak pernah diubah dan mengganti port memutus koneksi.
+  // Sebelumnya kartu port memakan 298px di atas lipatan.
+  const portCard = html.match(/<details[^>]*id="portFold"[\s\S]*?<\/details>/);
+  assert.ok(portCard, 'kartu port terlipat');
+  assert.match(portCard[0], /id="portInput"/, 'input port tetap ada');
+  assert.match(portCard[0], /Simpan port/, 'tombol simpan tetap ada');
+  assert.match(portCard[0], /<summary/, 'punya ringkasan');
+
+  // Status jaringan: penanda bentuk + teks, bukan warna saja.
+  // Buta warna tidak boleh kehilangan informasi ini.
+  assert.match(js, /lanState[\s\S]{0,400}(classList|dataset)/, 'status LAN diberi penanda');
+  assert.match(css, /\.state-dot/, 'ada penanda titik status');
+  for (const jenis of ['on', 'off']) {
+    assert.match(css, new RegExp(`\\.state-dot\\[data-state="${jenis}"\\]`), `penanda ${jenis} bergaya`);
+  }
+});

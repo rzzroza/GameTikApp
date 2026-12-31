@@ -201,6 +201,23 @@
     const card = (theme) => {
       const el = document.createElement('article');
       el.className = 'game-card' + (theme.active ? ' active' : '');
+      // Pita pratinjau: memberi tiap game wajahnya sendiri tanpa memuat gambar.
+      // Warnanya datang dari theme.json lewat /api/themes, bukan karangan klien.
+      const skin = document.createElement('div');
+      skin.className = 'game-skin';
+      if (theme.accent) {
+        // Hanya hex yang diterima server, tapi tetap diuji lagi di sini: nilai ini
+        // masuk ke style, dan satu salah tulis berarti teks sembarang jadi CSS.
+        if (/^#[0-9a-fA-F]{3,8}$/.test(theme.accent)) {
+          skin.style.setProperty('--skin', theme.accent);
+          // Satu warna tema mengendalikan pita dan garis tepi kartu. Memakai coral
+          // untuk garis tepi sementara pitanya pink berarti dua identitas berbeda
+          // dalam satu kartu.
+          el.style.setProperty('--skin', theme.accent);
+        } else skin.classList.add('fallback');
+      } else {
+        skin.classList.add('fallback');
+      }
       const badge = document.createElement('span');
       badge.className = 'badge';
       badge.textContent = theme.active ? 'Sedang dipakai' : 'Siap dipakai';
@@ -240,7 +257,7 @@
         open.textContent = 'Lihat overlay';
         actions.append(open);
       }
-      el.append(badge, h, desc, actions);
+      el.append(skin, badge, h, desc, actions);
       return el;
     };
     async function load() {
@@ -428,14 +445,33 @@
         groups.get(name).push(def);
       }
       for (const [name, defs] of groups) {
-        const group = document.createElement('div'); group.className = 'setting-group';
-        const h = document.createElement('h3'); h.textContent = name;
+        // Grup dilipat: 17 setelan terbuka sekaligus jadi beberapa layar gulir dan
+        // tidak ada cara cepat menemukan satu kontrol. Ringkasannya menyebut isinya.
+        const fold = document.createElement('details');
+        fold.className = 'setting-group';
+        const summary = document.createElement('summary');
+        const title = document.createElement('span');
+        title.textContent = name;
+        const count = document.createElement('span');
+        count.className = 'count';
+        count.textContent = `${defs.length} setelan`;
+        const chev = document.createElement('span');
+        chev.className = 'chev';
+        chev.setAttribute('aria-hidden', 'true');
+        chev.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+        summary.append(title, count, chev);
+
         const grid = document.createElement('div'); grid.className = 'setting-grid';
         for (const def of defs) {
           const el = control(def);
           if (el) grid.append(el);
         }
-        if (grid.childElementCount) { group.append(h, grid); fields.append(group); }
+        if (!grid.childElementCount) continue;
+        // Grup pertama terbuka: kalau semuanya tertutup, halaman terlihat kosong
+        // dan orang harus menebak mana yang harus dibuka dulu.
+        if (!fields.childElementCount) fold.open = true;
+        fold.append(summary, grid);
+        fields.append(fold);
       }
       renderOutputs();
     };
@@ -468,7 +504,12 @@
       catch { window.prompt('Salin alamat berikut:', text); }
     };
     function render(info) {
-      setText('lanState', info.lan?.enabled ? 'Aktif' : 'Nonaktif');
+      const lanStateEl = $('lanState');
+      if (lanStateEl) {
+        const on = Boolean(info.lan?.enabled);
+        lanStateEl.querySelector('.state-dot').dataset.state = on ? 'on' : 'off';
+        lanStateEl.querySelector('.state-text').textContent = on ? 'Aktif' : 'Nonaktif';
+      }
       const lanList = $('lanUrls');
       if (lanList) {
         lanList.replaceChildren();
@@ -488,7 +529,12 @@
         }
       }
       const t = info.tunnel || {};
-      setText('tunnelState', t.running ? 'Aktif' : t.starting ? 'Menyambung…' : 'Nonaktif');
+      const tunnelStateEl = $('tunnelState');
+      if (tunnelStateEl) {
+        const state = t.running ? 'on' : t.starting ? 'wait' : 'off';
+        tunnelStateEl.querySelector('.state-dot').dataset.state = state;
+        tunnelStateEl.querySelector('.state-text').textContent = t.running ? 'Aktif' : t.starting ? 'Menyambung…' : 'Nonaktif';
+      }
       const out = $('tunnelUrl');
       const tunnelLink = t.running && t.url ? `${t.url}/?token=${encodeURIComponent(info.token || '')}` : '';
       if (out) {
@@ -510,9 +556,11 @@
       const lanBtn = $('lanToggle');
       if (lanBtn) lanBtn.textContent = info.lan?.enabled ? 'Matikan kontrol jaringan' : 'Aktifkan kontrol jaringan';
       const portInfo = $('serverPortInfo');
+      const portVerdict = $('portVerdict');
+      if (portVerdict) portVerdict.textContent = `port ${info.port}`;
       if (portInfo) portInfo.textContent = info.remote
         ? `Terhubung dari perangkat lain ke server port ${info.port}. Pengaturan jaringan, tunnel, token, dan port hanya dapat diubah dari perangkat utama.`
-        : `Port server ${info.port}. Ubah port lewat halaman ini bila bentrok.`;
+        : `Server berjalan di port ${info.port}. Ubah port hanya bila bentrok, karena menggantinya memutus koneksi sampai server dibuka ulang.`;
       for (const id of ['lanToggle', 'tunnelToggle', 'tokenRegen', 'portForm']) {
         const el = $(id);
         if (el) el.hidden = Boolean(info.remote);

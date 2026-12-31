@@ -121,12 +121,26 @@ Alasannya: urutan itu mengikuti urutan keputusan pengguna. Diagnostik tetap satu
 
 ## Halaman Game: susunan baru
 
-> Status: **belum dikerjakan**. Yang sudah beres hanya satu hal kecil: tombol mati "Sudah aktif" dihapus, karena badge di atasnya sudah mengatakan hal yang sama. Pita pratinjau di bawah ini menunggu persetujuan, karena ia menambah tinggi kartu.
+> Status: **terpasang**. Rencana awal menyebut pita pratinjau 96px dengan gradien tema. Hasil ukurnya salah: pita 96px jadi blok pink besar yang mengalahkan nama game dalam hierarki, dan kotak miring di dalamnya terbaca seperti bug. Yang dipasang: **garis aksen 4px** di tepi atas kartu. Warna yang sama juga mengendalikan garis tepi kartu aktif, karena pita pink dengan garis tepi coral berarti dua identitas warna dalam satu kartu.
 
-- Kartu tema mendapat **pita pratinjau** setinggi 96px: gradien dari `colors` tema kalau ada, kalau tidak gradien turunan aksen. Ini memberi "wajah" pada tiap game tanpa memuat gambar.
-- Kartu aktif dapat **ring aksen** dan chip "Sedang dipakai"; kartu lain meredup ke 0.72 dan naik ke 1 saat disentuh.
-- Deskripsi dibatasi tiga baris dengan elipsis.
-- Catatan "Game baru cukup ditambahkan..." dipindah ke bawah sebagai catatan kaki 13px.
+- Tiap kartu tema punya pita aksen tipis. Warnanya dari `colors.accent` tema lewat `/api/themes` (`accent`, hanya hex yang diterima; nilai lain jadi `null` dan pitanya memakai `--line-strong`).
+- Kartu aktif dapat garis tepi berwarna tema, latar `rgba(255,107,90,.07)`, dan chip "Sedang dipakai"; kartu lain hanya tombol **Pakai untuk live**.
+- Tombol mati "Sudah aktif" tidak dirender; badge sudah mengatakan hal yang sama.
+
+## Halaman Setelan
+
+> Status: **terpasang**. Rencana awal tidak menyebut Setelan, hanya menyarankannya sebagai pekerjaan hati-hati. Yang dipasang: tiap grup jadi `<details>` terlipat.
+
+- Tiga grup (Otak AI, Suara host, Tampilan dan overlay) dengan ringkasan: nama, jumlah setelan, chevron. 17 setelan terbuka sekaligus berarti 2311px gulir tanpa jalan pintas.
+- Grup pertama terbuka otomatis; kalau semuanya tertutup halaman terlihat kosong.
+- `<details>` asli, bukan div yang dibuat bisa diklik: keyboard dan pembaca layar bekerja tanpa JavaScript tambahan.
+
+## Halaman Server
+
+> Status: **terpasang**.
+
+- **Port server** jadi lipatan tersendiri dengan ringkasan `port 3939`. Port hampir tidak pernah diubah dan menggantinya memutus koneksi, jadi ia tidak perlu memakan 298px di atas lipatan.
+- Status kontrol jaringan dan tunnel memakai penanda titik: isi = aktif, cincin = nonaktif, cincin kuning = menyambung. Selalu disertai teks, jadi warna bukan satu-satunya pembawa informasi.
 
 ## Navigasi
 
@@ -171,11 +185,14 @@ Tanda merek masuk lebih dulu (520ms, `scale .86 → 1`), lalu judul, keterangan,
 6. Target sentuh: nol elemen di bawah 44px di ketujuh halaman. **Lulus.**
 7. Nav dengan 6 butir di 320px: tidak meluber, tiap butir 49px, label tidak terpotong. **Lulus.**
 8. Overlay tidak berubah: `git diff --name-only` tidak menyentuh `themes/`. **Lulus.**
+9. Halaman Game, Setelan, Server: nol scroll horizontal, nol target di bawah 44px di 390 dan 320px. **Lulus** (diukur ulang setelah pita, grup terlipat, dan lipatan port).
+10. Grup setelan dan lipatan port terbuka dengan Enter; isinya bisa dijangkau Tab. **Lulus.**
+11. `prefers-reduced-motion` juga mematikan transisi chevron, bukan hanya animasinya. **Lulus.**
 
 ## Yang diserahkan ke pelaksana
 
 - Nilai tepat tiap token di atas boleh disetel sedikit kalau kontras gagal, tapi arah dan namanya tetap.
-- Cara menghasilkan gradien pratinjau dari `colors` tema.
+- Cara menghasilkan gradien pratinjau dari `colors` tema. **Hasil: gradien dibuang, dipakai garis aksen 4px**; alasan ada di bagian Halaman Game.
 - Berapa banyak kartu yang dianimasikan.
 - Apakah `app.js` perlu diubah untuk `<details>` (idealnya tidak, karena HTML asli). **Hasil: tidak perlu.** Hanya ringkasan warna yang diisi `app.js`.
 

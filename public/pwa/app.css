@@ -239,14 +239,41 @@ select { cursor: pointer; }
 .check input:checked::after { transform: translateX(20px); }
 .check:last-child { border-bottom: 0; }
 
-/* Grup setelan bergaya daftar */
-.setting-group { display: grid; gap: 8px; margin-top: 18px; }
-.setting-group h3 { margin: 0 4px; font-size: .8125rem; font-weight: 500; color: var(--ink-muted); }
-.setting-group .setting-grid {
-  gap: 0;
+/* Grup setelan bergaya daftar, terlipat per grup */
+.setting-group {
   background: var(--surface-2);
   border-radius: var(--radius);
-  padding: 2px 16px;
+  padding: 0 16px;
+  margin-top: 12px;
+}
+.setting-group > summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 54px;
+  padding: 6px 0;
+  cursor: pointer;
+  list-style: none;
+  font-size: .875rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+.setting-group > summary::-webkit-details-marker { display: none; }
+.setting-group > summary .count {
+  color: var(--ink-muted);
+  font-size: .8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.setting-group > summary .chev { margin-left: auto; color: var(--ink-muted); display: grid; }
+/* Saat tertutup, ringkasan adalah seluruh isi kartu. Saat terbuka, garis pemisah
+   datang dari border-top grid di bawahnya, jadi summary tidak perlu garis sendiri. */
+.setting-group > summary .chev svg { width: 16px; height: 16px; transition: transform var(--m-std) var(--ease); }
+.setting-group[open] > summary .chev svg { transform: rotate(180deg); }
+.setting-group > .setting-grid {
+  gap: 0;
+  padding-bottom: 2px;
+  border-top: 1px solid var(--line);
+  animation: reveal var(--m-std) var(--ease) both;
 }
 .setting-group .setting-grid > .field,
 .setting-group .setting-grid > .check {
@@ -447,6 +474,25 @@ select { cursor: pointer; }
 .fold .list-item:first-child { padding-top: 12px; }
 #diagDetails { margin-top: 8px; padding-bottom: 4px; }
 
+/* Varian saat .fold berdiri langsung di halaman, bukan di dalam kartu lain.
+   Tanpa ini ringkasannya transparan dan tidak terbaca sebagai bagian yang bisa dibuka. */
+.fold-page { background: var(--surface); border-radius: var(--radius); }
+
+/* Status jaringan: bentuk + teks, bukan warna saja.
+   Buta warna tetap bisa membedakan aktif dan nonaktif dari bentuknya. */
+.state { display: inline-flex; align-items: center; gap: 8px; }
+.state-dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink-muted);
+  background: transparent;
+}
+.state-dot[data-state="on"] { border-color: var(--ok); background: var(--ok); }
+.state-dot[data-state="wait"] { border-color: var(--warn); background: transparent; }
+.state-dot[data-state="off"] { border-color: var(--ink-muted); background: transparent; }
+
 /* Halaman aplikasi */
 body.app { padding-bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
 .hero { display: grid; gap: 0; margin-top: 0; }
@@ -470,8 +516,20 @@ body.app { padding-bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
   border: 1px solid transparent;
   border-radius: 18px;
   background: var(--surface-2);
+  /* Pita pratinjau disejajarkan ke tepi kartu, jadi sudutnya harus dipotong. */
+  overflow: hidden;
 }
-.game-card.active { border-color: rgba(255, 107, 90, .5); background: rgba(255, 107, 90, .07); }
+/* Pita pratinjau memakai warna aksen tema. Bukan gradien hiasan: warnanya
+   datang dari game itu sendiri, jadi tiap game punya wajah tanpa memuat gambar.
+   Tipis: blok warna besar menarik lebih banyak perhatian daripada nama game. */
+.game-skin {
+  --skin: var(--line-strong);
+  height: 4px;
+  margin: -18px -18px 6px;
+  background: var(--skin);
+}
+.game-skin.fallback { background: var(--line-strong); }
+.game-card.active { border-color: var(--skin, rgba(255, 107, 90, .5)); background: rgba(255, 107, 90, .07); }
 .game-card h2 { margin: 0; font-size: 1.125rem; line-height: 1.25; text-wrap: balance; }
 .game-card p { margin: 0; color: var(--ink-soft); font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; }
 .badge {
@@ -713,7 +771,9 @@ body.embed .panel-body { margin-top: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .btn, .check input, .check input::after, .icon-btn, .tab, .brandmark { transition: none; }
-  .page-stack > section, #diagDetails[open] pre, .flip { animation: none; }
+  .chev svg, .setting-group > summary .chev svg { transition: none; }
+  .page-stack > section, #diagDetails[open] pre, .flip,
+  .setting-group > .setting-grid { animation: none; }
   .app-nav a[aria-current="page"]::after { animation: none; }
   .btn:active:not(:disabled), .app-nav a:active { transform: none; }
   .dot.connected {

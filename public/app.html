@@ -134,26 +134,36 @@
     </section>
 
     <!-- Server -->
-    <section data-view="server" class="span-2" hidden>
-      <h2>Server di perangkat ini</h2>
-      <p class="note" style="margin-top:0" id="serverPortInfo">Server game berjalan otomatis di perangkat ini.</p>
-      <form id="portForm" class="field-row" style="margin-top:14px" novalidate>
-        <div class="field">
-          <label for="portInput">Port server lokal</label>
-          <input id="portInput" type="number" min="1024" max="65535" step="1" inputmode="numeric" placeholder="3939">
-        </div>
-        <div class="row">
-          <button type="submit" class="btn primary">Simpan port</button>
-        </div>
-      </form>
-      <p class="note" id="portMessage" role="status">Port 1024 sampai 65535. Perubahan port berlaku setelah aplikasi atau server dibuka ulang.</p>
+    <!-- Port hampir tidak pernah diubah, dan menggantinya memutus koneksi.
+         Terlipat supaya dua kontrol jaringan yang sering dipakai ada di atas lipatan. -->
+    <section data-view="server" class="span-2 panel-section" hidden>
+      <details class="fold fold-page" id="portFold">
+        <summary>
+          <span>Port server</span>
+          <span class="verdict" id="portVerdict">-</span>
+          <span class="chev" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+          </span>
+        </summary>
+        <p class="note" style="margin-top:0" id="serverPortInfo">Server game berjalan otomatis di perangkat ini.</p>
+        <form id="portForm" class="field-row" style="margin-top:14px" novalidate>
+          <div class="field">
+            <label for="portInput">Port server lokal</label>
+            <input id="portInput" type="number" min="1024" max="65535" step="1" inputmode="numeric" placeholder="3939">
+          </div>
+          <div class="row">
+            <button type="submit" class="btn primary">Simpan port</button>
+          </div>
+        </form>
+        <p class="note" id="portMessage" role="status">Port 1024 sampai 65535. Perubahan port berlaku setelah aplikasi atau server dibuka ulang.</p>
+      </details>
     </section>
 
     <section data-view="server" hidden>
       <h2>Kontrol satu jaringan</h2>
       <p class="note" style="margin-top:0">Buka Open Stream dari HP atau laptop lain di Wi-Fi yang sama. Setiap perangkat wajib memakai token kontrol.</p>
       <div class="list">
-        <div class="list-item"><span>Status</span><span id="lanState">-</span></div>
+        <div class="list-item"><span>Status</span><span class="state" id="lanState"><span class="state-dot" data-state="off" aria-hidden="true"></span><span class="state-text">-</span></span></div>
       </div>
       <div class="hero-actions"><button type="button" class="btn" id="lanToggle">Aktifkan kontrol jaringan</button></div>
       <div class="list" id="lanUrls"></div>
@@ -163,7 +173,7 @@
       <h2>Kontrol dari luar jaringan</h2>
       <p class="note" style="margin-top:0">Tunnel publik acak lewat localtunnel, hanya saat kamu menyalakannya. Hentikan bila tidak dipakai.</p>
       <div class="list">
-        <div class="list-item"><span>Status</span><span id="tunnelState">-</span></div>
+        <div class="list-item"><span>Status</span><span class="state" id="tunnelState"><span class="state-dot" data-state="off" aria-hidden="true"></span><span class="state-text">-</span></span></div>
       </div>
       <div class="hero-actions"><button type="button" class="btn" id="tunnelToggle">Mulai tunnel</button></div>
       <p class="note" id="tunnelError" role="alert"></p>

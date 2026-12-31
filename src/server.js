@@ -464,7 +464,8 @@ const server = http.createServer(async (req, res) => {
   }
   if (p === '/api/health') {
     const h = healthBody();
-    return apiJson(res, 200, { status: h.status, app: h.app, name: h.name, version: h.version, theme: h.theme, live: h.live });
+    // features dipakai shell aplikasi untuk menyembunyikan tab yang tidak ada di tema aktif.
+    return apiJson(res, 200, { status: h.status, app: h.app, name: h.name, version: h.version, theme: h.theme, live: h.live, features: h.features });
   }
   if (p === '/api/diagnostics') {
     let writable = false;

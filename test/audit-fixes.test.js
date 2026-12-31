@@ -241,3 +241,23 @@ test('sdk: TTS perangkat memakai bahasa Indonesia dan menangani Android', () => 
   assert.match(audio, /u\.lang = lang/, 'lang diset eksplisit');
   assert.match(audio, /onerror/, 'kegagalan tidak menggantung antrean');
 });
+
+test('aplikasi: tab Panel disembunyikan bila tema tidak punya host.html', async () => {
+  // Bug nyata: GET /panel?embed=1 di tema tanpa host.html dialihkan ke /games. Shell
+  // aplikasi tetap menampilkan iframe itu dan tab "Panel", jadi pengguna menekan Panel
+  // dan melihat halaman Game dua kali. Server sudah menghitung features.panel untuk
+  // ini, tapi UI tidak pernah membacanya.
+  const app = fs.readFileSync(path.join(ROOT, 'public', 'pwa', 'app.js'), 'utf8');
+  assert.match(app, /features\?\.panel === false|features\.panel === false/, 'UI membaca features.panel');
+  assert.match(app, /href === '\/panel' && !panelAda/, 'tab Panel bisa dilewati');
+  assert.match(app, /quickPanel/, 'tombol Panel host di Beranda ikut disembunyikan');
+
+  // Server harus benar-benar mengirim fitur itu di /api/health, bukan hanya di diagnostics.
+  await withServer({}, async (port) => {
+    const res = await request(port, { path: '/api/health' });
+    assert.equal(res.status, 200);
+    const body = JSON.parse(res.body);
+    assert.ok(body.features, '/api/health mengirim features');
+    assert.equal(typeof body.features.panel, 'boolean', 'features.panel berupa boolean');
+  });
+});

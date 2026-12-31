@@ -180,11 +180,7 @@ jobs:
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" dist/*.apk dist/SHA256SUMS.txt \
               --title "Open Stream ${TAG}" \
-              --notes "Build otomatis dari commit ${GITHUB_SHA} oleh GitHub Actions.
-
-Unduh APK sesuai ABI perangkat: arm64-v8a untuk hampir semua HP 2018 ke atas, armeabi-v7a untuk HP 32-bit lama. APK tanpa akhiran ABI adalah build universal dan jauh lebih besar.
-
-Ukuran berkas yang benar ada di SHA256SUMS.txt. Kalau ukuran APK yang kamu unduh berbeda, unduhannya terpotong dan Android akan menolaknya; unduh ulang lewat Wi-Fi." \
+              --notes "Build otomatis dari commit ${GITHUB_SHA} oleh GitHub Actions. Unduh arm64-v8a untuk hampir semua HP 2018 ke atas, armeabi-v7a untuk HP 32-bit lama. APK tanpa akhiran ABI adalah build universal dan jauh lebih besar. Ukuran dan checksum yang benar ada di SHA256SUMS.txt; kalau APK yang kamu unduh berbeda, unduhannya terpotong dan Android akan menolaknya, jadi unduh ulang lewat Wi-Fi." \
               --latest
           else
             gh release upload "$TAG" dist/*.apk dist/SHA256SUMS.txt --clobber

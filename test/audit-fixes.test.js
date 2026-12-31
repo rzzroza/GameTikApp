@@ -346,3 +346,23 @@ open(${JSON.stringify(bukanZip)}, 'wb').write(b'<html>bukan apk</html>' + b'y' *
   assert.equal(cek(bukanZip), false, 'berkas bukan ZIP ditolak');
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('ci: berkas workflow tidak punya baris yang keluar dari blok skripnya', async () => {
+  // Workflow yang gagal di-parse tidak menjalankan job apa pun, dan GitHub hanya
+  // menampilkan "failure" tanpa satu langkah pun. Itu sudah terjadi sekali: catatan
+  // rilis ditulis beberapa baris lalu lanjutannya jatuh ke kolom 0, sehingga blok
+  // `run: |` berakhir lebih awal dan sisanya dibaca sebagai kunci YAML.
+  // Di berkas workflow, hanya kunci tingkat atas yang boleh mulai di kolom 0.
+  const kunciAtas = new Set(['name', 'on', 'permissions', 'concurrency', 'jobs', 'env', 'defaults', 'run-name']);
+  for (const nama of ['ci.yml', 'mobile.yml']) {
+    const baris = fs.readFileSync(path.join(ROOT, '.github', 'workflows', nama), 'utf8').split(/\r?\n/);
+    const nakal = [];
+    baris.forEach((isi, i) => {
+      if (!isi || /^\s/.test(isi) || isi.startsWith('#')) return;
+      const kunci = (isi.match(/^([A-Za-z_][\w.-]*):/) || [])[1];
+      if (!kunciAtas.has(kunci)) nakal.push(`${nama}:${i + 1}: ${isi.slice(0, 70)}`);
+    });
+    assert.deepEqual(nakal, [], `baris ini keluar dari blok skripnya:\n${nakal.join('\n')}`);
+    assert.match(baris.join('\n'), /^jobs:/m, `${nama} punya bagian jobs`);
+  }
+});

@@ -10,15 +10,15 @@ Open Stream: an autopilot TikTok LIVE app with two ready-made games. A Node serv
 |---|---|
 | `src/server.js` | HTTP + WebSocket, theme loading, voice, automatic content, app pages, remote control, embedded `ready` export |
 | `src/remote.js` | Persistent control token, LAN addresses, localtunnel proxy hub |
-| `src/core/` | Event pipeline: normalize -> streaks (combos) -> rules -> engine -> session; `meme-battle.js`, `mbg-sawit.js`, `progression.js`, `telemetry.js`, `voice.js`, `tts.js`, `draws.js` |
+| `src/core/` | Event pipeline: normalize -> streaks (combos) -> rules -> engine -> session; `ai-host.js`, `progression.js`, `telemetry.js`, `voice.js`, `tts.js`, `draws.js` |
 | `src/providers/` | Sources: TikFinity, direct connection, demo, manager (reconnect) |
 | `public/app.html`, `public/pwa/app.js` | App shell at `/home`, `/games`, `/panel`, `/live`, `/server`, `/settings`, `/help`, `/privacy`; `/` redirects to `/home` |
-| `public/sdk/` | Overlay SDK: `kit.js` (runs JSON actions), `scene.js` (2D crowd, camera), `scene3d.js` (same API in Three.js, `"renderer": "3d"`), `stage3d.js` (3D moving lights, lasers, video screens, `fx3d` effects), `fx.js`, `audio.js`, `voice-fx.js` (TTS filter chain), `host-life.js` (blinking/lip-sync host face), `hud.js`, `assets.js`, `geometry.js`, `live-sdk.js` |
-| `public/sdk/live-board.js`, `public/sdk/host-stats.js` | Tempel Live board in the overlay and host stats panel (Vote Kebiasaan) |
+| `public/sdk/` | Overlay SDK: `kit.js` (runs JSON actions), `scene.js` (2D crowd, camera), `scene3d.js` (same API in Three.js, `"renderer": "3d"`), `stage3d.js` (3D moving lights, lasers, video screens, `fx3d` effects), `fx.js`, `audio.js`, `hud.js`, `assets.js`, `geometry.js`, `live-sdk.js` |
+| `public/sdk/live2d.js` | Live2D renderer: dua host Cubism, kedip, mulut, ekspresi (`"renderer": "live2d"`) |
 | `public/pwa/` | Manifest, service worker, `app.css`, install button, `app-update.js` (ABI-aware Android APK updater) |
 | `themes/template/`, `themes/template-3d/` | Blank 2D / 3D templates to copy for a new theme (`"template": true`, hidden from the Game page) |
-| `themes/meme-battle/` | Live game "Vote Kebiasaan sehari-hari": 2D overlay, host panel (`host.html`), content, SFX/music assets |
-| `themes/mbg-sawit/` | Live 3D game "MBG vs SAWIT" (**active by default**): Three.js overlay, host panel (`host.html`) with custom gift editor, 24 menus, weights/gifts, SFX/music assets |
+| `themes/bites/` | Tema Live2D dua host (Arian dan Lucian): overlay 1080x1920, model moc3, AI host |
+| `themes/template/`, `themes/template-3d/` | Kerangka kosong 2D dan 3D untuk tema baru |
 | `mobile/` | Capacitor 8 Android/iOS app shell: embedded Node server (`mobile/runtime/index.cjs`, generated `mobile/www/nodejs`), local launcher screen, Android native bridge `LiveApp`, foreground service |
 | `.github/workflows/` | `ci.yml` (tests) and `mobile.yml` (test, per-ABI Android APK release, unsigned iOS IPA) |
 | `tools/` | `make-audio.mjs` (procedural SFX/music, needs ffmpeg), `write-app-config.mjs` (`APP_SERVER_URL`), `prepare-mobile-node.mjs` (embedded Node server), asset processing |
@@ -77,6 +77,6 @@ Then walk them through only that route (README has the OBS/LIVE Studio and phone
 - **Don't commit** `data/` (live sessions, edited rules, voice cache, progression, local settings), `assets/raw/`, keys or tokens (`signApiKey`, `controlToken`, `KIT_CONTROL_TOKEN`), `mobile/www/nodejs`, or `.codegraph/`. Release signing comes from GitHub Secrets; never commit release keystores.
 - **Mobile app**: Android/iOS run the embedded Node server (`@capawesome/capacitor-nodejs`) from `mobile/www/nodejs`, staged by `tools/prepare-mobile-node.mjs` (gitignored). The external server mode (VPS/LAN/Termux) remains available from the launcher, which tries the local server first and falls back to a saved server. Update buttons/server switch must not appear on the overlay. GitHub Actions is the build path. `src/server.js` exports `ready` and `src/core/tts.js` lazily imports `node:child_process` for the mobile runtime. Android uses `OpenStreamService` foreground service and Back handling via `window.openStreamBack`; keep the package `com.rzzroza.openstream` and app name Open Stream.
 - **Remote control**: LAN listener is off by default (`allowLan: false`, random persistent token). Remote hosts (LAN, tunnel, external server) require the control token and cannot change server, tunnel, token, or port settings. Local tokenless access is kept for tests and desktop compatibility. Tunnel is localtunnel, started and stopped manually. Never expose the token to remote `/api/remote`.
-- **Arc match**: Vote Kebiasaan sehari-hari ends a match in `ranking` and starts a fresh match; progression persists per theme in `data/`. MBG vs SAWIT has no rounds and no winner (continuous stalls, roles swap live); keep it running and restart the server for a fresh session. Keep game voice silent during warm-up until a live connection, a viewer event, or a host command.
+- **BITES hosts**: two Live2D hosts take turns answering. They need WebGL, and `unsafe-eval` must stay allowed in CSP (PixiJS compiles shaders with `new Function()`). Keep host voice silent during warm-up until a live connection, a viewer event, or a host command.
 - **Overlay limits**: keep canvas text >= 20px, `?safe`, hidden-tab pause, and the 2.6e6 DPR cap.
 - Credit assets in `themes/<id>/CREDITS.md`.

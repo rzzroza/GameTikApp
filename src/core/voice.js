@@ -14,14 +14,27 @@ export const containsBlocked = (text, extraBlock = []) => {
   const w = plainWords(text);
   return [...BLOCK, ...extraBlock].some((b) => w.includes(` ${String(b).toLowerCase()} `));
 };
-export function readableChat(text, extraBlock = []) {
-  const t = String(text || '').replace(/\s+/g, ' ').trim();
-  if (t.length < 2 || t.length > 90) return '';
+export function readableChat(text, extraBlock = [], maxLen = 90, { truncate = false } = {}) {
+  let t = String(text || '').replace(/\s+/g, ' ').trim();
+  // Komentar lebih panjang dibuang utuh (bukan dipotong: artinya bisa berubah).
+  // Balasan AI sebaliknya dipotong di batas kalimat, supaya satu kalimat kepanjangan
+  // tidak membuang seluruh balasan.
+  if (truncate && t.length > maxLen) t = cutAtSentence(t, maxLen);
+  if (t.length < 2 || t.length > maxLen) return '';
   if (/https?:|www\.|\.(com|vn|net|me)\b|@\w/i.test(t)) return '';
   if (!/\p{L}{2,}/u.test(t)) return '';
   const w = plainWords(t);
   if ([...BLOCK, ...extraBlock].some((b) => w.includes(` ${String(b).toLowerCase()} `))) return '';
   return t.replace(/[^\p{L}\p{N}\s.,!?'"-]/gu, '').trim();
+}
+
+/** Potong di akhir kalimat terakhir yang masih muat; kalau tidak ada, potong di spasi terakhir. */
+function cutAtSentence(text, maxLen) {
+  const head = text.slice(0, maxLen + 1);
+  const end = Math.max(head.lastIndexOf('. '), head.lastIndexOf('! '), head.lastIndexOf('? '));
+  if (end > 20) return head.slice(0, end + 1).trim();
+  const space = head.lastIndexOf(' ');
+  return (space > 20 ? head.slice(0, space) : text.slice(0, maxLen)).trim();
 }
 
 export const VOICE_PROFILES = ['female', 'male'];

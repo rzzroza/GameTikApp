@@ -14,8 +14,10 @@
 (function () {
   const K = window.Kit;
   const G = K.geometry;
+  // Ukuran kanvas mengikuti tema (tema boleh punya tata letak miring 1920x1080).
+  // Nilai ini dibaca sebelum server mengirim tema, jadi hanya dipakai sebagai cadangan.
   const W = 1080, H = 1920;
-  K.W = W; K.H = H;
+  K.W = K.W || W; K.H = K.H || H;
 
   let S = G.normalize({});
   let theme = { characters: [], animations: {}, npcs: [], colors: {} };

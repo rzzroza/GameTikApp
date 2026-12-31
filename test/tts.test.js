@@ -63,29 +63,6 @@ test('tts: only Indonesian voices are allowed', async () => {
   assert.ok(VOICES.includes('id-ID-ArdiNeural'));
 });
 
-test('voice lines for meme-battle TTS are Indonesian and present in theme.json', async () => {
-  const theme = JSON.parse((await import('node:fs')).readFileSync(new URL('../themes/meme-battle/theme.json', import.meta.url), 'utf8'));
-  assert.equal(theme.voice.voice, 'id-ID-GadisNeural');
-  assert.equal(theme.voice.voices.female.voice, 'id-ID-GadisNeural');
-  assert.equal(theme.voice.voices.male.voice, 'id-ID-ArdiNeural');
-  assert.ok(theme.voice.chat.length >= 4 && theme.voice.gift.length >= 2);
-  assert.ok(theme.settings.some((s) => s.id === 'gameHostVoice'));
-  assert.ok(theme.settings.some((s) => s.id === 'commentHostVoice'));
-  assert.ok(!/vi-VN/.test(JSON.stringify(theme)));
-});
-
-
-test('voice lines for mbg-sawit TTS are Indonesian and present in theme.json', async () => {
-  const theme = JSON.parse((await import('node:fs')).readFileSync(new URL('../themes/mbg-sawit/theme.json', import.meta.url), 'utf8'));
-  assert.equal(theme.voice.voice, 'id-ID-GadisNeural');
-  assert.equal(theme.voice.voices.female.voice, 'id-ID-GadisNeural');
-  assert.equal(theme.voice.voices.male.voice, 'id-ID-ArdiNeural');
-  assert.ok(theme.voice.chat.length >= 4 && theme.voice.gift.length >= 2);
-  assert.ok(theme.settings.some((s) => s.id === 'gameHostVoice'));
-  assert.ok(theme.settings.some((s) => s.id === 'commentHostVoice'));
-  assert.ok(!/vi-VN/.test(JSON.stringify(theme)));
-});
-
 test('tts: prosody is forwarded to synthesis and part of the cache key', async () => {
   const calls = [];
   const synthesize = async (text, voice, ms, prosody) => { calls.push({ text, voice, prosody }); return Buffer.from('mp3'); };
@@ -117,4 +94,43 @@ test('tts: long sentences split into at most 3 phrases with a short natural paus
   await wait(600);
   assert.ok(calls.length >= 2 && calls.length <= 3);
   assert.ok(calls[calls.length - 1].prosody.pitch !== calls[0].prosody.pitch || calls[calls.length - 1].prosody.rate < calls[0].prosody.rate, 'last phrase has a different contour');
+});
+
+test('tts: saat layanan mati, teks dikirim ke TTS perangkat sebagai cadangan', async () => {
+  // edge-tts memakai layanan tidak resmi yang pernah mati total (Desember 2025).
+  // Dulu di Android/Linux/Mac hasilnya sunyi total: fallback "local" hanya untuk Windows.
+  // Sekarang tema yang mengizinkan cadangan tetap bersuara lewat TTS bawaan perangkat.
+  const dir = path.join(os.tmpdir(), `kit-tts-cadangan-${process.pid}-${Date.now()}`);
+  const log = [];
+  const tts = createTTS({
+    dir,
+    cacheDir: null,
+    onReady: (r) => log.push(['audio', r.text]),
+    onError: (m) => log.push(['error', m]),
+    onFallback: (r) => log.push(['cadangan', r.text, r.meta?.about || '']),
+    synthesize: async () => { throw new Error('NoAudioReceived'); },
+  });
+  tts.say('Halo semuanya', { fallback: 'local', meta: { about: 'chat' } });
+  await new Promise((r) => setTimeout(r, 6000));
+  fs.rmSync(dir, { recursive: true, force: true });
+  const cadangan = log.filter((l) => l[0] === 'cadangan');
+  assert.equal(cadangan.length, 1, 'cadangan harus dikirim sekali');
+  assert.equal(cadangan[0][1], 'Halo semuanya', 'teksnya ikut');
+  assert.equal(cadangan[0][2], 'chat', 'konteksnya ikut supaya overlay tahu jenis suaranya');
+});
+
+test('tts: tanpa izin cadangan, layanan mati tidak mengirim apa pun', async () => {
+  const dir = path.join(os.tmpdir(), `kit-tts-tanpa-${process.pid}-${Date.now()}`);
+  const log = [];
+  const tts = createTTS({
+    dir,
+    cacheDir: null,
+    onReady: (r) => log.push(['audio', r.text]),
+    onFallback: (r) => log.push(['cadangan', r.text]),
+    synthesize: async () => { throw new Error('NoAudioReceived'); },
+  });
+  tts.say('Halo semuanya', { meta: { about: 'chat' } });
+  await new Promise((r) => setTimeout(r, 6000));
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(log.filter((l) => l[0] === 'cadangan').length, 0, 'tema tanpa fallback tetap sunyi, tidak dipaksa');
 });

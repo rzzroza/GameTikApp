@@ -65,7 +65,7 @@ export function phraseProsody(prosody = {}, i = 0, n = 1) {
   return out;
 }
 
-export function createTTS({ dir, cacheDir, onReady, onError, maxQueue = 12, keepFiles = 40, synthesize }) {
+export function createTTS({ dir, cacheDir, onReady, onError, onFallback, maxQueue = 12, keepFiles = 40, synthesize }) {
   fs.mkdirSync(dir, { recursive: true });
   for (const f of fs.readdirSync(dir)) { try { fs.unlinkSync(path.join(dir, f)); } catch {} }
   if (cacheDir) fs.mkdirSync(cacheDir, { recursive: true });
@@ -188,7 +188,16 @@ export function createTTS({ dir, cacheDir, onReady, onError, maxQueue = 12, keep
     }
     if (audio && opts.cache && ext === 'mp3') { try { fs.writeFileSync(cacheFile(text, voice, prosody), audio); } catch {} }
     if (audio && !opts.warm) publish(audio, ext, text, opts.meta);
-    else if (!audio && !opts.warm) onError?.(`Suara gagal: ${lastErr?.message || lastErr}`);
+    else if (!audio && !opts.warm) {
+      // Layanan TTS bisa mati sewaktu-waktu (edge-tts memakai layanan tidak resmi).
+      // Kalau tema mengizinkan cadangan, minta overlay bersuara dengan TTS perangkat:
+      // tanpa akun, tanpa unduhan, dan tetap terdengar walau internet bermasalah.
+      const siapCadangan = Boolean(opts.fallback) && Boolean(onFallback);
+      onError?.(siapCadangan
+        ? `Suara utama gagal (${lastErr?.message || lastErr}), memakai suara bawaan perangkat`
+        : `Suara gagal: ${lastErr?.message || lastErr}`);
+      if (siapCadangan) onFallback({ text, voice, prosody, meta: opts.meta });
+    }
     busy = false;
     speaking = false;
     setTimeout(pump, opts.warm && !queue.length ? 1200 : 300); // space out pre-synthesis so the service doesn't block; if a real line is waiting, do it now

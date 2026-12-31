@@ -15,3 +15,7 @@ mobile/android/keystore/release.keystore
 # local-only planning notes and editor settings
 .superpowers/
 .claude/
+
+# 3D host models: large (tens of MB) and licensed per-download, so they stay out of the repo.
+# Put them in themes/<id>/assets/3d/ locally; see themes/taila/CREDITS.md for the license.
+themes/*/assets/3d/*.glb

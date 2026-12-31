@@ -43,7 +43,7 @@
     ['/settings', 'Setelan', '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>'],
   ];
 
-  function mountNav() {
+  function mountNav(panelAda = true) {
     if (document.getElementById('appNav')) return;
     const nav = document.createElement('nav');
     nav.id = 'appNav';
@@ -52,6 +52,9 @@
     const inner = document.createElement('div');
     inner.className = 'app-nav-inner';
     for (const [href, label, path] of ROUTES) {
+      // Tema tanpa host.html tidak punya panel sendiri: server mengalihkan /panel ke /games,
+      // jadi tab Panel hanya menampilkan halaman Game dua kali.
+      if (href === '/panel' && !panelAda) continue;
       const a = document.createElement('a');
       a.href = href;
       if (href === `/${page}`) a.setAttribute('aria-current', 'page');
@@ -121,6 +124,7 @@
       const a = document.createElement('a'); a.className = 'btn primary'; a.href = '/live'; a.textContent = 'Buka halaman Live';
       const b = document.createElement('a'); b.className = 'btn'; b.href = '/games'; b.textContent = 'Pilih game';
       const c = document.createElement('a'); c.className = 'btn'; c.href = '/panel'; c.textContent = 'Panel host';
+      c.id = 'quickPanel';
       quick.append(a, b, c);
     }
     try {
@@ -135,6 +139,7 @@
       setText('homeTheme', active ? active.name : health.theme);
       setText('homeVersion', `Open Stream ${health.version}`);
       setText('homeUptime', diag ? formatDuration(diag.uptimeSec || 0) : '-');
+      if (health.features && health.features.panel === false) $('quickPanel')?.remove();
       const dot = $('homeDot');
       if (dot) dot.className = 'dot ' + (health.live || 'idle');
       mountFirstRun(Boolean(diag?.onboardingDone));
@@ -312,7 +317,7 @@
     let send = null;
     let definitions = [];
     let values = {};
-    const rangeUnit = (def) => def.unit || (['voiceVolume', 'voiceSoftness', 'musicVolume', 'sfxVolume', 'liveBoardOpacity'].includes(def.id) ? '%' : ['hostCommentEvery', 'liveBoardInterval'].includes(def.id) ? ' detik' : '');
+    const rangeUnit = (def) => def.unit || (['voiceVolume', 'musicVolume', 'sfxVolume'].includes(def.id) ? '%' : ['hostCommentEvery'].includes(def.id) ? ' detik' : '');
     const renderOutputs = () => {
       for (const def of definitions) {
         if (def.type !== 'range') continue;
@@ -324,12 +329,6 @@
       const id = def.id;
       if (id.startsWith('ai')) return 'Otak AI';
       if (/^(voice|gameHostVoice|commentHostVoice|hostComment|hostAntiCollision|gameVoice)/.test(id)) return 'Suara host';
-      if (id === 'liveBoardEnabled') return 'Tempel Live';
-      if (id.startsWith('liveBoard')) {
-        return /^liveBoard(Like|Gift|Comment|Follow|Share|Active|Totals|Recent|Goal)$/.test(id)
-          ? 'Kategori Tempel Live'
-          : 'Tampilan Tempel Live';
-      }
       return 'Tampilan dan overlay';
     };
     let savedTimer = null;
@@ -588,7 +587,18 @@
   function init() {
     document.body.classList.add('app');
     initPanelFrame();
+    // Navigasi butuh tahu apakah tema aktif punya panel host sendiri. Health murah dan
+    // sudah dipanggil halaman lain, jadi tab Panel disembunyikan setelah jawabannya datang.
     mountNav();
+    api('/api/health')
+      .then((h) => {
+        if (h?.features?.panel === false) {
+          document.querySelector('nav a[href="/panel"]')?.remove();
+          const panelSection = document.querySelector('section[data-view="panel"]');
+          if (panelSection && page === 'panel') location.replace('/games');
+        }
+      })
+      .catch(() => {});
     mountBackHandling();
     startNativeServer();
     if (page === 'home') initHome();

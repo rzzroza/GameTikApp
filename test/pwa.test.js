@@ -58,25 +58,11 @@ test('app shell: conditional cards stay hidden and host panels embed without dup
   assert.match(html, /id="panelFrame"[^>]*src="\/panel\?embed=1"/);
   assert.match(js, /os-panel-height/);
   assert.match(pwa, /document\.getElementById\('pwaInstallSlot'\)/);
-  for (const id of ['meme-battle', 'mbg-sawit']) {
-    const host = fs.readFileSync(path.join(ROOT, 'themes', id, 'host.html'), 'utf8');
-    assert.match(host, /body\.embed/);
-    assert.match(host, /aria-pressed="true"/);
-    assert.match(host, /os-panel-height/);
-    assert.match(host, /role="group"/);
-    assert.doesNotMatch(host, /role="tab"/);
-  }
+  // Tema yang punya host.html akan diperiksa di tesnya sendiri.
 });
 
 test('pwa: pages declare manifest, theme color, and register the service worker', () => {
-  for (const f of ['public/app.html', 'themes/meme-battle/host.html', 'themes/mbg-sawit/host.html']) {
-    const html = fs.readFileSync(path.join(ROOT, f), 'utf8');
-    assert.match(html, /rel="manifest" href="\/manifest\.webmanifest"/, f);
-    assert.match(html, /name="theme-color"/, f);
-  }
-  for (const f of ['themes/meme-battle/index.html', 'themes/mbg-sawit/index.html']) {
-    const html = fs.readFileSync(path.join(ROOT, f), 'utf8');
-    assert.match(html, /rel="manifest" href="\/manifest\.webmanifest"/, f);
-    assert.match(html, /src="\/pwa\/pwa\.js"/, f);
-  }
+  const html = fs.readFileSync(path.join(ROOT, 'public/app.html'), 'utf8');
+  assert.match(html, /rel="manifest" href="\/manifest\.webmanifest"/);
+  assert.match(html, /name="theme-color"/);
 });

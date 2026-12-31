@@ -24,19 +24,71 @@
     theme: null,
     state: null,
     settings: {},
+    init: null,
     muted: new URLSearchParams(location.search).has('mute'),
     connected: false,
-    on(kind, fn) { (handlers[kind] ||= []).push(fn); return Live; },
+    on(kind, fn) {
+      (handlers[kind] ||= []).push(fn);
+      // Listener yang mendaftar setelah koneksi siap tetap menerima keadaan awal.
+      // Tanpa ini, kit.js yang dimuat setelah pustaka besar (Live2D) tidak pernah
+      // mendapat "ready" dan overlay tidak pernah dibangun.
+      if (Live.init) {
+        if (kind === 'ready') {
+          const m = Live.init;
+          queueMicrotask(() => { try { fn({ theme: m.theme, players: m.players || [], state: m.state, guide: m.guide, game: m.game || null }); } catch (e) { console.error(e); } });
+        } else if (kind === 'state') {
+          queueMicrotask(() => { try { fn(Live.state); } catch (e) { console.error(e); } });
+        } else if (kind === 'settings') {
+          queueMicrotask(() => { try { fn(Live.settings); } catch (e) { console.error(e); } });
+        } else if (kind === 'guide' && Live.init.guide) {
+          queueMicrotask(() => { try { fn(Live.init.guide); } catch (e) { console.error(e); } });
+        }
+      }
+      return Live;
+    },
     emit(kind, data) {
       for (const fn of handlers[kind] || []) try { fn(data); } catch (e) { console.error(`[Live] kesalahan di handler "${kind}"`, e); }
       if (kind !== 'state' && kind !== 'ready') for (const fn of handlers['*'] || []) try { fn(data); } catch (e) { console.error(e); }
     },
   };
 
+  // ---------- Orientasi ----------
+  // Tema boleh punya tata letak berbeda untuk layar tegak dan miring.
+  // Overlay memberi tahu server lewat ?orient=landscape, dan memuat ulang halaman
+  // sekali bila layar berputar supaya kanvas serta model dibangun dari nol.
+  Live.orient = function () {
+    // ?orient=portrait|landscape memaksa, berguna untuk OBS dan pratinjau
+    const fixed = new URLSearchParams(location.search).get('orient');
+    if (fixed === 'portrait' || fixed === 'landscape') return fixed;
+    return innerWidth > innerHeight ? 'landscape' : 'portrait';
+  };
+  Live.orientQuery = () => (Live.orient() === 'landscape' ? '?orient=landscape' : '');
+  let reloadingForOrient = false;
+  function watchOrientation() {
+    const apply = () => {
+      if (reloadingForOrient) return;
+      const want = Live.orient();
+      if (Live.builtOrient === want) return;
+      reloadingForOrient = true;
+      // Pertahankan parameter lain (token, safe, mute) saat memuat ulang.
+      const u = new URL(location.href);
+      if (new URLSearchParams(location.search).has('orient')) {
+        u.searchParams.set('orient', want);
+      }
+      location.replace(u.toString());
+    };
+    addEventListener('orientationchange', () => setTimeout(apply, 250));
+    addEventListener('resize', apply);
+  }
+  Live.startOrientationWatch = function () {
+    Live.builtOrient = Live.orient();
+    watchOrientation();
+  };
+
   // ---------- Connection ----------
   let retry = 500;
   function connect() {
-    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws${Live.orientQuery()}`);
     ws.onopen = () => { retry = 500; ws.send(JSON.stringify({ type: 'hello', role: 'overlay' })); };
     ws.onmessage = (m) => {
       let msg;
@@ -47,6 +99,9 @@
         Live.game = msg.game || null;
         Live.settings = msg.settings || {};
         Live.connected = true;
+        // Disimpan supaya listener yang mendaftar belakangan (kit.js dimuat setelah
+        // pustaka besar seperti Live2D) tetap menerima "ready" dan "state" awal.
+        Live.init = msg;
         banner(false);
         Live.emit('ready', { theme: msg.theme, players: msg.players || [], state: msg.state, guide: msg.guide, game: msg.game || null });
         Live.emit('state', msg.state);

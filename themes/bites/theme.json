@@ -1,0 +1,351 @@
+{
+  "name": "BITES · Dua Host",
+  "description": "Dua host Live2D, Arian dan Lucian dari BITES Manga. Membalas komentar dan gift dengan AI, mulut bergerak saat berbicara, mata berkedip, dan rambut bergoyang.",
+  "width": 1080,
+  "height": 1920,
+  "hosts": [
+    {
+      "id": "arian",
+      "label": "Arian",
+      "model": "assets/live2d/arian/Arian Chibi.model3.json",
+      "x": 0.245,
+      "y": 0.8438,
+      "height": 0.39
+    },
+    {
+      "id": "lucian",
+      "label": "Lucian",
+      "model": "assets/live2d/lucian/Lucian Chibi.model3.json",
+      "x": 0.755,
+      "y": 0.8438,
+      "height": 0.39
+    }
+  ],
+  "ai": {
+    "enabled": true,
+    "baseUrl": "https://api.deepseek.com",
+    "model": "deepseek-chat",
+    "timeoutMs": 8000,
+    "context": 4,
+    "bigGiftCoins": 100,
+    "persona": "Kamu Arian dan Lucian, dua host live kakak-beradik dari BITES Manga. Arian ramah dan penyemangat, Lucian tenang dan sedikit usil. Kamu sedang live bersama. Balas dalam bahasa Indonesia, maksimal 25 kata, sebut nama penonton, jangan pernah menulis link, emoji, atau kata kasar.",
+    "fallback": {
+      "netral": [
+        "Halo {ten}, makasih sudah mampir ke live Arian dan Lucian!",
+        "{ten}, ada cerita seru apa hari ini?",
+        "Aku dengerin kok, {ten}. Ayo ngobrol bareng!"
+      ],
+      "senyum": [
+        "Wah, {ten} bilang {chat}. Aku senang banget dengarnya!",
+        "Hihi, {ten} lucu deh. Makasih ya sudah komentar!",
+        "{ten}, komentarmu bikin suasana live jadi hangat!"
+      ],
+      "malu": [
+        "Eh, {ten} jangan menggoda terus dong, malu ah.",
+        "Hihihi, {ten} ini bikin deg-degan saja."
+      ],
+      "kaget": [
+        "Eh, serius {ten}? Aku sampai kaget dengar itu!",
+        "Wah, {ten} tiba-tiba bilang begitu, aku kaget!"
+      ],
+      "cemberut": [
+        "Hmph, {ten} itu ya, aku sedikit cemberut sekarang.",
+        "{ten}, jangan jail ah, aku lagi mode jutek nih."
+      ],
+      "sedih": [
+        "Aduh, {ten} sedih ya? Aku temani deh, semangat ya.",
+        "Aku ikut sedih dengar cerita {ten}, peluk jauh ya."
+      ],
+      "bangga": [
+        "Aku bangga banget sama {ten}! Keren terus ya.",
+        "Wih, {ten} hebat! Aku ikut bangga deh."
+      ],
+      "gift": [
+        "Makasih banyak {ten} untuk {chat}-nya, aku senang sekali!",
+        "Wah, {ten} kirim {chat}! Terima kasih ya, manis banget."
+      ],
+      "bigGift": [
+        "Luar biasa, {ten} kirim {chat} banyak banget! Aku sampai kaget, makasih ya!",
+        "Wih, {ten} baik banget, {chat}-nya besar! Aku bangga dan senang sekali."
+      ]
+    }
+  },
+  "actions": [
+    {
+      "id": "spark",
+      "label": "Kilau kecil",
+      "icon": "",
+      "card": "GIFT",
+      "description": "Host tersenyum dan berkilau",
+      "steps": [
+        {
+          "sound": "small"
+        },
+        {
+          "fx": "emit",
+          "preset": "spark",
+          "at": "center",
+          "count": 12
+        }
+      ]
+    },
+    {
+      "id": "party",
+      "label": "Sorakan",
+      "icon": "",
+      "card": "GIFT BESAR",
+      "description": "Confetti dan host bersorak",
+      "steps": [
+        {
+          "sound": "big"
+        },
+        {
+          "fx": "emit",
+          "preset": "confetti",
+          "at": "center",
+          "count": 70
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "joinMode": "all",
+    "joinKeywords": [
+      "halo",
+      "hai",
+      "hi"
+    ],
+    "bigGiftCoins": 100,
+    "giftTiers": [
+      {
+        "minCoins": 1,
+        "action": "spark",
+        "label": "Gift kecil"
+      },
+      {
+        "minCoins": 100,
+        "action": "party",
+        "label": "Gift besar"
+      }
+    ],
+    "giftOverrides": [],
+    "chatCommands": [
+      {
+        "keywords": [
+          "halo",
+          "hai",
+          "hi"
+        ],
+        "match": "exact",
+        "action": "spark",
+        "label": "Sapa",
+        "cooldownMs": 8000
+      }
+    ]
+  },
+  "characters": [],
+  "animations": {},
+  "npcs": [],
+  "titles": [
+    {
+      "minCoins": 0,
+      "label": "Penonton"
+    },
+    {
+      "minCoins": 50,
+      "label": "Teman dekat"
+    },
+    {
+      "minCoins": 500,
+      "label": "Pendukung utama"
+    }
+  ],
+  "goals": [
+    {
+      "id": "likes",
+      "metric": "likes",
+      "label": "Target suka",
+      "every": 1000
+    }
+  ],
+  "voice": {
+    "enabled": true,
+    "voice": "id-ID-GadisNeural",
+    "prosody": {
+      "pitch": "+18%",
+      "rate": 0.96
+    },
+    "fallback": "local",
+    "giftMinCoins": 1,
+    "gift": [],
+    "bigGift": [],
+    "join": [],
+    "chat": [],
+    "follow": [],
+    "title": [],
+    "goal": [],
+    "draw": [],
+    "cooldown": {},
+    "delay": {},
+    "fallbackWords": [],
+    "voices": {
+      "female": {
+        "voice": "id-ID-GadisNeural",
+        "prosody": {
+          "pitch": "+18%",
+          "rate": 0.96
+        }
+      },
+      "male": {
+        "voice": "id-ID-ArdiNeural",
+        "prosody": {
+          "pitch": "-2%",
+          "rate": 0.97
+        }
+      },
+      "second": {
+        "voice": "id-ID-ArdiNeural",
+        "prosody": {
+          "pitch": "-6%",
+          "rate": "0.94"
+        }
+      }
+    }
+  },
+  "periodic": {
+    "everyMinutes": 4,
+    "quietSeconds": 20,
+    "title": "INFO",
+    "items": []
+  },
+  "prompts": {
+    "everySeconds": 90,
+    "quietSeconds": 25,
+    "items": []
+  },
+  "hud": {
+    "title": false,
+    "counters": false,
+    "giftCard": false,
+    "tiers": false,
+    "board": false,
+    "ticker": false,
+    "goal": false,
+    "guide": false
+  },
+  "colors": {
+    "accent": "#e05b8a",
+    "border": "rgba(224,91,138,.55)",
+    "panel": "rgba(42,29,42,.9)",
+    "glow": "rgba(107,192,232,.7)"
+  },
+  "sounds": {},
+  "text": {},
+  "settings": [
+    {
+      "id": "aiApiKey",
+      "label": "API key DeepSeek",
+      "type": "text",
+      "secret": true,
+      "default": ""
+    },
+    {
+      "id": "aiBaseUrl",
+      "label": "Alamat API (OpenAI-compatible)",
+      "type": "text",
+      "default": "https://api.deepseek.com"
+    },
+    {
+      "id": "aiModel",
+      "label": "Model AI",
+      "type": "text",
+      "default": "deepseek-chat"
+    },
+    {
+      "id": "aiCooldownMs",
+      "label": "Jeda setelah balasan",
+      "type": "range",
+      "min": 1000,
+      "max": 10000,
+      "step": 500,
+      "default": 3000,
+      "unit": " ms"
+    },
+    {
+      "id": "voiceEnabled",
+      "label": "Suara host aktif",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "hostComment",
+      "label": "Host membalas komentar dan gift",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "secondHost",
+      "label": "Lucian menanggapi Arian",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "voiceVolume",
+      "label": "Volume suara host",
+      "type": "range",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "default": 90,
+      "unit": "%"
+    },
+    {
+      "id": "hostSize",
+      "label": "Ukuran host",
+      "type": "range",
+      "min": 50,
+      "max": 250,
+      "step": 5,
+      "default": 100,
+      "unit": "%"
+    },
+    {
+      "id": "hostX",
+      "label": "Geser host kiri-kanan",
+      "type": "range",
+      "min": -50,
+      "max": 50,
+      "step": 5,
+      "default": 0,
+      "unit": "%"
+    },
+    {
+      "id": "hostY",
+      "label": "Geser host naik-turun",
+      "type": "range",
+      "min": -40,
+      "max": 40,
+      "step": 5,
+      "default": 0,
+      "unit": "%"
+    }
+  ],
+  "hosts-landscape": [
+    {
+      "id": "arian",
+      "label": "Arian",
+      "model": "assets/live2d/arian/Arian Chibi.model3.json",
+      "x": 0.28,
+      "y": 0.963,
+      "height": 0.72
+    },
+    {
+      "id": "lucian",
+      "label": "Lucian",
+      "model": "assets/live2d/lucian/Lucian Chibi.model3.json",
+      "x": 0.72,
+      "y": 0.963,
+      "height": 0.72
+    }
+  ]
+}

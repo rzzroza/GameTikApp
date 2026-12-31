@@ -19,6 +19,9 @@
 //   "clips": { "idle": "Idle", "walk": "Walk", "cheer": "Cheer", "dance": "Dance", "wave": "Wave" } }
 //   "pose" / "play" use names from "clips"; otherwise a clip with the same name is looked up (case-insensitive).
 //   "animations": { "bow": { "clip": "Bow", "ms": 1600 } } sets the duration of one run.
+// Model berupa satu adegan utuh (karakter + lantai + panggung) tetap bisa dipakai: mesh yang jauh
+// lebih pendek dari keseluruhan dibuang, jadi hanya karakternya yang tampil. Kaki model juga
+// diturunkan otomatis ke lantai walau sumbu Y aslinya bukan nol.
 // Without a model, a placeholder (body + head) is drawn that bows, bobs and jumps on its own.
 // Prebuilt stage (moving lights, lasers, video screens) and 3D effects: scene.json "stage", steps "stage" / "fx3d" (see sdk/stage3d.js).
 // Layar hijau untuk chroma key di OBS: pengaturan "Latar hijau" di panel host atau ?chroma; menyembunyikan lantai, scene, dan kabut.
@@ -134,9 +137,16 @@
     chars = (theme.characters || []).map((ch) => ({ ...ch, ready: false }));
     if (!chars.length) chars = [{ id: 'default', label: 'Penonton', placeholder: true }];
     for (const ch of chars) if (ch.model) loaderGLTF.load(ch.model, (g) => {
-      const box = new T.Box3().setFromObject(g.scene);
-      ch.unit = (ch.height ?? 1.7) / Math.max(0.01, box.max.y - box.min.y);
-      ch.gltf = g; ch.ready = true;
+      const box = characterBox(g.scene);
+      const nativeH = Math.max(0.01, box.max.y - box.min.y);
+      ch.unit = (ch.height ?? 1.7) / nativeH;
+      // Model tidak selalu berdiri di y=0 (mis. adegan dengan lantai dan panggung).
+      // Simpan kaki aslinya supaya bisa diturunkan tepat ke lantai saat dipasang.
+      ch.footY = box.min.y;
+      // Beberapa model Sketchfab berupa satu adegan utuh: karakter + lantai + properti.
+      // Kalau begitu ambil bagian terbesar (karakter) saja, sisanya dibuang.
+      const parts = pickCharacterParts(g.scene, box);
+      ch.gltf = g; ch.parts = parts; ch.ready = true;
     }, undefined, () => console.warn(`[Kit.scene3d] belum menemukan ${ch.model}, memakai karakter pengganti`));
 
     seats = (cfg.seats || []).map((s) => ({ ...v3(s), taken: null, vip: true }));
@@ -146,9 +156,25 @@
     ready = true;
     for (const [u, o] of pending.users.splice(0)) ensure(u, o);
     if (pending.top) seatTop(pending.top);
+    if (new URLSearchParams(location.search).has('clips')) setTimeout(reportClips, 1500);
   }
 
   function configure(s) { settings = s || {}; setAmbient(settings.ambientFx !== false); applyChroma(); }
+
+  // ?clips: tampilkan nama animasi di dalam model, supaya "clips" di theme.json bisa disetel tepat.
+  function reportClips() {
+    const lines = [];
+    for (const c of chars) {
+      const list = (c.gltf?.animations || []).map((a) => a.name);
+      lines.push(`${c.id}: ${list.length ? list.join(', ') : '(tidak ada animasi)'}`);
+    }
+    const el = document.createElement('pre');
+    el.id = 'kit-clips';
+    el.style.cssText = 'position:fixed;left:0;top:0;right:0;z-index:9999;margin:0;padding:16px;background:rgba(0,0,0,.86);color:#8ff;font:600 20px monospace;white-space:pre-wrap;pointer-events:none';
+    el.textContent = `Animasi di model (${chars.length} karakter):\n\n${lines.join('\n\n')}`;
+    document.body.append(el);
+    console.log('[Kit.scene3d] animasi:', lines);
+  }
 
   // Green screen (chroma key) for keying in OBS: only people, lights and effects remain on a plain green background
   function applyChroma() {
@@ -264,13 +290,103 @@
   }
 
   // Build (or rebuild after a character change / when a model finishes loading) a person's 3D part
+  // Model karakter kadang diekspor sebagai satu adegan: karakter + lantai + panggung + properti.
+  // Ambil kelompok terbesar saja (badan karakter), buang lantai dan hiasan di sekitarnya.
+  // Ambang sengaja longgar: kalau satu-satunya bagian besar adalah karakternya, tidak ada yang dibuang.
+  function pickCharacterParts(root, wholeBox) {
+    const groups = [];
+    root.traverse((o) => {
+      if (o.isMesh && !o.isSkinnedMesh) groups.push(o);
+      if (o.isSkinnedMesh) groups.push(o);
+    });
+    if (!groups.length) return null;
+    const whole = wholeBox.getSize(new T.Vector3());
+    const boxes = groups.map((o) => {
+      const b = new T.Box3().setFromObject(o);
+      const s = b.getSize(new T.Vector3());
+      return { o, b, volume: Math.max(1e-6, s.x * s.y * s.z) };
+    });
+    const biggest = boxes.reduce((a, b) => (b.volume > a.volume ? b : a));
+    // Bagian "karakter" = semua mesh yang tingginya paling sedikit setengah tinggi keseluruhan.
+    // Lantai dan hiasan kecil biasanya jauh lebih pendek.
+    const minH = whole.y * 0.5;
+    const keep = boxes.filter((x) => x.b.getSize(new T.Vector3()).y >= minH).map((x) => x.o);
+    // Jangan buang apa pun kalau hasilnya kosong atau ada kulit yang ikut terbuang.
+    if (!keep.length) return null;
+    const skinned = boxes.filter((x) => x.o.isSkinnedMesh);
+    if (skinned.some((x) => !keep.includes(x.o))) return null; // jangan pecah karakter ber-skin
+    if (keep.length === boxes.length) return null; // tidak ada yang perlu dibuang
+    return keep;
+  }
+
+  // Bounding box yang mengabaikan mesh "nyasar". Sebagian model Sketchfab punya mesh kecil
+  // (mis. mata) dengan posisi bind jauh dari badan. Box3.setFromObject tidak menghitung hasil
+  // skinning, jadi titik bind itu menarik kotak ke bawah dan membuat karakter terangkat.
+  //
+  // Tinggi median tidak bisa dipakai: pada model ini mesh kecil justru mayoritas, median 0.22,
+  // sedangkan badannya 1.52. Yang membedakan adalah POSISI, bukan tinggi. Jadi:
+  // pakai kotak terbesar sebagai acuan badan, lalu ambil semua mesh yang vertikalnya
+  // beririsan dengan acuan itu + margin.
+  function characterBox(root) {
+    const boxes = [];
+    root.traverse((o) => { if (o.isMesh) boxes.push(new T.Box3().setFromObject(o)); });
+    if (!boxes.length) return new T.Box3().setFromObject(root);
+    const volume = (b) => {
+      const s = b.getSize(new T.Vector3());
+      return Math.max(1e-9, s.x * s.y * s.z);
+    };
+    const core = boxes.reduce((a, b) => (volume(b) > volume(a) ? b : a));
+    const pad = (core.max.y - core.min.y) * 0.35;
+    const lo = core.min.y - pad, hi = core.max.y + pad;
+    const keep = boxes.filter((b) => b.max.y >= lo && b.min.y <= hi);
+    const out = new T.Box3().makeEmpty();
+    for (const b of keep) out.union(b);
+    return out;
+  }
+
   function build(p) {
     if (p.obj) drop(p);
     const c = p.char, g = new T.Group();
     if (c.ready) {
       const m = cloneSkinned(c.gltf.scene);
+      // Buang lantai/panggung bawaan model, sisakan karakternya saja.
+      if (c.parts) {
+        const keepNames = new Set(c.parts.map((o) => o.name));
+        const dropList = [];
+        m.traverse((o) => { if (o.isMesh && !keepNames.has(o.name)) dropList.push(o); });
+        for (const o of dropList) o.parent?.remove(o);
+      }
       m.scale.setScalar(c.unit);
-      m.traverse((o) => { if (o.isMesh) { o.castShadow = renderer.shadowMap.enabled; if (o.isSkinnedMesh) o.frustumCulled = false; } });
+      // Turunkan model supaya telapak kakinya di lantai, bukan di y aslinya.
+      m.position.y = -(c.footY ?? 0) * c.unit;
+      // Dua bug dari model Sketchfab:
+      // 1) mata kadang dirender sebagai quad datar dengan material transparan; tanpa
+      //    depthWrite, quad itu menutupi kelopak dan seluruh wajah jadi pudar.
+      // 2) material transparan lain (rambut tipis, kain) ikut mengurutkan salah,
+      //    dan sebagian mesh menghilang di belakang yang lain.
+      // Perbaikan: mesh wajah selalu opaque dan menulis depth; transparan tetap
+      // tapi diperiksa depths-nya supaya tidak memotong badan.
+      m.traverse((o) => {
+        o.frustumCulled = false;
+        if (!o.isMesh) return;
+        o.castShadow = renderer.shadowMap.enabled;
+        if (o.isSkinnedMesh) o.frustumCulled = false;
+        for (const mat of [].concat(o.material || [])) {
+          if (!mat) continue;
+          if (mat.transparent && mat.opacity >= 0.99) {
+            // material ditandai transparan tapi sepenuhnya opak: perlakukan normal
+            mat.transparent = false;
+            mat.depthWrite = true;
+          }
+          if (/eye|eyelash|face|skin|head/i.test(o.name)) {
+            mat.transparent = false;
+            mat.depthWrite = true;
+            mat.alphaTest = 0;
+            mat.side = T.FrontSide;
+          }
+          mat.needsUpdate = true;
+        }
+      });
       g.add(m);
       p.mixer = new T.AnimationMixer(m); p.actions = {}; p.clip = null;
     } else {
@@ -338,6 +454,18 @@
     wait(p, ms) { p.tasks.push({ type: 'wait', ms }); },
     do(p, fn) { p.tasks.push({ type: 'do', fn }); },
     say(p, text, ms = 6500) { p.bubble = { text: String(text).slice(0, 80), until: now() + ms }; p.lastActive = now(); },
+    /** Mainkan klip "Talk" bila model punya, selama ms milidetik, lalu kembali ke idle. */
+    talk(p, ms = 1500) {
+      if (!p?.mixer) return false;
+      const clip = findClip(p.char, 'talk') || findClip(p.char, 'speak');
+      if (!clip) return false;
+      const a = p.mixer.clipAction(clip);
+      a.reset(); a.setLoop(T.LoopRepeat, Infinity); a.enabled = true; a.setEffectiveWeight(1).play();
+      if (p.cur && p.cur !== a) p.cur.crossFadeTo(a, 0.2, false);
+      p.cur = a; p.clip = 'talk';
+      p.talkUntil = now() + Math.max(600, ms);
+      return true;
+    },
     aura(p, level = 1) { p.aura = Math.max(p.aura, level); },
     boost(p, scale = 1.25, ms = 4000) { p.boost = scale; p.boostUntil = now() + ms; },
     /** Top of the head projected into the frame; h is the person's height in pixels. */
@@ -356,10 +484,16 @@
     const want = String(c.clips?.[name] || name).toLowerCase();
     return list.find((a) => a.name.toLowerCase() === want) || list.find((a) => a.name.toLowerCase().endsWith('|' + want)) || list.find((a) => a.name.toLowerCase().includes(want)) || null;
   }
+  // Model dengan satu klip panjang (mis. adegan pendek) tetap bergerak: pakai klip pertama untuk idle.
+  function idleFallback(c) {
+    const list = c.gltf?.animations || [];
+    return list.length ? list[0] : null;
+  }
   function action(p, name) {
     if (!p.mixer) return null;
     if (p.actions[name] !== undefined) return p.actions[name];
-    const clip = findClip(p.char, name);
+    let clip = findClip(p.char, name);
+    if (!clip && name === 'idle') clip = idleFallback(p.char);
     return (p.actions[name] = clip ? p.mixer.clipAction(clip) : null);
   }
   function setClip(p, name, once = false) {
@@ -415,6 +549,15 @@
 
   // Set the position, heading and motion of the 3D part from the person's state
   const focusXZ = () => worldPoint('focus') || worldPoint('stage') || { x: 0, z: -10 };
+  // Model punya klip "Talk": biarkan mulut bergerak selama garis suara diputar.
+  function syncTalk(p, t) {
+    if (!p.talkUntil) return;
+    if (t < p.talkUntil) return;
+    p.talkUntil = 0;
+    p.clip = null;
+    setClip(p, 'idle');
+  }
+
   function sync(p, t, dt, animate) {
     const g = p.obj;
     if (!g) return;
@@ -425,7 +568,7 @@
     if (!p.walking && !p.task) { const f = cfg.facing === 'camera' ? camera.position : focusXZ(); p.heading = Math.atan2(f.x - p.wx, f.z - p.wz); }
     let d = p.heading - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
     g.rotation.y += d * Math.min(1, dt / 120);
-    const name = p.walking ? 'walk' : p.anim ? p.anim.name : p.pose || 'idle';
+    const name = p.talkUntil && t < p.talkUntil ? 'talk' : p.walking ? 'walk' : p.anim ? p.anim.name : p.pose || 'idle';
     if (p.mixer) {
       setClip(p, name);
       if (animate) { p.mixer.update((dt + (p.skipped || 0)) / 1000); p.skipped = 0; } else p.skipped = (p.skipped || 0) + dt;
@@ -535,7 +678,7 @@
       animatedIds = new Set(all.slice().sort((a, b) => Math.hypot(a.wx - c.x, a.wz - c.z) - Math.hypot(b.wx - c.x, b.wz - c.z)).slice(0, maxA).map((p) => p.id));
     }
     const tick = Math.floor(t / 16) % 4 === 0;
-    for (const p of all) sync(p, t, dt, animatedIds.has(p.id) || p.task || tick);
+    for (const p of all) { syncTalk(p, t); sync(p, t, dt, animatedIds.has(p.id) || p.task || tick); }
     for (const e of emitters) { const at = point(e.at) || { x: W / 2, y: H / 2 }; e.o.x = at.x; e.o.y = at.y; }
     stage?.update(t, dt);
     if (composer && !chromaOn) composer.render(); else renderer.render(scene3, camera); // green screen: skip bloom to keep the background color exact

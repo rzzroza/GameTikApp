@@ -1,6 +1,6 @@
 # Arah desain Open Stream
 
-Dokumen ini merangkum arah visual, tipografi, gerak, dan perilaku antarmuka untuk dua game TikTok LIVE serta shell PWA/aplikasi mobile.
+Dokumen ini merangkum arah visual, tipografi, gerak, dan perilaku antarmuka tema BITES serta shell PWA/aplikasi mobile.
 
 ## Identitas visual
 
@@ -44,24 +44,23 @@ Token didefinisikan di `:root` pada `public/pwa/app.css` (`--bg`, `--surface`, `
 
 ## Host dan suara
 
-- Dua host karakter: Host Game memakai `assets/host.png` (dipotong di leher untuk napas dan gerak kepala) dan Host Komentar dan Gift memakai `assets/host-comment.png`.
-- Host Game memimpin alur game dan pengumuman fase, hasil, peringkat, serta gift. Host Komentar menampilkan komentar yang lolos filter dan terima kasih gift.
-- Voice Indonesia: `id-ID-GadisNeural` (perempuan) dan `id-ID-ArdiNeural` (laki-laki), prosody terpisah. Host Game default laki-laki, Host Komentar default perempuan.
-- Anti-bentrok: server mengantrekan kalimat dan melewati komentar saat pengumuman game atau gift sedang berbunyi. Overlay memutar TTS satu per satu.
-- Warm-up: autopilot berjalan sejak awal, tetapi suara game ditahan sampai koneksi LIVE tersambung, ada event penonton, atau host menekan tombol game.
+- Satu tema aktif: `themes/bites` dengan dua host Live2D, Arian (kiri) dan Lucian (kanan). Model Cubism 3 dimuat lewat `public/sdk/live2d.js`.
+- Kedua host bergiliran menjawab komentar dan gift. Balasan disusun `src/core/ai-host.js`; bila API belum diisi, dipakai balasan lokal dari `ai.fallback` di `theme.json`.
+- Voice Indonesia: `id-ID-GadisNeural` (perempuan) dan `id-ID-ArdiNeural` (laki-laki), prosody terpisah di `voice.voices`. `voice.voices.second` memberi prosodi berbeda untuk host kedua.
+- Anti-bentrok: server mengantrekan kalimat dan melewati komentar saat pengumuman lain sedang berbunyi. Overlay memutar TTS satu per satu.
+- Warm-up: autopilot berjalan sejak awal, tetapi suara ditahan sampai koneksi LIVE tersambung, ada event penonton, atau host menekan tombol suara.
 
 ## Gerak
 
-- Kartu Vote: masuk bertahap 420 ms saat dibagi atau diacak Rose; chip suara membesar 260 ms saat jumlah naik; kartu menang memakai aksen; baris peringkat masuk bertahap 340 ms.
-- Timer: bar menyusut tiap tick dan berdenyut di 5 detik terakhir.
-- Host: napas kontinu, kepala menoleh, gestur per momen (`wave`, `cheer`, `warn`, `thanks`, `ask`), kedip 2 sampai 6 detik, mulut mengikuti amplitudo suara.
-- MBG vs SAWIT: panggung Three.js dengan kamera halus, tumpukan porsi dan sawit mengikuti state server, partikel terbatas, dan SFX saat peran bertukar atau gift.
+- Host: napas kontinu, kedip 2 sampai 6 detik, mulut mengikuti amplitudo suara, dan toleh kepala halus. Semua lewat parameter Cubism, bukan animasi CSS.
+- Gift kecil memberi kilau; gift 100 koin ke atas memberi confetti. Jumlah partikel dibatasi.
+- Pindah orientasi memuat ulang halaman dengan `scene.json` atau `scene-landscape.json`, sehingga posisi host dan lantai tetap benar.
 - Semua gerak dilewati di bawah `prefers-reduced-motion: reduce`. Partikel dan suara selalu dibatasi.
 
 ## Layout
 
-- Vote Kebiasaan: portrait 1080x1920; desktop dan HP landscape memakai kanvas 1920x1080 dengan papan di kiri, dua host di kanan, dan kartu berjajar.
-- MBG vs SAWIT: panggung 3D dua warung dengan kanvas portrait 1080x1920 atau landscape 1920x1080 otomatis saat layar lebih lebar daripada tinggi (`stage.dataset.layout`), renderer dan kamera menyesuaikan ukuran, papan skor dan host berpindah ke kiri/kanan, tumpukan porsi dan sawit dibatasi 12 item per warung dan sisa hitungannya ditampilkan sebagai penanda `+N lagi`.
+- Portrait 1080x1920 memakai `scene.json`; landscape 1920x1080 memakai `scene-landscape.json`. Orientasi dipilih otomatis dari perbandingan lebar dan tinggi layar, dan bisa dipaksa dengan `?orient=portrait` atau `?orient=landscape` untuk OBS.
+- Kaki host menempel di lantai yang terlihat. Posisi dihitung dari `getDrawableVertices()` model, lalu digeser pengaturan `hostSize`, `hostX`, dan `hostY` di halaman Setelan (pengali, bukan piksel, supaya tetap sah di dua orientasi).
 - Overlay tidak pernah menampilkan tombol pembaruan, ganti server, atau kontrol host agar tidak terekam live.
 
 ## Halaman aplikasi dan navigasi
@@ -71,19 +70,11 @@ Token didefinisikan di `:root` pada `public/pwa/app.css` (`--bg`, `--surface`, `
 - Back Android kembali ke halaman sebelumnya atau Beranda, tidak langsung menutup aplikasi dari halaman panel, live, atau halaman lain.
 - Beranda menampilkan status server dan live, pemeriksaan perangkat, panduan awal 4 langkah, dan banner pembaruan bila ada rilis baru.
 - Game menampilkan kartu per tema dengan nama, deskripsi, badge aktif, dan tombol **Pakai untuk live**; hanya kartu game aktif yang punya tautan **Lihat overlay**. Satu kolom di HP, dua kolom mulai 720px, tombol minimal 44px.
-- Panel menyematkan `host.html` game aktif lewat `/panel?embed=1`. `/control` diarahkan ke `/panel`; tema tanpa `host.html` diarahkan ke `/games`.
-- Panel host memakai `/pwa/app.css` yang sama dan dibagi menjadi tab: Ringkasan, Kontrol, Gift custom (MBG vs SAWIT) atau Statistik (Vote Kebiasaan), dan Aktivitas. Kontrol tes manual dihapus; pengaturan suara dan tampilan ditautkan ke `/settings`.
+- Panel menyematkan `host.html` tema aktif lewat `/panel?embed=1`. Tema tanpa `host.html` diarahkan ke `/games`. Tema `themes/bites` belum punya `host.html`, jadi panel tindakannya memakai halaman Setelan.
+- Panel host memakai `/pwa/app.css` yang sama. Kontrol tes manual sudah dihapus; pengaturan suara dan tampilan ditautkan ke `/settings`.
 - Live memuat status koneksi, form username TikTok (Sambung/Putus), serta tombol buka overlay dan cek area aman.
 - Server memuat port lokal, kontrol satu jaringan, tunnel luar jaringan, token kontrol, dan diagnostik. Pengaturan jaringan, tunnel, token, dan port disembunyikan untuk perangkat jarak jauh.
-- Setelan mengelompokkan Suara host, Tempel Live, Tampilan dan overlay, info aplikasi (pembaruan, izin baterai, ganti server), serta hapus data lokal.
-
-## Tempel Live
-
-- Vote Kebiasaan sehari-hari memiliki markup `#liveBoard` di overlay, gaya di `overlay.css`, logika di `public/sdk/live-board.js`, dan pengaturan di halaman Setelan. MBG vs SAWIT belum memakai Tempel Live.
-- Data server: `state.boards` berisi 8 teratas per kategori (`like`, `gift`, `comment`, `follow`, `share`, `active`), `state.recent` berisi 12 event terakhir, ditambah `totals`, `viewers`, `goals`.
-- Bawaan: aktif, Top Gift lalu Top Like, berputar 8 detik, 5 baris, kanan bawah, kartu kertas terang, ukuran sedang, kepekatan 100%.
-- Mode: putar (satu kategori per halaman), duo (dua kategori berdampingan), tumpuk (grid 3 kolom, 3 baris per kategori). Target Live disembunyikan bila tema tidak punya `goals`.
-- Nama penonton dan komentar masuk lewat `textContent`. Rotasi memakai `setInterval` yang direset saat pengaturan berubah.
+- Setelan mengelompokkan Otak AI, Suara host, Tampilan dan overlay (termasuk ukuran dan posisi host), info aplikasi, serta hapus data lokal.
 
 ## PWA dan aplikasi mobile
 

@@ -1,6 +1,6 @@
 // Kepadatan chat menentukan perilaku host.
 //
-// Ramai: host kedua diam supaya tidak berisik, dan Niszaaa hanya membalas yang penting.
+// Ramai: host kedua diam supaya tidak berisik, host utama hanya membalas yang penting.
 // Sepi: host kedua aktif mengisi kekosongan.
 //
 // Laju dihitung dari jendela waktu, bukan penghitung yang hanya bertambah, agar
@@ -42,16 +42,4 @@ export function createCrowdMeter({ now = () => Date.now(), windowMs = JENDELA_MS
 // sudah cukup cepat sehingga dua host berbicara bersamaan terasa berisik.
 export const CROWD_DEFAULTS = {
   busyThreshold: 20,   // komentar per menit
-  quietSeconds: 45,    // tanpa komentar selama ini berarti sepi
 };
-
-/**
- * Keputusan tunggal yang dipakai server: bolehkah host kedua bicara sekarang?
- * Ramai berarti tidak, sepi berarti ya.
- */
-export function secondHostAllowed({ rate, lastChatAt, now = Date.now(), threshold = CROWD_DEFAULTS.busyThreshold, quietMs = CROWD_DEFAULTS.quietSeconds * 1000 } = {}) {
-  if (rate >= threshold) return { allow: false, reason: 'ramai' };
-  const diam = lastChatAt ? now - lastChatAt : Infinity;
-  if (diam >= quietMs) return { allow: true, reason: 'sepi' };
-  return { allow: false, reason: 'menunggu' };
-}

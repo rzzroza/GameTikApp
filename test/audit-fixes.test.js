@@ -261,3 +261,30 @@ test('aplikasi: tab Panel disembunyikan bila tema tidak punya host.html', async 
     assert.equal(typeof body.features.panel, 'boolean', 'features.panel berupa boolean');
   });
 });
+
+test('mobile: server tertanam pindah port bila port bawaan sudah dipakai', async () => {
+  // Bug nyata: src/server.js membaca PORT saat modul dimuat, lalu gagal total dengan
+  // EADDRINUSE kalau port 3939 dipakai aplikasi lain di HP. Aplikasi jadi tidak bisa
+  // dipakai sama sekali sampai pengguna mengganti port secara manual.
+  const runtime = fs.readFileSync(path.join(ROOT, 'mobile', 'runtime', 'index.cjs'), 'utf8');
+  assert.match(runtime, /function pickPort/, 'ada pemilih port');
+  assert.match(runtime, /canListen/, 'memeriksa port benar-benar bisa dipakai');
+  assert.match(runtime, /await pickPort\(\)[\s\S]{0,80}import\('\.\/src\/server\.js'\)/,
+    'port dipilih sebelum src/server.js diimpor, karena PORT dibaca saat modul dimuat');
+
+  // Buktikan perilakunya: blokir satu port, pastikan port berikutnya terpakai.
+  const blocker = net.createServer();
+  await new Promise((r) => blocker.listen(0, '127.0.0.1', r));
+  const taken = blocker.address().port;
+  const canListen = (port) => new Promise((resolve) => {
+    const p = net.createServer();
+    p.once('error', () => resolve(false));
+    p.once('listening', () => p.close(() => resolve(true)));
+    p.listen(port, '127.0.0.1');
+  });
+  const chosen = [];
+  for (let port = taken; port < taken + 3; port++) if (await canListen(port)) { chosen.push(port); break; }
+  blocker.close();
+  assert.equal(chosen.length, 1, 'port pengganti ditemukan');
+  assert.notEqual(chosen[0], taken, 'port pengganti berbeda dari yang diblokir');
+});

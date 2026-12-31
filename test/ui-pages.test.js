@@ -142,7 +142,17 @@ test('halaman Setelan: grup terlipat, satu grup terbuka, dan bisa dibuka dengan 
   // Syaratnya harus bergantung pada isi: "belum ada grup tergambar".
   assert.match(syarat[1], /childElementCount|!fields\./, `grup pertama dibuka, syarat: ${syarat[1]}`);
   assert.match(js, /setting-group/, 'kelas grup dipertahankan');
-  // <details> asli berarti keyboard dan pembaca layar bekerja tanpa JavaScript tambahan.
+
+  // Server mengirim pesan `settings` setiap kali ada nilai berubah, dan itu memanggil
+  // render(). Sebelum diperbaiki, setiap perubahan membangun ulang seluruh daftar:
+  // grup yang baru dibuka menutup sendiri, dan slider diganti di tengah seret.
+  assert.match(js, /const render = \(paksa\)/, 'render menerima penanda paksa');
+  const awalRender = js.indexOf('const render = (paksa)');
+  const badan = js.slice(awalRender, js.indexOf('renderOutputs();', awalRender));
+  // Cabang cepat harus keluar sebelum replaceChildren(); boleh berupa blok atau satu baris.
+  assert.match(badan, /if\s*\(!paksa[\s\S]{0,80}return/, 'render biasa tidak membangun ulang DOM');
+  assert.ok(badan.indexOf('replaceChildren') > badan.search(/if\s*\(!paksa/), 'replaceChildren terjadi setelah cabang cepat');
+  assert.match(js, /syncValues/, 'nilai baru disalin ke kontrol yang sudah ada');  // <details> asli berarti keyboard dan pembaca layar bekerja tanpa JavaScript tambahan.
   assert.doesNotMatch(js, /addEventListener\('click'[\s\S]{0,80}setting-group/, 'tidak ada klik buatan untuk membuka grup');
 
   assert.match(css, /\.setting-group > summary\s*\{[^}]*min-height:\s*54px/, 'ringkasan grup jadi target sentuh');
@@ -171,4 +181,14 @@ test('halaman Server: port yang jarang diubah terlipat, status jaringan punya pe
   for (const jenis of ['on', 'off']) {
     assert.match(css, new RegExp(`\\.state-dot\\[data-state="${jenis}"\\]`), `penanda ${jenis} bergaya`);
   }
+});
+
+test('halaman aplikasi: grup setelan tidak melebar di desktop', () => {
+  const css = fs.readFileSync(path.join(PWA, 'app.css'), 'utf8');
+
+  // Grid 2 kolom desktop: satu grup lipatan 820px membuat baris melebar tanpa guna
+  // dan mendorong kartu lain ke bawah.
+  const desktop = css.slice(css.indexOf('@media (min-width: 900px)'));
+  assert.match(desktop, /#settingsFields\s*\{[^}]*grid-template-columns:\s*1fr 1fr/, 'grup setelan tersusun 2 kolom di desktop');
+  assert.match(desktop, /section:has\(\.setting-group\)\s*\{[^}]*grid-column:\s*1 \/ -1/, 'kartu setelan memakai lebar penuh');
 });

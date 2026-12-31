@@ -436,7 +436,35 @@
       }
       return null;
     };
-    const render = () => {
+    // Menyalin nilai terbaru ke kontrol yang sudah terpasang, tanpa membangun ulang DOM.
+    // Dipakai saat server mengirim nilai baru: pengguna bisa sedang menyeret slider,
+    // dan mengganti elemennya di tengah seret membuat seretan terputus.
+    const syncValues = () => {
+      for (const def of definitions) {
+        const el = document.getElementById(`set_${def.id}`);
+        if (!el) continue;
+        if (def.type === 'toggle') {
+          el.checked = Boolean(values[def.id]);
+        } else if (def.type === 'range') {
+          // Jangan sentuh elemen yang sedang diseret: nilainya sedang dipegang pengguna.
+          if (el.matches(':active')) continue;
+          el.value = String(values[def.id] ?? def.default);
+        } else if (def.type === 'select') {
+          el.value = values[def.id] ?? def.default;
+        } else if (!def.secret) {
+          if (el === document.activeElement) continue;
+          el.value = String(values[def.id] ?? def.default ?? '');
+        }
+        // Field rahasia sengaja dilewati: server hanya mengirim '********',
+        // dan menimpanya akan menghapus ketikan yang belum disimpan.
+      }
+      renderOutputs();
+    };
+    const render = (paksa) => {
+      // Bangun ulang hanya saat definisi berubah (pertama kali, atau ada setelan baru).
+      // Sebelumnya setiap pesan `settings` membangun ulang seluruh daftar: grup yang
+      // baru dibuka menutup sendiri dan slider diganti di tengah seret.
+      if (!paksa && fields.childElementCount) { syncValues(); return; }
       fields.replaceChildren();
       const groups = new Map();
       for (const def of definitions) {
@@ -478,9 +506,13 @@
     send = openControlWs((msg, s) => {
       send = s;
       if (msg.type === 'init') {
+        // Tema bisa berganti di tengah sesi lewat halaman Game, jadi `init` selalu
+        // membangun ulang. Pesan `settings` cukup menyalin nilai ke kontrol yang ada.
+        const baru = JSON.stringify(msg.theme?.settings || []);
+        const berubah = baru !== JSON.stringify(definitions);
         definitions = msg.theme?.settings || [];
         values = msg.settings || {};
-        render();
+        render(berubah || !fields.childElementCount);
       } else if (msg.type === 'settings') {
         values = msg.values || values;
         render();

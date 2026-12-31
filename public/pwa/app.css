@@ -768,6 +768,16 @@ body.embed .panel-body { margin-top: 12px; }
 @media (min-width: 900px) {
   .page-stack { grid-template-columns: 1fr 1fr; align-items: start; }
   .page-stack .span-2 { grid-column: 1 / -1; }
+  /* Kartu lebar penuh berisi daftar setelan yang bisa dilipat: 820px untuk satu
+     grup membuat barisnya melebar tanpa guna dan mendorong kartu lain ke bawah. */
+  .page-stack > section:has(.setting-group) { grid-column: 1 / -1; }
+  #settingsFields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    align-items: start;
+  }
+  #settingsFields .setting-group { margin-top: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .btn, .check input, .check input::after, .icon-btn, .tab, .brandmark { transition: none; }

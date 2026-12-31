@@ -37,8 +37,6 @@ function cutAtSentence(text, maxLen) {
   return (space > 20 ? head.slice(0, space) : text.slice(0, maxLen)).trim();
 }
 
-export const VOICE_PROFILES = ['female', 'male'];
-
 const ANGKA = ['nol', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
 function numberWordsId(n) {
   if (n < 12) return ANGKA[n];

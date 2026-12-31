@@ -17,7 +17,6 @@ import { listThemes, loadTheme, settingValues, redactSettings } from './themes.j
 import { createVoice, fill, voiceFor, naturalProsody, speakNumbers } from './core/voice.js';
 import { createTTS } from './core/tts.js';
 import { createDraws } from './core/draws.js';
-import { createProgression } from './core/progression.js';
 import { createTelemetry } from './core/telemetry.js';
 import { createSecondHost } from './core/second-host.js';
 import { createCrowdMeter } from './core/crowd.js';
@@ -55,11 +54,9 @@ const LAN_CAPABLE = HOSTS.some((h) => h === '0.0.0.0' || h === '::');
 const require = createRequire(import.meta.url);
 
 // ---------- Theme, rules, session ----------
-let theme, rules, session, engine, themeSettings, progression;
-let gameTimer = null;
+let theme, rules, session, engine, themeSettings;
 let aiHost = null;
 const publicSettings = () => redactSettings(theme, themeSettings);
-let liveConnected = false;
 let periodicTimer = null;
 let lastAiTestAt = 0;
 let periodicIdx = 0;
@@ -192,9 +189,6 @@ function activate(themeId) {
     });
   }
   session?.flush();
-  progression?.save();
-  progression?.flush();
-  progression = createProgression({ file: path.join(DATA, `progression-${theme.id}.json`) });
   session = createSession({
     file: path.join(DATA, `session-${theme.id}.json`),
     titles: theme.titles || [],
@@ -630,7 +624,6 @@ function stateMsg() {
     live: manager.status,
     demo: demo.running,
     lastEventAgo: engine.lastEventAt ? Date.now() - engine.lastEventAt : null,
-    progression: progression.summary(),
     telemetry: telemetry.snapshot(),
   };
 }
@@ -791,7 +784,6 @@ const manager = createManager({
   onEvent: (ev) => engine.ingest(ev),
   onStatus: (st) => {
     // once a real live is connected, turn off the simulator: only real viewers from here on
-    liveConnected = st?.state === 'connected';
     if (st?.state === 'connected' && demo.running) { demo.stop(); console.log('[live] tersambung, simulasi dimatikan'); }
     pushState();
   },
@@ -831,11 +823,17 @@ async function shutdown(code = 0) {
   tunnelHub.stop();
   demo.stop();
   session.flush();
-  progression.flush();
   await manager.stop();
   process.exit(code);
 }
 process.on('SIGINT', () => shutdown());
 process.on('SIGTERM', () => shutdown());
-process.on('uncaughtException', (err) => console.error('[error tidak tertangani]', err));
+process.on('uncaughtException', (err) => {
+  console.error('[error tidak tertangani]', err);
+  // Setelah exception, session, engine, atau antrean TTS bisa tertinggal setengah jadi. Overlay
+  // lalu jalan dengan data tidak konsisten dan tidak ada yang tahu. Simpan dulu, lalu berhenti
+  // supaya proses yang bersih (atau pengguna) yang memulai ulang, bukan kelanjutan yang rusak.
+  try { session.flush(); } catch { /* sudah tidak bisa diselamatkan */ }
+  process.exit(1);
+});
 process.on('unhandledRejection', (err) => console.error('[promise gagal]', err));

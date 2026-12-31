@@ -366,3 +366,85 @@ test('ci: berkas workflow tidak punya baris yang keluar dari blok skripnya', asy
     assert.match(baris.join('\n'), /^jobs:/m, `${nama} punya bagian jobs`);
   }
 });
+
+test('server: siap cepat, karena modul berat tidak dimuat saat boot', async () => {
+  // tiktok-live-connector (~10 dtk), msedge-tts (~4 dtk), dan localtunnel (~3,5 dtk) dulu
+  // dimuat di level modul, sebelum server listen. Waktu siap /api/health jadi 7 sampai 23 detik,
+  // dibayar walau provider yang dipakai TikFinity, tunnel mati, dan suara dimatikan.
+  const connector = fs.readFileSync(path.join(ROOT, 'src', 'providers', 'connector.js'), 'utf8');
+  const tts = fs.readFileSync(path.join(ROOT, 'src', 'core', 'tts.js'), 'utf8');
+  const remote = fs.readFileSync(path.join(ROOT, 'src', 'remote.js'), 'utf8');
+
+  assert.doesNotMatch(connector, /^import .*tiktok-live-connector/m, 'connector tidak diimpor di level modul');
+  assert.match(connector, /await import\('tiktok-live-connector'\)/, 'connector dimuat saat start');
+  assert.doesNotMatch(tts, /^import .*msedge-tts/m, 'msedge-tts tidak diimpor di level modul');
+  assert.match(tts, /await import\('msedge-tts'\)/, 'msedge-tts dimuat saat synth');
+  assert.doesNotMatch(remote, /require\('localtunnel'\)\s*}/, 'localtunnel tidak di-require sebagai nilai bawaan');
+
+  // Buktikan dengan angka: server harus siap jauh di bawah ambang 15 detik milik withServer.
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'boot-cepat-'));
+  const port = await freePort();
+  const child = spawn(process.execPath, ['-e', `
+    const t0 = Date.now();
+    import('./src/server.js').then(async (m) => { await m.ready; console.log('SIAP ' + (Date.now() - t0)); process.exit(0); });
+  `], { cwd: ROOT, env: { ...process.env, PORT: String(port), KIT_DATA_DIR: dataDir, KIT_PREVIEW: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = '';
+  child.stdout.on('data', (d) => { out += d; });
+  try {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { child.kill('SIGKILL'); reject(new Error(`boot terlalu lama:\n${out.slice(0, 400)}`)); }, 20000);
+      child.once('exit', () => { clearTimeout(timer); resolve(); });
+    });
+    const ms = Number((out.match(/SIAP (\d+)/) || [])[1]);
+    assert.ok(ms > 0, 'server melaporkan waktu siap');
+    assert.ok(ms < 5000, `server siap dalam ${ms} ms, di bawah 5 detik`);
+  } finally {
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('engine: cooldown perintah ikut dikosongkan saat sesi direset', async () => {
+  // cooldowns tumbuh satu entri per penonton x perintah dan tidak pernah dipangkas. Tanpa
+  // clear() di reset(), cooldown lama masih menahan perintah setelah "Sesi baru" ditekan.
+  const { createEngine } = await import('../src/core/engine.js');
+  const events = [];
+  let rules = { joinMode: 'all', joinKeywords: [], chatCommands: [{ action: 'halo', label: 'Halo', keywords: ['halo'], match: 'exact', cooldownMs: 600000 }] };
+  const player = { id: 'u1', name: 'U1', coins: 0, chats: 0, likes: 0, joined: true, lastActive: Date.now() };
+  const session = {
+    touch: () => ({ player, isNew: false }),
+    bump() {}, rankOf: () => 1, setViewers() {}, goals: () => [],
+  };
+  const engine = createEngine({
+    getRules: () => rules,
+    session,
+    catalog: { learn: () => false },
+    emit: (ev) => events.push(ev),
+    onChange: () => {},
+  });
+  const chat = (text) => engine.ingest({ kind: 'chat', userId: 'u1', name: 'U1', text, at: Date.now(), eventId: `${text}-${Math.random()}` });
+  chat('halo');
+  chat('halo');
+  const sebelum = events.filter((e) => e.kind === 'command').length;
+  assert.equal(sebelum, 1, 'perintah kedua ditahan cooldown');
+  engine.reset();
+  chat('halo');
+  assert.equal(events.filter((e) => e.kind === 'command').length, 2, 'perintah jalan lagi setelah reset, cooldown tidak menahan');
+});
+
+test('session: jumlah pemain dihitung, bukan dengan Object.keys tiap event', async () => {
+  // Object.keys(s.players) di setiap touch() mengalokasikan larik sampai 4000 elemen hanya
+  // untuk membuangnya lagi. Di siaran ramai itu sampah yang terus bertambah.
+  const isi = fs.readFileSync(path.join(ROOT, 'src', 'core', 'session.js'), 'utf8');
+  assert.match(isi, /let count = Object\.keys\(s\.players\)\.length/, 'jumlah pemain disimpan');
+  assert.match(isi, /count\+\+/, 'dinaikkan saat pemain baru muncul');
+  assert.doesNotMatch(isi, /Object\.keys\(s\.players\)\.length > MAX_PLAYERS/, 'touch() tidak menghitung ulang');
+  assert.match(isi, /function reset\(\) \{ s = blank\(\); count = 0;/, 'reset mengosongkan hitungan');
+});
+
+test('data: gift catalog menulis lewat berkas sementara, bukan menimpa langsung', async () => {
+  // Menimpa gifts.json langsung membuat berkas rusak kalau proses mati di tengah tulis, dan
+  // JSON.parse yang gagal ditelan diam-diam sehingga daftar gift kembali kosong.
+  const isi = fs.readFileSync(path.join(ROOT, 'src', 'core', 'gift-catalog.js'), 'utf8');
+  assert.match(isi, /writeFile\(file \+ '\.tmp'/, 'menulis ke berkas sementara');
+  assert.match(isi, /rename\(file \+ '\.tmp', file/, 'lalu memindahkannya');
+});

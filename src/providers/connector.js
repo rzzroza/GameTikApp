@@ -1,18 +1,22 @@
 // Direct source via the tiktok-live-connector library (unofficial, signed through Euler Stream).
 // Nothing extra to install; only needs the name of a channel that is live.
 
-import { TikTokLiveConnection, WebcastEvent, ControlEvent, RoomIdRouteConfig, IsLiveRouteConfig } from 'tiktok-live-connector';
 import { normalize } from '../core/normalize.js';
 
-const EVENTS = {
-  member: WebcastEvent.MEMBER, chat: WebcastEvent.CHAT, like: WebcastEvent.LIKE, gift: WebcastEvent.GIFT,
-  follow: WebcastEvent.FOLLOW, share: WebcastEvent.SHARE, roomUser: WebcastEvent.ROOM_USER, streamEnd: WebcastEvent.STREAM_END,
-};
-
-// The Euler room-id / live-status fallbacks now require a paid Business plan (or throw on free keys),
-// so rely on TikTok's public room lookup instead. The free signed WebSocket still works.
-RoomIdRouteConfig.skipFetchRoomIdFromEulerRoute = true;
-IsLiveRouteConfig.skipFetchRoomIdFromEulerRoute = true;
+// tiktok-live-connector takes ~10 seconds to load. Importing it here at module level delays the whole
+// server, including /api/health, even when the theme uses TikFinity or demo and never touches TikTok.
+// It is loaded on the first connector start instead.
+let lib = null;
+async function loadLib() {
+  if (lib) return lib;
+  const m = await import('tiktok-live-connector');
+  // The Euler room-id / live-status fallbacks now require a paid Business plan (or throw on free keys),
+  // so rely on TikTok's public room lookup instead. The free signed WebSocket still works.
+  m.RoomIdRouteConfig.skipFetchRoomIdFromEulerRoute = true;
+  m.IsLiveRouteConfig.skipFetchRoomIdFromEulerRoute = true;
+  lib = m;
+  return lib;
+}
 
 const GIFT_NAMES = {
   5655: 'Rose',
@@ -50,6 +54,7 @@ export function createConnector({ username, signApiKey, onEvent, onStatus }) {
     lastActivity: () => lastDataAt,
     async start() {
       if (!username) throw new Error('Belum mengisi nama akun TikTok');
+      const { TikTokLiveConnection, WebcastEvent, ControlEvent } = await loadLib();
       const c = new TikTokLiveConnection(username, {
         // Fetching the room gift catalog calls the paid Euler gift-list route; raw gift events still carry giftId/gift.
         enableExtendedGiftInfo: false,
@@ -60,6 +65,10 @@ export function createConnector({ username, signApiKey, onEvent, onStatus }) {
       conn = c;
       c.on(ControlEvent.WEBSOCKET_DATA, () => { if (conn === c) lastDataAt = Date.now(); });
       c.on(ControlEvent.WEBSOCKET_CONNECTED, () => { if (conn === c) lastDataAt = Date.now(); });
+      const EVENTS = {
+        member: WebcastEvent.MEMBER, chat: WebcastEvent.CHAT, like: WebcastEvent.LIKE, gift: WebcastEvent.GIFT,
+        follow: WebcastEvent.FOLLOW, share: WebcastEvent.SHARE, roomUser: WebcastEvent.ROOM_USER, streamEnd: WebcastEvent.STREAM_END,
+      };
       for (const [kind, name] of Object.entries(EVENTS)) {
         c.on(name, (data) => {
           if (conn !== c) return;

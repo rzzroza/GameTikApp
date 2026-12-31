@@ -30,7 +30,7 @@ export function createCrowdMeter({ now = () => Date.now(), windowMs = JENDELA_MS
       return cap.length;
     },
     /** true bila chat dianggap ramai. */
-    busy(threshold = 20) {
+    busy(threshold = CROWD_DEFAULTS.busyThreshold) {
       return this.rate() >= threshold;
     },
     reset() { cap = []; },

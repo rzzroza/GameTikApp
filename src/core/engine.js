@@ -69,6 +69,12 @@ export function createEngine({ getRules, session, catalog, emit, onChange, maxJo
           const key = `${p.id}:${cmd.action}`;
           if (!cmd.cooldownMs || Date.now() - (cooldowns.get(key) || 0) >= cmd.cooldownMs) {
             cooldowns.set(key, Date.now());
+            // Map ini tumbuh satu entri per penonton x perintah dan tidak pernah menyusut.
+            // Tanpa pemangkasan, siaran berhari-hari menumpuk puluhan ribu entri.
+            if (cooldowns.size > 3000) {
+              const limit = Date.now() - 3600000;
+              for (const [k, t] of cooldowns) { if (t < limit || cooldowns.size > 2500) cooldowns.delete(k); else break; }
+            }
             send('command', p, { action: cmd.action, label: cmd.label, text: ev.text, ...(cmd.draw ? { draw: cmd.draw } : {}) });
           }
         }
@@ -115,6 +121,6 @@ export function createEngine({ getRules, session, catalog, emit, onChange, maxJo
   return {
     ingest,
     get lastEventAt() { return lastEventAt; },
-    reset() { streaks.clear(); seen.clear(); },
+    reset() { streaks.clear(); seen.clear(); cooldowns.clear(); },
   };
 }

@@ -7,7 +7,8 @@
   --surface-3: #2F2F32;
   --ink: #F5F5F7;
   --ink-soft: #B0B0B5;
-  --ink-muted: #8E8E93;
+  /* 8E8E93 hanya 4.09:1 di --surface-3; dinaikkan sampai lolos AA di keempat permukaan. */
+  --ink-muted: #9A9AA0;
   --accent: #FF6B5A;
   --accent-ink: #161616;
   --ok: #32D74B;
@@ -18,6 +19,12 @@
   --control: #242426;
   --radius: 22px;
   --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, ui-sans-serif, system-ui, sans-serif;
+  /* Gerak: satu kurva, tiga durasi. Kurva ease-out kuat, bukan ease-in. */
+  --m-micro: 120ms;
+  --m-fast: 160ms;
+  --m-std: 220ms;
+  --m-enter: 320ms;
+  --ease: cubic-bezier(.23, 1, .32, 1);
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -69,21 +76,19 @@ button:disabled { cursor: not-allowed; opacity: .45; }
   text-overflow: ellipsis;
 }
 .topbar-actions { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 6px; }
-.avatar-btn {
+.brandmark {
   width: 44px;
   height: 44px;
   display: grid;
   place-items: center;
   justify-self: start;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-size: .75rem;
-  font-weight: 700;
-  letter-spacing: .01em;
+  border-radius: 12px;
+  color: var(--accent);
   text-decoration: none;
+  transition: background .12s ease;
 }
-.avatar-btn:hover { filter: brightness(1.08); }
+.brandmark:hover { background: var(--surface-2); }
+.brandmark svg { width: 26px; height: 26px; display: block; }
 .icon-btn {
   width: 44px;
   height: 44px;
@@ -143,27 +148,30 @@ h2 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 46px;
+  gap: 7px;
+  /* 44px adalah minimum target sentuh, bukan tinggi yang dianjurkan. */
+  min-height: 44px;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: 12px;
   background: var(--surface-2);
   color: var(--ink);
-  padding: 10px 18px;
-  font-size: .9375rem;
+  padding: 0 15px;
+  font-size: .875rem;
   font-weight: 600;
   text-decoration: none;
   line-height: 1.2;
-  transition: background .14s ease, color .14s ease, border-color .14s ease;
+  transition: background var(--m-micro) ease, color var(--m-micro) ease, border-color var(--m-micro) ease, transform var(--m-micro) ease;
 }
 .btn:hover:not(:disabled) { background: var(--surface-3); }
+/* Konfirmasi sentuhan, bukan hiasan. */
+.btn:active:not(:disabled) { transform: scale(.97); }
 .btn.primary { background: var(--ink); color: #111112; }
 .btn.primary:hover:not(:disabled) { background: #FFFFFF; }
 .btn.dark { background: var(--accent); color: var(--accent-ink); }
 .btn.dark:hover:not(:disabled) { background: #FF7E6E; }
 .btn.danger { background: rgba(255, 69, 58, .12); color: #FF6B61; }
 .btn.danger:hover:not(:disabled) { background: rgba(255, 69, 58, .2); }
-.btn.small { min-height: 44px; padding: 8px 14px; font-size: .8125rem; }
+.btn.small { min-height: 44px; padding: 0 12px; font-size: .8125rem; }
 .btn.full { width: 100%; }
 
 input:not([type="checkbox"]):not([type="range"]), select {
@@ -409,14 +417,45 @@ select { cursor: pointer; }
 .gift-row input, .gift-row select { min-height: 44px; padding: 6px 10px; font-size: .875rem; border-radius: 10px; }
 .gift-row .del { min-height: 44px; padding: 6px 12px; font-size: .8125rem; }
 
+/* Status sistem terlipat: satu baris, dibuka saat dibutuhkan */
+.fold {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 0 18px;
+}
+.fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 54px;
+  padding: 6px 0;
+  cursor: pointer;
+  list-style: none;
+  font-size: .875rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary .verdict { color: var(--ink-muted); font-weight: 400; }
+.fold > summary .verdict[data-tone="ok"] { color: var(--ok); }
+.fold > summary .verdict[data-tone="warn"] { color: var(--warn); }
+.fold > summary .verdict[data-tone="err"] { color: var(--danger); }
+.fold .chev { margin-left: auto; color: var(--ink-muted); display: grid; }
+.fold .chev svg { width: 16px; height: 16px; transition: transform var(--m-std) var(--ease); }
+.fold[open] .chev svg { transform: rotate(180deg); }
+.fold .list { padding-bottom: 4px; border-top: 1px solid var(--line); }
+.fold .list-item:first-child { padding-top: 12px; }
+#diagDetails { margin-top: 8px; padding-bottom: 4px; }
+
 /* Halaman aplikasi */
 body.app { padding-bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
 .hero { display: grid; gap: 0; margin-top: 0; }
 .hero h2 { margin: 0; font-size: 1.375rem; line-height: 1.25; font-weight: 600; letter-spacing: -.02em; text-wrap: balance; }
 .hero p { margin: 8px 0 0; color: var(--ink-muted); font-size: .875rem; }
 .home-conn { margin-top: 12px; }
-#quickActions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
-#quickActions .btn:first-child { grid-column: 1 / -1; }
+/* Dua aksi berdampingan. Tombol selebar kartu menarik perhatian tanpa alasan. */
+#quickActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+#quickActions .btn { flex: 0 1 auto; }
 #pwaInstallSlot { margin-top: 10px; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .panel-section { background: transparent; padding: 0; }
@@ -467,7 +506,6 @@ body.app { padding-bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-#diagDetails summary { cursor: pointer; color: var(--ink-soft); font-size: .875rem; font-weight: 500; }
 .step-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
 .step-list li { display: flex; gap: 12px; color: var(--ink-soft); font-size: .9375rem; line-height: 1.5; }
 .step-list b { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); color: var(--ink); font-size: .8125rem; }
@@ -533,31 +571,76 @@ body.app { padding-bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
   width: 100%;
   max-width: 560px;
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  /* auto-flow: tema tanpa host.html menyembunyikan tab Panel, jadi jumlah butir
+     bisa 5 atau 6. repeat(6) tetap menyisakan kolom kosong saat tab Panel hilang. */
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   gap: 2px;
   padding: 6px;
   background: rgba(28, 28, 30, .94);
   border: 1px solid var(--line);
-  border-radius: 26px;
+  border-radius: 24px;
   backdrop-filter: blur(20px);
   box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
 }
 .app-nav a {
+  position: relative;
   display: grid;
   justify-items: center;
   gap: 3px;
   min-height: 50px;
-  padding: 6px 2px 4px;
-  border-radius: 18px;
+  padding: 6px 2px 8px;
+  border-radius: 14px;
   color: var(--ink-muted);
   text-decoration: none;
-  font-size: .6875rem;
-  font-weight: 600;
+  font-size: .75rem;
+  font-weight: 500;
   line-height: 1.1;
+  transition: color var(--m-micro) ease, background var(--m-micro) ease, transform var(--m-micro) ease;
 }
-.app-nav a svg { width: 22px; height: 22px; display: block; }
-.app-nav a[aria-current="page"] { color: var(--ink); background: var(--surface-3); }
+.app-nav a:active { transform: scale(.95); }
+.app-nav a svg { width: 21px; height: 21px; display: block; transition: color var(--m-fast) ease; }
+/* Tab aktif: ikon beraksen dan garis pendek di bawah. Blok abu-abu penuh
+   membuat semua tab terlihat aktif sekaligus. */
+.app-nav a[aria-current="page"] { color: var(--ink); }
 .app-nav a[aria-current="page"] svg { color: var(--accent); }
+.app-nav a[aria-current="page"]::after {
+  content: '';
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: 14px;
+  height: 2px;
+  margin-left: -7px;
+  border-radius: 1px;
+  background: var(--accent);
+  animation: navmarker var(--m-std) var(--ease) both;
+}
+@keyframes navmarker { from { width: 0; margin-left: 0; opacity: 0; } to { width: 14px; margin-left: -7px; opacity: 1; } }
+
+/* ---------- Gerak: setiap animasi menjelaskan sesuatu ---------- */
+/* Kartu masuk bertahap supaya urutan baca jelas, bukan muncul serentak. */
+.page-stack > section { animation: enter var(--m-enter) var(--ease) both; }
+.page-stack > section:nth-child(2) { animation-delay: 40ms; }
+.page-stack > section:nth-child(3) { animation-delay: 80ms; }
+.page-stack > section:nth-child(4) { animation-delay: 110ms; }
+@keyframes enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* Titik status berdenyut hanya saat benar-benar tersambung ke live. */
+.dot.connected { animation: beacondot 1.8s var(--ease) infinite; }
+@keyframes beacondot {
+  0% { box-shadow: 0 0 0 0 rgba(50, 215, 75, .5); }
+  70% { box-shadow: 0 0 0 6px rgba(50, 215, 75, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(50, 215, 75, 0); }
+}
+
+/* Isi yang terbuka menyambung dari baris ringkasan, tidak melompat. */
+#diagDetails[open] pre { animation: reveal var(--m-std) var(--ease) both; }
+@keyframes reveal { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* Teks status yang berubah memudar, tidak berganti mendadak. */
+.flip { animation: flip var(--m-fast) ease both; }
+@keyframes flip { from { opacity: 0; } to { opacity: 1; } }
 
 /* Panel host bersama */
 .panel-head {
@@ -629,5 +712,12 @@ body.embed .panel-body { margin-top: 12px; }
   .page-stack .span-2 { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .btn, .check input, .check input::after, .icon-btn, .tab { transition: none; }
+  .btn, .check input, .check input::after, .icon-btn, .tab, .brandmark { transition: none; }
+  .page-stack > section, #diagDetails[open] pre, .flip { animation: none; }
+  .app-nav a[aria-current="page"]::after { animation: none; }
+  .btn:active:not(:disabled), .app-nav a:active { transform: none; }
+  .dot.connected {
+    animation: none;
+    box-shadow: 0 0 0 3px rgba(50, 215, 75, .22);
+  }
 }

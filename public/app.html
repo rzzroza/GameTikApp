@@ -18,7 +18,11 @@
 <body>
 <div class="wrap">
   <header class="topbar">
-    <a class="avatar-btn" href="/home" aria-label="Open Stream, Beranda">OS</a>
+    <a class="brandmark" href="/home" aria-label="Open Stream, Beranda">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="currentColor" fill-rule="evenodd" d="M9.5 2h5A4.5 4.5 0 0 1 19 6.5v11a4.5 4.5 0 0 1-4.5 4.5h-5A4.5 4.5 0 0 1 5 17.5v-11A4.5 4.5 0 0 1 9.5 2Zm1 7.1v5.8l4.6-2.9-4.6-2.9Z"/>
+      </svg>
+    </a>
     <h1 id="pageTitle">Beranda</h1>
     <div class="topbar-actions">
       <a class="icon-btn" href="/help" aria-label="Bantuan" title="Bantuan">
@@ -57,12 +61,20 @@
       </div>
     </section>
 
-    <section data-view="home" class="span-2" hidden>
-      <h2>Pemeriksaan perangkat</h2>
-      <div class="list" id="homeChecks"></div>
-      <details id="diagDetails" hidden>
-        <summary>Detail diagnostik</summary>
-        <pre></pre>
+    <section data-view="home" class="span-2 panel-section" hidden>
+      <details class="fold" id="sysDetails">
+        <summary>
+          <span>Status sistem</span>
+          <span class="verdict" id="sysVerdict">Memeriksa</span>
+          <span class="chev" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+          </span>
+        </summary>
+        <div class="list" id="homeChecks"></div>
+        <details id="diagDetails" hidden>
+          <summary>Detail diagnostik</summary>
+          <pre></pre>
+        </details>
       </details>
     </section>
 

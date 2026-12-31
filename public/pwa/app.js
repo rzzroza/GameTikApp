@@ -135,6 +135,13 @@
       ]);
       const active = (themes?.themes || []).find((t) => t.active);
       const labels = { idle: 'Belum tersambung ke live', connecting: 'Menyambung ke live', reconnecting: 'Menyambung ulang', connected: 'Tersambung ke live', error: 'Koneksi live bermasalah' };
+      // Teks status berganti dengan memudar, bukan melompat.
+      const hero = $('homeStatus');
+      if (hero && hero.textContent !== (labels[health.live] || health.live || 'Belum tersambung ke live')) {
+        hero.classList.remove('flip');
+        void hero.offsetWidth;
+        hero.classList.add('flip');
+      }
       setText('homeStatus', labels[health.live] || health.live || 'Belum tersambung ke live');
       setText('homeTheme', active ? active.name : health.theme);
       setText('homeVersion', `Open Stream ${health.version}`);
@@ -163,6 +170,13 @@
           }
         }
         const details = $('diagDetails');
+        const verdict = $('sysVerdict');
+        // Ringkasan terlipat: hijau kalau semua baris baik, kuning kalau ada yang perlu diperiksa.
+        const bermasalah = !diag.dataWritable || !diag.controlTokenSet;
+        if (verdict) {
+          verdict.textContent = bermasalah ? 'Perlu diperiksa' : 'Semua normal';
+          verdict.dataset.tone = bermasalah ? 'warn' : 'ok';
+        }
         if (details) {
           details.hidden = false;
           details.querySelector('pre').textContent = JSON.stringify(diag, null, 2);
@@ -196,24 +210,27 @@
       desc.textContent = theme.description || 'Game TikTok LIVE tanpa deskripsi.';
       const actions = document.createElement('div');
       actions.className = 'actions';
-      const pick = document.createElement('button');
-      pick.type = 'button';
-      pick.className = 'btn' + (theme.active ? '' : ' primary');
-      pick.textContent = theme.active ? 'Sudah aktif' : 'Pakai untuk live';
-      pick.disabled = Boolean(theme.active);
-      pick.addEventListener('click', async () => {
-        pick.disabled = true;
-        say(`Mengaktifkan ${theme.name}…`);
-        try {
-          await post('/api/theme', { id: theme.id });
-          say(`${theme.name} sekarang dipakai untuk live.`);
-          await load();
-        } catch (err) {
-          say(`Gagal mengganti game: ${err.message || err}`);
-          pick.disabled = false;
-        }
-      });
-      actions.append(pick);
+      // Game yang sudah dipakai tidak butuh tombol "Sudah aktif": badge di atas sudah bilang.
+      // Tombol mati hanya menambah satu kontrol yang tidak bisa ditekan.
+      if (!theme.active) {
+        const pick = document.createElement('button');
+        pick.type = 'button';
+        pick.className = 'btn primary';
+        pick.textContent = 'Pakai untuk live';
+        pick.addEventListener('click', async () => {
+          pick.disabled = true;
+          say(`Mengaktifkan ${theme.name}…`);
+          try {
+            await post('/api/theme', { id: theme.id });
+            say(`${theme.name} sekarang dipakai untuk live.`);
+            await load();
+          } catch (err) {
+            say(`Gagal mengganti game: ${err.message || err}`);
+            pick.disabled = false;
+          }
+        });
+        actions.append(pick);
+      }
       if (theme.active) {
         const open = document.createElement('a');
         open.className = 'btn';

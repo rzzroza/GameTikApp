@@ -8,7 +8,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 
 export const VOICES = ['id-ID-GadisNeural', 'id-ID-ArdiNeural'];
 // 0.22s of silent MP3 (24 kHz mono) used as a natural pause between TTS phrases.
@@ -103,6 +102,9 @@ export function createTTS({ dir, cacheDir, onReady, onError, onFallback, maxQueu
   }
 
   async function synth(text, voice, timeoutMs, prosody = {}) {
+    // msedge-tts takes ~4 seconds to load. Loading it at module level delayed the whole server,
+    // including /api/health, even when voice is turned off and no line is ever spoken.
+    const { MsEdgeTTS, OUTPUT_FORMAT } = await import('msedge-tts');
     const tts = new MsEdgeTTS();
     try {
       await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);

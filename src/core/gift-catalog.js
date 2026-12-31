@@ -16,7 +16,13 @@ export function createGiftCatalog(file) {
     if (!timer) timer = setTimeout(() => {
       timer = null;
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFile(file, JSON.stringify(gifts, null, 2), () => {});
+      // Tulis lalu rename, sama seperti session.js. Menimpa langsung membuat gifts.json rusak
+      // kalau proses mati di tengah tulis, dan readJson di atas menelan errornya jadi daftar kosong.
+      const data = JSON.stringify(gifts, null, 2);
+      fs.writeFile(file + '.tmp', data, (err) => {
+        if (err) return;
+        fs.rename(file + '.tmp', file, () => {});
+      });
     }, 3000);
     return !prev;
   }

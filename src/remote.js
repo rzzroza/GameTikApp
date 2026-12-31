@@ -57,7 +57,9 @@ export function readCookie(header, name) {
 }
 
 /** Local tunnel proxy + localtunnel client, with explicit start/stop/snapshot state. */
-export function createTunnelHub({ appPort, localtunnel = require('localtunnel') } = {}) {
+// localtunnel takes ~3.5 seconds to load. The server creates this hub at startup even when the
+// tunnel is never turned on, so the module is required on first start instead of at import time.
+export function createTunnelHub({ appPort, localtunnel } = {}) {
   let proxy = null;
   let client = null;
   let running = false;
@@ -108,9 +110,15 @@ export function createTunnelHub({ appPort, localtunnel = require('localtunnel') 
     });
   }
 
+  function tunnelFactory() {
+    if (localtunnel) return localtunnel;
+    try { localtunnel = require('localtunnel'); } catch { localtunnel = null; }
+    return localtunnel;
+  }
+
   async function start({ timeoutMs = 20000 } = {}) {
     if (running || starting) return snapshot();
-    if (!localtunnel) throw new Error('Modul localtunnel tidak tersedia');
+    if (!tunnelFactory()) throw new Error('Modul localtunnel tidak tersedia');
     starting = true;
     error = '';
     let timeout = null;
@@ -125,7 +133,7 @@ export function createTunnelHub({ appPort, localtunnel = require('localtunnel') 
           if (timeout) clearTimeout(timeout);
           if (err) reject(err); else resolve(tunnel);
         };
-        const c = localtunnel({ port: p.port, local_host: '127.0.0.1' }, done);
+        const c = tunnelFactory()({ port: p.port, local_host: '127.0.0.1' }, done);
         client = c;
         timeout = setTimeout(() => {
           try { c?.close?.(); } catch {}

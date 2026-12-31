@@ -49,6 +49,9 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
   function cancelSave() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; } }
 
   let rev = 0, cacheRev = -1, lastPrune = 0;
+  // Jumlah pemain disimpan, bukan dihitung ulang. Object.keys() di setiap event membuat
+  // larik ribuan elemen hanya untuk dibuang; di siaran ramai itu sampah yang terus bertambah.
+  let count = Object.keys(s.players).length;
   const cache = new Map();
   function touchRev() { rev++; }
   function cached(key, build) {
@@ -58,11 +61,12 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
   }
   function prune(now) {
     for (const [id, p] of Object.entries(s.players)) if (now - p.lastActive > playerTtlMs) delete s.players[id];
-    const ids = Object.keys(s.players);
-    if (ids.length <= MAX_PLAYERS) return;
+    count = Object.keys(s.players).length;
+    if (count <= MAX_PLAYERS) return;
     const keep = Math.floor(MAX_PLAYERS * 0.75);
     const list = Object.values(s.players).sort((a, b) => (b.coins + b.chats + b.likes) - (a.coins + a.chats + a.likes) || b.lastActive - a.lastActive);
     for (let i = keep; i < list.length; i++) delete s.players[list[i].id];
+    count = Object.keys(s.players).length;
   }
 
   const titleFor = (coins) => [...sortedTitles].reverse().find((t) => coins >= t.minCoins)?.label || '';
@@ -73,7 +77,8 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
     const isNew = !p || now - p.lastActive > playerTtlMs;
     if (!p) {
       p = s.players[user.id] = { id: user.id, name: user.name, avatar: user.avatar, coins: 0, likes: 0, gifts: 0, chats: 0, follows: 0, shares: 0, title: titleFor(0), joinedAt: now, lastActive: now };
-      if (Object.keys(s.players).length > MAX_PLAYERS || now - lastPrune > 60000) { lastPrune = now; prune(now); }
+      count++;
+      if (count > MAX_PLAYERS || now - lastPrune > 60000) { lastPrune = now; prune(now); }
     }
     p.name = user.name || p.name;
     if (user.avatar) p.avatar = user.avatar;
@@ -152,7 +157,7 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
     });
   }
 
-  function reset() { s = blank(); touchRev(); save(); }
+  function reset() { s = blank(); count = 0; touchRev(); save(); }
 
   function csv() {
     const rows = Object.values(s.players).filter((p) => p.coins > 0 || p.chats > 0).sort((a, b) => b.coins - a.coins);

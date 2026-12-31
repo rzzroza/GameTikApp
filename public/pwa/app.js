@@ -541,9 +541,19 @@
     async function refresh() {
       try { render(await api('/api/remote')); } catch (err) { status(err.message || String(err)); }
     }
+    // Kalau clipboard ditolak (butuh HTTPS atau izin), prompt adalah jalur cadangan.
+    // Tombol tetap menyebut "Salin" tanpa penjelasan, jadi pengguna tidak tahu apa
+    // yang terjadi sesudahnya. Beri tahu, dan kembalikan label setelah beberapa detik.
     const copyText = async (text, btn) => {
-      try { await navigator.clipboard.writeText(text); const old = btn.textContent; btn.textContent = 'Tersalin'; setTimeout(() => { btn.textContent = old; }, 1500); }
-      catch { window.prompt('Salin alamat berikut:', text); }
+      const label = btn.textContent;
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = 'Tersalin';
+      } catch {
+        btn.textContent = 'Salin manual';
+        window.prompt('Salin alamat berikut:', text);
+      }
+      setTimeout(() => { btn.textContent = label; }, 1800);
     };
     function render(info) {
       const lanStateEl = $('lanState');
@@ -606,6 +616,13 @@
       for (const id of ['lanToggle', 'tunnelToggle', 'tokenRegen', 'portForm']) {
         const el = $(id);
         if (el) el.hidden = Boolean(info.remote);
+      }
+      // Token dari konfigurasi server tidak bisa diganti: API menolaknya dengan 409.
+      // Tombol yang tetap tampil menjanjikan aksi yang pasti gagal, dan bertentangan
+      // dengan teks tepat di bawahnya yang menyebut token tidak dapat diubah di sini.
+      if (info.tokenLocked) {
+        const regen = $('tokenRegen');
+        if (regen) regen.hidden = true;
       }
       const portInput = $('portInput');
       if (portInput && document.activeElement !== portInput) portInput.value = String(info.port || '');

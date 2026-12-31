@@ -226,3 +226,59 @@ test('halaman Setelan: grup suara berdampingan, dan tidak ada setelan yang hilan
   const iGame = daftar.indexOf('Suara game');
   assert.equal(iGame - iHost, 1, 'dua grup suara bersebelahan');
 });
+
+test('halaman Server: tombol Buat token baru disembunyikan saat token dikunci konfigurasi', () => {
+  const js = fs.readFileSync(path.join(PWA, 'app.js'), 'utf8');
+
+  // API menolak /api/remote/token dengan 409 saat token berasal dari konfigurasi.
+  // Tombol yang tetap tampil menjanjikan aksi yang pasti gagal, dan bertentangan
+  // dengan teks tepat di bawahnya yang menyebut token tidak dapat diubah di sini.
+  const badan = js.slice(js.indexOf('function initServer()'), js.indexOf('const copyText'));
+  assert.doesNotMatch(badan, /tokenRegen/, 'tidak menyentuh tokenRegen sebelum state segar');
+
+  const blok = js.slice(js.indexOf("for (const id of ['lanToggle'"), js.indexOf('const portInput'));
+  assert.match(blok, /info\.tokenLocked/, 'memeriksa status kunci token');
+  assert.match(blok, /regen\.hidden = true/, 'tombol disembunyikan saat terkunci');
+  // Harus setelah loop, karena loop mengatur ulang hidden untuk mode remote.
+  assert.ok(blok.indexOf('tokenLocked') > blok.indexOf('Boolean(info.remote)'), 'diputuskan setelah mode remote');
+});
+
+test('halaman aplikasi: salin yang gagal memberi tahu pengguna, bukan diam', () => {
+  const js = fs.readFileSync(path.join(PWA, 'app.js'), 'utf8');
+  const fn = js.slice(js.indexOf('const copyText'), js.indexOf('function render(info)'));
+  // Jalur cadangan prompt sudah ada, tapi label tombol tidak berubah: pengguna
+  // tidak tahu apakah teksnya tersalin atau harus menyalin sendiri.
+  assert.match(fn, /catch/, 'ada jalur cadangan saat clipboard ditolak');
+  assert.match(fn, /Salin manual/, 'label menyebut bahwa salin otomatis gagal');
+  assert.match(fn, /setTimeout/, 'label kembali seperti semula');
+});
+
+test('gaya: nilai warna turunan memakai token, bukan ditulis ulang', () => {
+  const css = fs.readFileSync(path.join(PWA, 'app.css'), 'utf8');
+  const i = css.indexOf('}', css.indexOf(':root')) + 1;
+  const badan = css.slice(i);
+
+  // Sebelumnya #FF6B61, #FF9A8A, #FF7E6E, dan rgba(--accent) ditulis ulang di
+  // 15 tempat, jadi mengubah token tidak mengubah tombol danger, tag, dan cincin.
+  for (const [pola, token] of [
+    [/#FF6B61/i, '--danger-soft'],
+    [/#FF9A8A/i, '--accent-soft'],
+    [/#FF7E6E/i, '--accent-hover'],
+    [/rgba\(255, 107, 90, \.5\)/i, '--accent-a50'],
+    [/rgba\(50, 215, 75, \.5\)/i, '--ok-a50'],
+    [/rgba\(255, 69, 58, \.12\)/i, '--danger-bg'],
+  ]) {
+    assert.doesNotMatch(badan, pola, `warna mentah ${pola} masih ditulis langsung`);
+    assert.match(css, new RegExp(`${token}:`), `token ${token} didefinisikan`);
+    assert.match(badan, new RegExp(`var\\(${token}\\)`), `token ${token} dipakai`);
+  }
+
+  // Token mati tidak boleh ditinggal.
+  for (const m of css.matchAll(/^\s+(--[a-z0-9-]+):/gm)) {
+    const nama = m[1];
+    if (['--bg', '--surface', '--surface-2', '--surface-3', '--ink', '--ink-soft', '--ink-muted',
+         '--accent', '--accent-ink', '--ok', '--warn', '--danger', '--line', '--line-strong',
+         '--control', '--radius', '--font', '--m-micro', '--m-fast', '--m-std', '--m-enter', '--ease'].includes(nama)) continue;
+    assert.ok(badan.includes(`var(${nama})`) || css.includes(`var(${nama})`), `token ${nama} tidak terpakai`);
+  }
+});

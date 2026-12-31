@@ -14,6 +14,25 @@
   --ok: #32D74B;
   --warn: #FFD60A;
   --danger: #FF453A;
+  /* Turunan tetap dari token, bukan warna baru. Sebelumnya nilai-nilai ini
+     ditulis ulang di 15 tempat, jadi mengubah --danger atau --accent tidak
+     ikut mengubah tombol danger, tag, dan cincin denyut. */
+  --danger-soft: #FF6B61;
+  --accent-soft: #FF9A8A;
+  --accent-hover: #FF7E6E;
+  --ink-invert: #FFFFFF;
+  --danger-bg: rgba(255, 69, 58, .12);
+  --danger-bg-strong: rgba(255, 69, 58, .2);
+  --accent-a07: rgba(255, 107, 90, .07);
+  --accent-a10: rgba(255, 107, 90, .1);
+  --accent-a12: rgba(255, 107, 90, .12);
+  --accent-a28: rgba(255, 107, 90, .28);
+  --accent-a40: rgba(255, 107, 90, .4);
+  --accent-a45: rgba(255, 107, 90, .45);
+  --accent-a50: rgba(255, 107, 90, .5);
+  --ok-a14: rgba(50, 215, 75, .14);
+  --ok-a22: rgba(50, 215, 75, .22);
+  --ok-a50: rgba(50, 215, 75, .5);
   --line: rgba(255, 255, 255, .08);
   --line-strong: rgba(255, 255, 255, .16);
   --control: #242426;
@@ -164,11 +183,11 @@ h2 {
 /* Konfirmasi sentuhan, bukan hiasan. */
 .btn:active:not(:disabled) { transform: scale(.97); }
 .btn.primary { background: var(--ink); color: #111112; }
-.btn.primary:hover:not(:disabled) { background: #FFFFFF; }
+.btn.primary:hover:not(:disabled) { background: var(--ink-invert); }
 .btn.dark { background: var(--accent); color: var(--accent-ink); }
-.btn.dark:hover:not(:disabled) { background: #FF7E6E; }
-.btn.danger { background: rgba(255, 69, 58, .12); color: #FF6B61; }
-.btn.danger:hover:not(:disabled) { background: rgba(255, 69, 58, .2); }
+.btn.dark:hover:not(:disabled) { background: var(--accent-hover); }
+.btn.danger { background: var(--danger-bg); color: var(--danger-soft); }
+.btn.danger:hover:not(:disabled) { background: var(--danger-bg-strong); }
 .btn.small { min-height: 44px; padding: 0 12px; font-size: .8125rem; }
 .btn.full { width: 100%; }
 
@@ -229,7 +248,7 @@ select { cursor: pointer; }
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: #FFFFFF;
+  background: var(--ink-invert);
   box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
   transition: transform .16s ease;
 }
@@ -326,7 +345,7 @@ select { cursor: pointer; }
 }
 .conn span:last-child { overflow-wrap: anywhere; }
 .dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--ink-muted); }
-.dot.connected { background: var(--ok); box-shadow: 0 0 0 4px rgba(50, 215, 75, .14); }
+.dot.connected { background: var(--ok); box-shadow: 0 0 0 4px var(--ok-a14); }
 .dot.connecting, .dot.reconnecting { background: var(--warn); }
 .dot.error { background: var(--danger); }
 
@@ -390,7 +409,7 @@ select { cursor: pointer; }
 .feed-row.role .tag { border-color: rgba(139, 124, 246, .35); background: rgba(139, 124, 246, .12); color: #B7ADF8; }
 .feed-row.gift .tag,
 .feed-row.vote .tag { border-color: rgba(43, 179, 163, .35); background: rgba(43, 179, 163, .12); color: #7DD3C8; }
-.feed-row.sabotage .tag { border-color: rgba(255, 107, 90, .4); background: rgba(255, 107, 90, .12); color: #FF9A8A; }
+.feed-row.sabotage .tag { border-color: var(--accent-a40); background: var(--accent-a12); color: var(--accent-soft); }
 .feed-row.duplicate .tag,
 .feed-row.invalid .tag { border-color: rgba(217, 179, 108, .35); background: rgba(217, 179, 108, .12); color: #E6C98C; }
 .feed-row .txt { min-width: 0; overflow-wrap: anywhere; }
@@ -407,7 +426,7 @@ select { cursor: pointer; }
   padding: 8px 10px;
   font-size: .875rem;
 }
-.score-row.top1 { box-shadow: inset 0 0 0 1px rgba(255, 107, 90, .5); }
+.score-row.top1 { box-shadow: inset 0 0 0 1px var(--accent-a50); }
 .score-row .r {
   width: 28px;
   height: 28px;
@@ -530,7 +549,7 @@ body.app { padding-bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
   background: var(--skin);
 }
 .game-skin.fallback { background: var(--line-strong); }
-.game-card.active { border-color: var(--skin, rgba(255, 107, 90, .5)); background: rgba(255, 107, 90, .07); }
+.game-card.active { border-color: var(--skin, var(--accent-a50)); background: var(--accent-a07); }
 .game-card h2 { margin: 0; font-size: 1.125rem; line-height: 1.25; text-wrap: balance; }
 .game-card p { margin: 0; color: var(--ink-soft); font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; }
 .badge {
@@ -542,12 +561,12 @@ body.app { padding-bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
   font-size: .75rem;
   font-weight: 600;
 }
-.game-card.active .badge { border-color: rgba(255, 107, 90, .45); color: #FF9A8A; }
+.game-card.active .badge { border-color: var(--accent-a45); color: var(--accent-soft); }
 .game-card .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 8px; }
 .status { margin-top: 6px; min-height: 22px; color: var(--ink-soft); font-size: .875rem; }
 #updateBanner {
-  background: rgba(255, 107, 90, .1);
-  box-shadow: inset 0 0 0 1px rgba(255, 107, 90, .28);
+  background: var(--accent-a10);
+  box-shadow: inset 0 0 0 1px var(--accent-a28);
 }
 .update-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .update-banner h2 { margin: 0; }
@@ -589,7 +608,7 @@ body.app { padding-bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
 .badge-err { color: var(--danger); }
 #settingsMessage { margin-top: 6px; min-height: 1.45em; color: var(--ok); }
 #settingsMessage:empty { display: none; }
-#tunnelError:not(:empty), #remoteError:not(:empty), #remoteErr:not(:empty) { color: #FF6B61; }
+#tunnelError:not(:empty), #remoteError:not(:empty), #remoteErr:not(:empty) { color: var(--danger-soft); }
 .pwa-note {
   margin: 0;
   padding: 12px 14px;
@@ -688,9 +707,9 @@ body.app { padding-bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
 /* Titik status berdenyut hanya saat benar-benar tersambung ke live. */
 .dot.connected { animation: beacondot 1.8s var(--ease) infinite; }
 @keyframes beacondot {
-  0% { box-shadow: 0 0 0 0 rgba(50, 215, 75, .5); }
-  70% { box-shadow: 0 0 0 6px rgba(50, 215, 75, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(50, 215, 75, 0); }
+  0% { box-shadow: 0 0 0 0 var(--ok-a50); }
+  70% { box-shadow: 0 0 0 6px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
 }
 
 /* Isi yang terbuka menyambung dari baris ringkasan, tidak melompat. */
@@ -789,6 +808,6 @@ body.embed .panel-body { margin-top: 12px; }
   .btn:active:not(:disabled), .app-nav a:active { transform: none; }
   .dot.connected {
     animation: none;
-    box-shadow: 0 0 0 3px rgba(50, 215, 75, .22);
+    box-shadow: 0 0 0 3px var(--ok-a22);
   }
 }

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Instructions for AI coding agents (Claude Code, Codex, Gemini CLI, Cursor...) working in this repo. `CLAUDE.md` and `GEMINI.md` point here. Reply to the user in their language. User-facing docs for the two games are in Indonesian.
+Instructions for AI coding agents (Claude Code, Codex, Gemini CLI, Cursor...) working in this repo. `CLAUDE.md` points here. Reply to the user in their language. User-facing docs for the two games are in Indonesian.
 
 ## What this repo is
 

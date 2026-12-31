@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { buildNumberFromTag, pickApkAsset, checkUpdate, isAllowedApkUrl } from '../public/pwa/app-update.js';
+
+const ROOT = path.join(import.meta.dirname, '..');
 
 const repo = 'rzzroza/OpenStream';
 const asset = (name) => ({ name, browser_download_url: `https://github.com/${repo}/releases/download/v2.0.0-build.7/${name}` });
@@ -66,4 +70,54 @@ test('app-update: rilis yang lebih baru tetap terdeteksi', () => {
   const c = checkUpdate(14, newer, 'arm64-v8a');
   assert.equal(c.available, true);
   assert.equal(c.latestBuild, 16);
+});
+
+test('app-update: penanda "Nanti" dibersihkan saat rilis berubah, dan kode pembersihnya bisa jalan', () => {
+  const js = fs.readFileSync(path.join(ROOT, 'public/pwa/app-update.js'), 'utf8');
+
+  // Bug: pembersih penanda "Nanti" diletakkan di init(), tempat `latest` masih null,
+  // sehingga syaratnya tidak pernah benar dan kode itu tidak pernah jalan. Penanda
+  // versi lama menumpuk di localStorage, dan rilis berikutnya bisa ikut tersembunyi.
+  const initBadan = js.slice(js.indexOf('function init()'), js.indexOf('window.OpenStreamUpdate'));
+  assert.doesNotMatch(initBadan, /latest\?\.tag\s*&&\s*readDismissed\(\)/, 'pembersih tidak bergantung pada latest yang masih null');
+
+  // Pembersih harus berada setelah `latest` diisi, di dalam check().
+  const posisiLatest = js.indexOf('latest = checkUpdate(');
+  const posisiBersih = js.indexOf('localStorage.removeItem(DISMISS_KEY)');
+  assert.ok(posisiLatest > 0 && posisiBersih > posisiLatest, 'pembersih jalan setelah latest terisi');
+
+  // Dan syaratnya harus membandingkan dua tag, bukan hanya keberadaan.
+  const syarat = js.slice(posisiLatest, posisiBersih);
+  assert.match(syarat, /readDismissed\(\)\s*!==\s*latest\.tag/, 'hanya membersihkan kalau tag berbeda');
+});
+
+test('app-update: pembaruan dengan kunci tanda tangan berbeda dijelaskan, bukan gagal diam', () => {
+  const java = fs.readFileSync(path.join(ROOT, 'mobile/android/app/src/main/java/com/rzzroza/openstream/LiveAppBridge.java'), 'utf8');
+  const js = fs.readFileSync(path.join(ROOT, 'public/pwa/app-update.js'), 'utf8');
+
+  // Android menolak APK dengan kunci berbeda, dan pesannya tidak menyebut sebabnya.
+  // Tanpa pemeriksaan sendiri, pengguna hanya melihat "aplikasi tidak terpasang".
+  assert.match(java, /signatureMatches\s*\(/, 'ada pemeriksaan kecocokan sertifikat');
+  assert.match(java, /getPackageArchiveInfo/, 'sertifikat APK unduhan dibaca');
+  assert.match(java, /GET_SIGNING_CERTIFICATES/, 'sertifikat aplikasi terpasang dibaca');
+  assert.match(java, /postUpdateState\("signatureMismatch"\)/, 'status khusus dikirim ke halaman');
+  const urut = java.indexOf('looksLikeApk(tmp)') < java.indexOf('signatureMatches(tmp)');
+  assert.ok(urut, 'pemeriksaan utuh ZIP sebelum pemeriksaan sertifikat');
+
+  // Halaman harus menerjemahkan status itu menjadi kalimat yang bisa ditindaklanjuti.
+  assert.match(js, /signatureMismatch/, 'halaman menangani status kunci berbeda');
+  const cabang = js.slice(js.indexOf("state === 'signatureMismatch'"), js.indexOf("state === 'installFailed'"));
+  assert.match(cabang, /hapus aplikasi|pasang ulang/i, 'pesannya menyebut langkah yang harus dilakukan');
+  assert.match(cabang, /installBtn\.disabled = false/, 'tombol tidak tertinggal nonaktif');
+});
+
+test('app-update: tombol tidak tertinggal nonaktif setelah dialog pemasangan dibatalkan', () => {
+  const js = fs.readFileSync(path.join(ROOT, 'public/pwa/app-update.js'), 'utf8');
+
+  // Android tidak melaporkan hasil dialog pemasangan. Kalau pengguna membatalkannya,
+  // status 'ready' menonaktifkan tombol tanpa ada yang mengaktifkannya kembali.
+  const cabang = js.slice(js.indexOf("state === 'ready'"), js.indexOf("state === 'downloadFailed'"));
+  assert.match(cabang, /setTimeout/, 'ada batas waktu untuk mengaktifkan tombol kembali');
+  assert.match(cabang, /installBtn\.disabled = false/, 'tombol bisa dicoba lagi');
+  assert.match(js, /clearTimeout\(readyTimer\)/, 'timer lama dibersihkan agar tidak menimpa status baru');
 });

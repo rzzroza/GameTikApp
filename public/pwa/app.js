@@ -363,6 +363,9 @@
       const id = def.id;
       if (id.startsWith('ai')) return 'Otak AI';
       if (/^(voice|gameHostVoice|commentHostVoice|hostComment|hostAntiCollision|gameVoice)/.test(id)) return 'Suara host';
+      // Dua setelan volume ini bukan tentang host, tapi tetap soal suara. Sebelumnya
+      // keduanya masuk "Tampilan dan overlay", yang membuat nama grupnya menyesatkan.
+      if (/Volume$/.test(id)) return 'Suara game';
       return 'Tampilan dan overlay';
     };
     let savedTimer = null;
@@ -472,7 +475,14 @@
         if (!groups.has(name)) groups.set(name, []);
         groups.get(name).push(def);
       }
-      for (const [name, defs] of groups) {
+      // Urutan baku: dua grup suara berdampingan, bukan terpisah oleh tampilan.
+      const urutan = ['Otak AI', 'Suara host', 'Suara game', 'Tampilan dan overlay'];
+      const tersusun = [...groups].sort((a, b) => {
+        const ia = urutan.indexOf(a[0]);
+        const ib = urutan.indexOf(b[0]);
+        return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+      });
+      for (const [name, defs] of tersusun) {
         // Grup dilipat: 17 setelan terbuka sekaligus jadi beberapa layar gulir dan
         // tidak ada cara cepat menemukan satu kontrol. Ringkasannya menyebut isinya.
         const fold = document.createElement('details');

@@ -47,15 +47,15 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 
 .wrap { max-width: 860px; margin: 0 auto; padding: 0 16px 44px; }
 
-/* Topbar ringkas dengan judul di tengah */
+/* Topbar ringkas: judul di kiri, aksi di kanan. Tanpa logo, judul menjadi
+   penanda halaman dan tidak perlu lagi diseimbangkan di tengah. */
 .topbar {
   position: sticky;
   top: 0;
   z-index: 30;
   margin: 0 -16px;
   padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 8px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  display: flex;
   align-items: center;
   gap: 10px;
   background: rgba(15, 15, 16, .88);
@@ -63,10 +63,9 @@ button:disabled { cursor: not-allowed; opacity: .45; }
   border-bottom: 1px solid var(--line);
 }
 .topbar h1 {
-  grid-column: 2;
   margin: 0;
   min-width: 0;
-  text-align: center;
+  flex: 1;
   font-size: 1.0625rem;
   font-weight: 600;
   letter-spacing: -.015em;
@@ -75,19 +74,18 @@ button:disabled { cursor: not-allowed; opacity: .45; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.topbar-actions { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 6px; }
+.topbar-actions { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+/* Dipakai layar masuk kontrol jarak jauh, yang tidak punya navigasi bawah dan
+   butuh tanda merek sebagai satu-satunya penanda halaman. */
 .brandmark {
   width: 44px;
   height: 44px;
   display: grid;
   place-items: center;
-  justify-self: start;
   border-radius: 12px;
   color: var(--accent);
   text-decoration: none;
-  transition: background .12s ease;
 }
-.brandmark:hover { background: var(--surface-2); }
 .brandmark svg { width: 26px; height: 26px; display: block; }
 .icon-btn {
   width: 44px;
@@ -190,7 +188,7 @@ select { cursor: pointer; }
 .field { display: grid; gap: 8px; flex: 1 1 180px; min-width: 0; }
 .field label { font-size: .8125rem; font-weight: 500; color: var(--ink-soft); }
 .field output { font-size: .875rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
-.field input[type="range"] { width: 100%; min-height: 28px; padding: 0; accent-color: var(--accent); }
+.field input[type="range"] { width: 100%; min-height: 44px; padding: 0; accent-color: var(--accent); }
 .field-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
 .field-row .field { flex: 1 1 220px; }
 .setting-grid { display: grid; gap: 14px; }
@@ -473,6 +471,9 @@ select { cursor: pointer; }
 .fold .list { padding-bottom: 4px; border-top: 1px solid var(--line); }
 .fold .list-item:first-child { padding-top: 12px; }
 #diagDetails { margin-top: 8px; padding-bottom: 4px; }
+/* Ringkasan ini tidak memakai .fold, jadi tidak mewarisi tinggi 54px. Tanpa
+   padding sendiri tingginya 24px, di bawah target sentuh 44px. */
+#diagDetails > summary { min-height: 44px; display: flex; align-items: center; }
 
 /* Varian saat .fold berdiri langsung di halaman, bukan di dalam kartu lain.
    Tanpa ini ringkasannya transparan dan tidak terbaca sebagai bagian yang bisa dibuka. */
@@ -780,7 +781,7 @@ body.embed .panel-body { margin-top: 12px; }
   #settingsFields .setting-group { margin-top: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .btn, .check input, .check input::after, .icon-btn, .tab, .brandmark { transition: none; }
+  .btn, .check input, .check input::after, .icon-btn, .tab { transition: none; }
   .chev svg, .setting-group > summary .chev svg { transition: none; }
   .page-stack > section, #diagDetails[open] pre, .flip,
   .setting-group > .setting-grid { animation: none; }

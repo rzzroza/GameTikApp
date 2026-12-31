@@ -105,6 +105,7 @@ function init() {
 
   let latest = null;
   let checked = false;
+  let readyTimer = null;
 
   function setStatus(message) {
     if (status) status.textContent = message || '';
@@ -133,6 +134,11 @@ function init() {
       }
       latest = checkUpdate(currentBuild, release, abi);
       checked = true;
+      // Putusan "Nanti" hanya berlaku untuk rilis yang ditolak saat itu. Setelah build di
+      // perangkat naik, penanda lama tidak relevan dan dibiarkan menumpuk di localStorage.
+      if (readDismissed() && latest.tag && readDismissed() !== latest.tag) {
+        try { localStorage.removeItem(DISMISS_KEY); } catch {}
+      }
       // Draft release is skipped by /releases/latest, so currentBuild can be newer than the
       // reported tag. Never claim "up to date" when the app is ahead of what we can see.
       const aheadOfReported = latest.latestBuild != null && currentBuild > latest.latestBuild;
@@ -190,11 +196,6 @@ function init() {
     if (latest?.tag) writeDismissed(latest.tag);
     if (banner) banner.hidden = true;
   });
-  // Setelah APK selesai dipasang, build di perangkat naik dan penanda "Nanti" milik versi lama
-  // tidak relevan lagi. Bersihkan supaya rilis berikutnya langsung terlihat.
-  if (readDismissed() && latest?.tag && readDismissed() !== latest.tag) {
-    try { localStorage.removeItem(DISMISS_KEY); } catch {}
-  }
   const serverSwitch = $('serverSwitch');
   if (serverSwitch) {
     serverSwitch.hidden = false;
@@ -211,8 +212,19 @@ function init() {
       if (state === 'ready') {
         setStatus('Pembaruan sudah diunduh. Selesaikan pemasangan di dialog yang muncul.');
         if (installBtn) { installBtn.disabled = true; installBtn.textContent = 'Siap dipasang'; }
+        // Dialog pemasangan bisa dibatalkan, dan Android tidak memberi tahu hasilnya.
+        // Tanpa ini tombol tetap nonaktif sampai halaman dimuat ulang.
+        clearTimeout(readyTimer);
+        readyTimer = setTimeout(() => {
+          if (!installBtn || !installBtn.disabled) return;
+          installBtn.disabled = false;
+          installBtn.textContent = 'Perbarui aplikasi';
+        }, 60000);
       } else if (state === 'downloadFailed') {
         setStatus('Unduhan gagal. Periksa koneksi lalu coba lagi.');
+        if (installBtn) { installBtn.disabled = false; installBtn.textContent = 'Perbarui aplikasi'; }
+      } else if (state === 'signatureMismatch') {
+        setStatus('Pembaruan ditandatangani kunci berbeda, jadi Android menolak memasangnya di atas aplikasi ini. Unduh APK dari halaman rilis, hapus aplikasi, lalu pasang ulang.');
         if (installBtn) { installBtn.disabled = false; installBtn.textContent = 'Perbarui aplikasi'; }
       } else if (state === 'installFailed') {
         setStatus('Pemasang aplikasi tidak terbuka. Coba lagi atau pasang manual dari unduhan.');

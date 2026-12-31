@@ -288,3 +288,81 @@ test('mobile: server tertanam pindah port bila port bawaan sudah dipakai', async
   assert.equal(chosen.length, 1, 'port pengganti ditemukan');
   assert.notEqual(chosen[0], taken, 'port pengganti berbeda dari yang diblokir');
 });
+
+test('aplikasi: APK yang tidak bisa dipasang tertangkap sebelum sampai ke pengguna', async () => {
+  // Pengguna pernah menerima APK yang ditolak Android tanpa penjelasan. Ada empat sebab
+  // yang bisa dicegah di sini, jadi keempatnya dikunci dengan tes.
+  const manifest = fs.readFileSync(path.join(ROOT, 'mobile', 'android', 'app', 'src', 'main', 'AndroidManifest.xml'), 'utf8');
+  const bridge = fs.readFileSync(path.join(ROOT, 'mobile', 'android', 'app', 'src', 'main', 'java', 'com', 'rzzroza', 'openstream', 'LiveAppBridge.java'), 'utf8');
+  const workflow = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'mobile.yml'), 'utf8');
+
+  // 1. Android 11+ menyaring paket yang bisa dijangkau; tanpa <queries> pemasang APK
+  //    tidak ditemukan dan tombol Perbarui gagal tanpa sebab yang jelas.
+  assert.match(manifest, /<queries>[\s\S]*application\/vnd\.android\.package-archive[\s\S]*<\/queries>/,
+    'manifest mendeklarasikan queries untuk intent pemasang APK');
+
+  // 2. Unduhan yang terpotong harus ditolak sendiri, bukan diteruskan ke pemasang.
+  assert.match(bridge, /looksLikeApk/, 'unduhan APK diperiksa keutuhannya');
+  assert.match(bridge, /PK\\x05\\x06|tail\[i \+ 2\] == 5/, 'memeriksa akhir central directory ZIP');
+  assert.match(bridge, /!looksLikeApk\(tmp\)/, 'unduhan rusak tidak diteruskan ke pemasang');
+
+  // 3. APK tanpa tanda tangan tidak bisa dipasang sama sekali.
+  assert.match(workflow, /verify --print-certs/, 'CI menolak APK yang tidak bertanda tangan');
+  assert.match(workflow, /if \[ -z "\$ANDROID_KEYSTORE_BASE64" \]/, 'CI gagal bila keystore tidak ada, bukan diam-diam tidak menandatangani');
+
+  // 4. Berkas terpotong harus bisa dideteksi pengguna sebelum dipasang.
+  assert.match(workflow, /sha256sum \*\.apk > SHA256SUMS\.txt/, 'release menyertakan checksum');
+
+  // Perilaku pemeriksa keutuhan: ZIP utuh diterima, kepala atau ekor yang hilang ditolak.
+  const { execFileSync } = await import('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apk-cek-'));
+  const utuh = path.join(dir, 'utuh.apk');
+  const terpotong = path.join(dir, 'terpotong.apk');
+  const bukanZip = path.join(dir, 'bukan.apk');
+  // Buat ZIP kecil yang sah, lalu tiru unduhan terpotong dengan memotong ekornya.
+  execFileSync('python3', ['-c', `
+import zipfile, os
+p = ${JSON.stringify(utuh)}
+with zipfile.ZipFile(p, 'w') as z:
+    z.writestr('AndroidManifest.xml', b'x' * (1024 * 1024 + 10))
+data = open(p, 'rb').read()
+open(${JSON.stringify(terpotong)}, 'wb').write(data[:len(data) // 2])
+open(${JSON.stringify(bukanZip)}, 'wb').write(b'<html>bukan apk</html>' + b'y' * (1024 * 1024))
+`]);
+  assert.equal(fs.statSync(terpotong).size < fs.statSync(utuh).size, true);
+  // Cermin logika looksLikeApk dalam JavaScript, supaya tes tidak butuh Android.
+  const cek = (f) => {
+    const buf = fs.readFileSync(f);
+    if (buf.length < 1024 * 1024) return false;
+    if (!(buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 3 && buf[3] === 4)) return false;
+    const tail = buf.subarray(Math.max(0, buf.length - 66000));
+    for (let i = tail.length - 22; i >= 0; i--) {
+      if (tail[i] === 0x50 && tail[i + 1] === 0x4b && tail[i + 2] === 5 && tail[i + 3] === 6) return true;
+    }
+    return false;
+  };
+  assert.equal(cek(utuh), true, 'ZIP utuh diterima');
+  assert.equal(cek(terpotong), false, 'ZIP terpotong ditolak');
+  assert.equal(cek(bukanZip), false, 'berkas bukan ZIP ditolak');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('ci: berkas workflow tidak punya baris yang keluar dari blok skripnya', async () => {
+  // Workflow yang gagal di-parse tidak menjalankan job apa pun, dan GitHub hanya
+  // menampilkan "failure" tanpa satu langkah pun. Itu sudah terjadi sekali: catatan
+  // rilis ditulis beberapa baris lalu lanjutannya jatuh ke kolom 0, sehingga blok
+  // `run: |` berakhir lebih awal dan sisanya dibaca sebagai kunci YAML.
+  // Di berkas workflow, hanya kunci tingkat atas yang boleh mulai di kolom 0.
+  const kunciAtas = new Set(['name', 'on', 'permissions', 'concurrency', 'jobs', 'env', 'defaults', 'run-name']);
+  for (const nama of ['ci.yml', 'mobile.yml']) {
+    const baris = fs.readFileSync(path.join(ROOT, '.github', 'workflows', nama), 'utf8').split(/\r?\n/);
+    const nakal = [];
+    baris.forEach((isi, i) => {
+      if (!isi || /^\s/.test(isi) || isi.startsWith('#')) return;
+      const kunci = (isi.match(/^([A-Za-z_][\w.-]*):/) || [])[1];
+      if (!kunciAtas.has(kunci)) nakal.push(`${nama}:${i + 1}: ${isi.slice(0, 70)}`);
+    });
+    assert.deepEqual(nakal, [], `baris ini keluar dari blok skripnya:\n${nakal.join('\n')}`);
+    assert.match(baris.join('\n'), /^jobs:/m, `${nama} punya bagian jobs`);
+  }
+});

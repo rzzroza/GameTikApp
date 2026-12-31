@@ -16,7 +16,7 @@ Halaman aplikasi (Beranda, Game, Panel, Live, Server, Setelan, layar pembuka apl
 | Surface 3 | `#2F2F32` | Hover kontrol, track switch, dan penanda aktif. |
 | Ink | `#F5F5F7` | Teks utama dengan kontras tinggi. |
 | Ink soft | `#B0B0B5` | Teks sekunder dan label. |
-| Muted | `#8E8E93` | Catatan dan satuan. |
+| Muted | `#9A9AA0` | Catatan dan satuan. Dinaikkan dari `#8E8E93` karena hanya 4.09:1 di `--surface-3`. |
 | Accent | `#FF6B5A` | Tombol utama, status penting, dan penanda game aktif. |
 | Accent ink | `#161616` | Teks di atas aksen koral. |
 | Ok | `#32D74B` | Status tersambung dan switch aktif. |
@@ -36,8 +36,11 @@ Token didefinisikan di `:root` pada `public/pwa/app.css` (`--bg`, `--surface`, `
 
 ### Motif
 
-- Kartu utama bersudut `--radius: 22px`; kontrol, input, dan baris memakai sudut 10-18px; tombol dan chip memakai bentuk pil 999px. Garis tipis memakai `--line` / `--line-strong`, tanpa gradien dekoratif dan tanpa badge stiker.
-- Tombol utama terang (`--ink`) atau koral (`--accent` dengan teks `--accent-ink`), tombol sekunder `--surface-2`, tombol tenang transparan; tombol kecil dan semua target sentuh minimal 44px.
+- Kartu utama bersudut `--radius: 22px`; kontrol, input, dan baris memakai sudut 10-18px; tombol memakai sudut 12px (bukan pil) supaya tinggi 44px terbaca sebagai kontrol, bukan chip. Garis tipis memakai `--line` / `--line-strong`, tanpa gradien dekoratif dan tanpa badge stiker.
+- Tombol utama terang (`--ink`) atau koral (`--accent` dengan teks `--accent-ink`), tombol sekunder `--surface-2`, tombol tenang transparan; tombol kecil dan semua target sentuh minimal 44px. Tidak ada tombol mati yang hanya mengulang badge ("Sudah aktif"); aksi yang tidak tersedia tidak dirender.
+- Tata letak Beranda: kartu status di atas, lalu **Status sistem** terlipat dalam satu baris ringkasan (Server, data, token, jaringan, kontrol luar, versi ada di dalamnya). Diagnostik tidak pernah menjadi isi utama layar.
+- Navigasi bawah memakai `grid-auto-flow: column` supaya jumlah butir 5 atau 6 tetap terbagi rata; tab aktif memakai ikon koral dan garis 14px di bawah label, bukan blok permukaan penuh.
+- Gerak memakai satu kurva `cubic-bezier(.23, 1, .32, 1)` dengan durasi 120/160/220/320ms. Kartu masuk bertahap 40ms, titik status berdenyut hanya saat tersambung, garis nav tumbuh dari tengah, isi `<details>` memudar masuk, teks status berganti dengan memudar. Setiap animasi menjelaskan sesuatu; tidak ada animasi hiasan dan tidak ada `transition: all`.
 - Fokus keyboard berupa outline koral 2px dengan offset 2px.
 - Ikon UI berupa SVG garis atau bentuk, badge, dan tipografi tanpa emoji.
 - Isi overlay dijaga di safe zone `Kit.safe`: atas 240px, kiri-kanan 100px, separuh kiri mulai y 1250, bawah mulai y 1760. `?safe` menandai zona terlarang.
@@ -68,8 +71,8 @@ Token didefinisikan di `:root` pada `public/pwa/app.css` (`--bg`, `--surface`, `
 - `/` mengarah ke `/home`. Halaman tersedia: `/home` (Beranda), `/games` (Game), `/panel` (Panel), `/live` (Live), `/server` (Server), `/settings` (Setelan), `/help` (Bantuan), dan `/privacy` (Privasi).
 - Navigasi bawah tetap menampilkan Beranda, Game, Panel, Live, Server, dan Setelan. Bantuan dan Privasi dibuka dari header atau kartu terkait. Overlay berdiri sendiri tanpa navigasi aplikasi.
 - Back Android kembali ke halaman sebelumnya atau Beranda, tidak langsung menutup aplikasi dari halaman panel, live, atau halaman lain.
-- Beranda menampilkan status server dan live, pemeriksaan perangkat, panduan awal 4 langkah, dan banner pembaruan bila ada rilis baru.
-- Game menampilkan kartu per tema dengan nama, deskripsi, badge aktif, dan tombol **Pakai untuk live**; hanya kartu game aktif yang punya tautan **Lihat overlay**. Satu kolom di HP, dua kolom mulai 720px, tombol minimal 44px.
+- Beranda menampilkan status server dan live, aksi utama (buka Live, pilih game), **Status sistem** terlipat berisi pemeriksaan perangkat dan detail diagnostik, panduan awal 4 langkah, dan banner pembaruan bila ada rilis baru.
+- Game menampilkan kartu per tema dengan nama, deskripsi, dan badge aktif; hanya kartu yang belum aktif yang punya tombol **Pakai untuk live**, dan hanya kartu aktif yang punya tautan **Lihat overlay**. Satu kolom di HP, dua kolom mulai 720px, tombol minimal 44px.
 - Panel menyematkan `host.html` tema aktif lewat `/panel?embed=1`. Tema tanpa `host.html` diarahkan ke `/games`. Tema `themes/bites` belum punya `host.html`, jadi panel tindakannya memakai halaman Setelan.
 - Panel host memakai `/pwa/app.css` yang sama. Kontrol tes manual sudah dihapus; pengaturan suara dan tampilan ditautkan ke `/settings`.
 - Live memuat status koneksi, form username TikTok (Sambung/Putus), serta tombol buka overlay dan cek area aman.

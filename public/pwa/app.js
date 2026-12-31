@@ -172,7 +172,9 @@
         const details = $('diagDetails');
         const verdict = $('sysVerdict');
         // Ringkasan terlipat: hijau kalau semua baris baik, kuning kalau ada yang perlu diperiksa.
-        const bermasalah = !diag.dataWritable || !diag.controlTokenSet;
+        // `warnings` dari server sebelumnya tidak dibaca sama sekali, jadi Beranda bisa
+        // menulis "Semua normal" padahal data rusak atau folder tidak bisa ditulis.
+        const bermasalah = !diag.dataWritable || !diag.controlTokenSet || (diag.warnings || []).length > 0;
         if (verdict) {
           verdict.textContent = bermasalah ? 'Perlu diperiksa' : 'Semua normal';
           verdict.dataset.tone = bermasalah ? 'warn' : 'ok';

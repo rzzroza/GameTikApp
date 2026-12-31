@@ -448,3 +448,47 @@ test('data: gift catalog menulis lewat berkas sementara, bukan menimpa langsung'
   assert.match(isi, /writeFile\(file \+ '\.tmp'/, 'menulis ke berkas sementara');
   assert.match(isi, /rename\(file \+ '\.tmp', file/, 'lalu memindahkannya');
 });
+
+test('server: berkas data rusak dilaporkan, bukan diabaikan diam-diam', async () => {
+  const port = await freePort();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'audit-rusak-'));
+  // settings.json rusak dulu membuat semua setelan kembali ke default tanpa pesan.
+  fs.writeFileSync(path.join(dir, 'settings.json'), '{{{ bukan json');
+  fs.writeFileSync(path.join(dir, 'rules-bites.json'), 'rusak');
+  const child = spawn(process.execPath, ['src/server.js'], {
+    cwd: ROOT, env: { ...process.env, PORT: String(port), KIT_DATA_DIR: dir, KIT_PREVIEW: '1', KIT_CONTROL_TOKEN: 'ua' }, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let out = '';
+  child.stdout.on('data', (d) => { out += d; });
+  child.stderr.on('data', (d) => { out += d; });
+  try {
+    let ready = false;
+    for (let i = 0; i < 150 && !ready; i++) {
+      await wait(100);
+      try { ready = (await request(port, { path: '/api/health' })).status === 200; } catch {}
+    }
+    assert.ok(ready, `server tidak start:\n${out}`);
+
+    const r = await request(port, { path: '/api/diagnostics?token=ua' });
+    assert.equal(r.status, 200);
+    const j = JSON.parse(r.body);
+    const pesan = (j.warnings || []).join(' ');
+    assert.match(pesan, /rusak/i, `ada peringatan berkas rusak, dapat: ${JSON.stringify(j.warnings)}`);
+    assert.match(pesan, /settings\.json/, 'berkas yang rusak disebut namanya');
+    assert.match(pesan, /rules-bites\.json/, 'berkas aturan juga disebut');
+    assert.match(pesan, /Hapus berkasnya/i, 'menyebut cara membuang peringatan');
+    assert.doesNotMatch(pesan, /tmp\/|openstream|audit-rusak/, 'hanya nama berkas, bukan path panjang');
+  } finally {
+    child.kill('SIGTERM');
+    await wait(200);
+    try { child.kill('SIGKILL'); } catch {}
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('server: data yang sehat tidak memunculkan peringatan palsu', async () => {
+  await withServer({ KIT_CONTROL_TOKEN: 'ua' }, async (port) => {
+    const r = await request(port, { path: '/api/diagnostics?token=ua' });
+    assert.deepEqual(JSON.parse(r.body).warnings, [], 'nol peringatan saat data bersih');
+  });
+});

@@ -14,7 +14,14 @@ export function listThemes(dirs) {
     for (const d of entries) {
       if (!d.isDirectory() || d.name.startsWith('_') || d.name.startsWith('.') || seen.has(d.name)) continue;
       const t = readJson(path.join(dir, d.name, 'theme.json'));
-      if (t) seen.set(d.name, { id: d.name, name: t.name || d.name, description: t.description || '', template: Boolean(t.template), dir: path.join(dir, d.name) });
+      // `accent` dipakai kartu Game untuk pita pratinjau. Hanya satu warna yang dikirim;
+      // `colors` penuh tetap di server karena isinya detail overlay (panel, glow, border).
+      // Nilainya masuk ke style halaman sebagai CSS custom property, jadi hanya hex yang diterima:
+      // nama warna, gradien, atau angka akan menyuntikkan teks sembarang ke sana.
+      const accent = typeof t?.colors?.accent === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(t.colors.accent.trim())
+        ? t.colors.accent.trim().toLowerCase()
+        : null;
+      if (t) seen.set(d.name, { id: d.name, name: t.name || d.name, description: t.description || '', template: Boolean(t.template), accent, dir: path.join(dir, d.name) });
     }
   }
   return [...seen.values()];

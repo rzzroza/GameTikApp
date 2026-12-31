@@ -282,3 +282,14 @@ test('gaya: nilai warna turunan memakai token, bukan ditulis ulang', () => {
     assert.ok(badan.includes(`var(${nama})`) || css.includes(`var(${nama})`), `token ${nama} tidak terpakai`);
   }
 });
+
+test('Beranda: peringatan server membuat status "Perlu diperiksa", bukan "Semua normal"', () => {
+  const js = fs.readFileSync(path.join(PWA, 'app.js'), 'utf8');
+
+  // Server mengirim `warnings` di /api/diagnostics, tapi Beranda hanya memeriksa
+  // dataWritable dan controlTokenSet. Data rusak atau folder tak bisa ditulis
+  // dilaporkan "Semua normal", persis kebalikan dari yang sebenarnya.
+  const blok = js.slice(js.indexOf('const bermasalah'), js.indexOf("verdict.textContent"));
+  assert.match(blok, /diag\.warnings/, 'peringatan server ikut dihitung');
+  assert.match(blok, /length\s*>\s*0/, 'peringatan yang tidak kosong dianggap masalah');
+});

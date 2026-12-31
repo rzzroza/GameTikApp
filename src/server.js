@@ -34,7 +34,18 @@ const DATA = path.resolve(process.env.KIT_DATA_DIR || path.join(ROOT, 'data'));
 const THEME_DIRS = [process.env.KIT_THEMES_DIR, path.join(ROOT, 'themes')].filter(Boolean).map((d) => path.resolve(d));
 // config.json holds the defaults (in git); choices changed at runtime (channel, source, theme) are saved separately in data/settings.json
 const SETTINGS_FILE = path.join(DATA, 'settings.json');
-const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return {}; } };
+// Berkas yang ada tapi tidak bisa dibaca adalah kerusakan, bukan "belum ada".
+// Sebelumnya keduanya sama-sama menghasilkan {}, jadi setelan pengguna kembali ke
+// default tanpa satu pun pesan, dan tidak ada cara tahu kenapa.
+const BROKEN_FILES = [];
+const readJson = (f) => {
+  let raw;
+  try { raw = fs.readFileSync(f, 'utf8'); } catch { return {}; }
+  try { return JSON.parse(raw); } catch {
+    BROKEN_FILES.push(path.basename(f));
+    return {};
+  }
+};
 const settings = readJson(SETTINGS_FILE);
 const config = { ...readJson(path.join(ROOT, 'config.json')), ...(process.env.KIT_CONFIG ? readJson(path.resolve(process.env.KIT_CONFIG)) : {}), ...settings };
 if (process.env.KIT_CONTROL_TOKEN) config.controlToken = process.env.KIT_CONTROL_TOKEN;
@@ -155,8 +166,7 @@ const settingsFile = (id) => path.join(DATA, `theme-settings-${id}.json`);
 function activate(themeId) {
   theme = loadTheme(THEME_DIRS, themeId);
   const actionIds = theme.actions.map((a) => a.id);
-  let saved = null;
-  try { saved = JSON.parse(fs.readFileSync(rulesFile(theme.id), 'utf8')); } catch {}
+  const saved = readJson(rulesFile(theme.id)) || null;
   rules = sanitizeRules(saved || theme.rules, actionIds);
   themeSettings = settingValues(theme, readJson(settingsFile(theme.id)));
   aiHost?.clear?.();
@@ -484,6 +494,10 @@ const server = http.createServer(async (req, res) => {
       warnings: [
         ...(writable ? [] : ['Folder data tidak dapat ditulis']),
         ...(theme ? [] : ['Theme belum dimuat']),
+        // Berkas rusak berarti setelan atau aturan kembali ke default tanpa disadari.
+        ...(BROKEN_FILES.length
+          ? [`Berkas data rusak dan diabaikan, isinya kembali ke default: ${BROKEN_FILES.join(', ')}. Hapus berkasnya untuk membuang peringatan ini.`]
+          : []),
       ],
     });
   }

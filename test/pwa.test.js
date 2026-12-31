@@ -67,22 +67,30 @@ test('pwa: pages declare manifest, theme color, and register the service worker'
   assert.match(html, /name="theme-color"/);
 });
 
-test('app shell: tanda merek memakai logo, bukan huruf "OS"', () => {
-  // Kotak coral bertulis "OS" adalah placeholder yang pernah tertinggal di produksi.
-  // Tanda merek sekarang ikon vertikal dengan play di tengah: bentuk overlay 1080x1920,
-  // jadi bentuknya menceritakan produk ini, bukan inisial yang bisa berarti apa saja.
+test('app shell: topbar tanpa logo, judul jadi penanda halaman', () => {
+  // Kotak coral bertulis "OS" adalah placeholder yang pernah tertinggal di produksi,
+  // lalu diganti logo. Logo di kiri atas tetap mengambil ruang 44px dan menggeser judul
+  // keluar dari tepi, jadi dihapus: judul halaman sudah cukup menjadi penanda.
   const html = fs.readFileSync(path.join(ROOT, 'public/app.html'), 'utf8');
   const css = fs.readFileSync(path.join(PWA, 'app.css'), 'utf8');
-  const mark = html.match(/<a class="brandmark"[^>]*>([\s\S]*?)<\/a>/);
-  assert.ok(mark, 'tanda merek ada di topbar');
-  assert.match(mark[1], /<svg/, 'tanda merek berisi ikon, bukan teks');
-  assert.doesNotMatch(mark[0], />OS</, 'tidak ada lagi huruf OS');
-  assert.match(mark[0], /aria-label="Open Stream, Beranda"/, 'nama aksesibel tetap ada');
-  assert.match(css, /\.brandmark\s*\{[^}]*width:\s*44px/, 'target sentuh 44px');
-  // Layar masuk kontrol jarak jauh juga memakai tanda yang sama.
+  const bar = html.match(/<header class="topbar">([\s\S]*?)<\/header>/);
+  assert.ok(bar, 'topbar ada');
+  assert.doesNotMatch(bar[1], /brandmark/, 'tidak ada logo di topbar');
+  assert.doesNotMatch(bar[1], />OS</, 'tidak ada huruf OS');
+  assert.match(bar[1], /<h1 id="pageTitle">/, 'judul halaman tetap ada');
+  // Judul sekarang mengisi ruang kiri, bukan diseimbangkan di tengah untuk logo.
+  assert.match(css, /\.topbar\s*\{[^}]*display:\s*flex/, 'topbar memakai flex, bukan grid tiga kolom');
+  assert.match(css, /\.topbar h1\s*\{[^}]*flex:\s*1/, 'judul mengisi ruang tersisa');
+
+  // Layar masuk kontrol jarak jauh tetap memakai logo: di sana tidak ada navigasi,
+  // jadi tanda merek adalah satu-satunya penanda halaman itu milik siapa. Gayanya
+  // harus tetap ada, kalau tidak logonya tampil tanpa bentuk.
   const server = fs.readFileSync(path.join(ROOT, 'src/server.js'), 'utf8');
+  assert.match(server, /class="brandmark"/, 'layar masuk memakai tanda merek');
+  assert.match(css, /\.brandmark\s*\{[^}]*width:\s*44px/, 'gaya tanda merek masih ada untuk layar masuk');
   assert.doesNotMatch(server, /avatar-btn/, 'layar masuk jarak jauh tidak memakai kotak huruf lagi');
   assert.match(server, /<a class="brandmark"[^>]*aria-label="Open Stream"><svg/, 'layar masuk jarak jauh memakai logo');
+
   assert.doesNotMatch(css, /\.avatar-btn/, 'kelas lama sudah tidak dipakai di mana pun');
   // Ikon aplikasi harus memakai tanda yang sama, bukan play lama di kotak gelap.
   for (const nama of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png']) {

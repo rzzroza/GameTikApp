@@ -198,6 +198,6 @@ Tanda merek masuk lebih dulu (520ms, `scale .86 → 1`), lalu judul, keterangan,
 
 ## Risiko
 
-- `app.css` dipakai bersama halaman aplikasi dan layar masuk jarak jauh; token yang berubah bisa menggeser layar masuk. **Sudah diperiksa**: layar masuk memakai `.topbar` yang sama, tanda merek muncul 44x44 koral, tombol "Masuk" 44px, nol target di bawah 44px.
+- `app.css` dipakai bersama halaman aplikasi dan layar masuk jarak jauh; token yang berubah bisa menggeser layar masuk. **Sudah diperiksa**: layar masuk memakai `.topbar` yang sama. Topbar aplikasi tidak lagi memuat logo (judul halaman menjadi penandanya), sedangkan layar masuk tetap memakai tanda merek 44x44 koral karena di sana tidak ada navigasi. Tombol "Masuk" 44px, nol target di bawah 44px.
 - Menambah tinggi kartu Game bisa mendorong catatan kaki di luar layar pendek. Diuji di 320x568 saat pita pratinjau dikerjakan nanti.
 - Mockup di `docs/mockup/` memakai nilai token usulan awal (`#08080A`), bukan nilai terpasang. Itu dokumen sejarah, bukan acuan; acuannya `DESIGN.md` dan `public/pwa/app.css`.

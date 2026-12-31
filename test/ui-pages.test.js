@@ -192,3 +192,37 @@ test('halaman aplikasi: grup setelan tidak melebar di desktop', () => {
   assert.match(desktop, /#settingsFields\s*\{[^}]*grid-template-columns:\s*1fr 1fr/, 'grup setelan tersusun 2 kolom di desktop');
   assert.match(desktop, /section:has\(\.setting-group\)\s*\{[^}]*grid-column:\s*1 \/ -1/, 'kartu setelan memakai lebar penuh');
 });
+
+test('Beranda: ringkasan Detail diagnostik memenuhi target sentuh 44px', () => {
+  const css = fs.readFileSync(path.join(PWA, 'app.css'), 'utf8');
+  // Ringkasan ini tidak memakai kelas .fold, jadi tidak mewarisi tinggi 54px.
+  // Sebelum diperbaiki tingginya 24px: terlalu kecil untuk disentuh dengan jempol.
+  assert.match(css, /#diagDetails\s*>\s*summary\s*\{[^}]*min-height:\s*44px/, 'ringkasan diagnostik 44px');
+  const aturan = css.match(/#diagDetails\s*>\s*summary\s*\{([^}]*)\}/)[1];
+  assert.match(aturan, /display:\s*flex/, 'isi ringkasan ikut terpusat di kotak 44px');
+});
+
+test('halaman aplikasi: slider setelan memenuhi target sentuh 44px', () => {
+  const css = fs.readFileSync(path.join(PWA, 'app.css'), 'utf8');
+  // Slider tidak punya label pembungkus yang bisa diklik, jadi kotaknya sendiri
+  // harus cukup tinggi. Sebelumnya 28px: sulit digeser dengan jempol.
+  assert.match(css, /\.field input\[type="range"\]\s*\{[^}]*min-height:\s*44px/, 'slider 44px');
+});
+
+test('halaman Setelan: grup suara berdampingan, dan tidak ada setelan yang hilang', () => {
+  const js = fs.readFileSync(path.join(PWA, 'app.js'), 'utf8');
+
+  // Dua setelan volume bukan tentang host, tapi tetap soal suara. Sebelumnya keduanya
+  // masuk "Tampilan dan overlay", sehingga nama grupnya menyesatkan.
+  assert.match(js, /if \(\/\^\(voice\|[^)]*\)\/\.test\(id\)\) return 'Suara host'/, 'grup suara host tetap ada');
+  assert.match(js, /\/Volume\$\/\.test\(id\)\) return 'Suara game'/, 'volume masuk grup suara, bukan tampilan');
+
+  // Urutan baku menaruh dua grup suara berdampingan.
+  const urutan = js.match(/const urutan = \[([^\]]+)\]/);
+  assert.ok(urutan, 'ada urutan grup baku');
+  const daftar = [...urutan[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  assert.deepEqual(daftar, ['Otak AI', 'Suara host', 'Suara game', 'Tampilan dan overlay']);
+  const iHost = daftar.indexOf('Suara host');
+  const iGame = daftar.indexOf('Suara game');
+  assert.equal(iGame - iHost, 1, 'dua grup suara bersebelahan');
+});

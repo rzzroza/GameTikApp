@@ -3,6 +3,9 @@ package com.rzzroza.openstream;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
@@ -249,6 +252,38 @@ public class LiveAppBridge {
         }
     }
 
+    // APK dengan kunci berbeda tidak bisa dipasang di atas aplikasi ini: Android menolaknya
+    // dengan pesan "aplikasi tidak terpasang", tanpa menyebut sebabnya. Bandingkan sidik
+    // sertifikat sebelum pemasang dibuka, supaya pengguna diberi tahu artinya.
+    private boolean signatureMatches(File apk) {
+        try {
+            PackageManager pm = context.getPackageManager();
+            Signature[] baru = signaturesOf(pm.getPackageArchiveInfo(apk.getAbsolutePath(), PackageManager.GET_SIGNING_CERTIFICATES));
+            Signature[] lama = signaturesOf(pm.getPackageInfo(context.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES));
+            if (baru == null || lama == null || baru.length == 0 || lama.length == 0) return true;
+            for (Signature s : baru) {
+                for (Signature o : lama) {
+                    if (s.equals(o)) return true;
+                }
+            }
+            return false;
+        } catch (Throwable e) {
+            // Tidak bisa memeriksa bukan alasan menolak pembaruan; Android tetap memverifikasi.
+            return true;
+        }
+    }
+
+    private static Signature[] signaturesOf(PackageInfo info) {
+        if (info == null) return null;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            if (info.signingInfo == null) return null;
+            return info.signingInfo.hasMultipleSigners()
+                ? info.signingInfo.getApkContentsSigners()
+                : info.signingInfo.getSigningCertificateHistory();
+        }
+        return info.signatures;
+    }
+
     private void downloadAndInstall(String rawUrl, String fileName) {
         File dir = new File(context.getCacheDir(), "updates");
         if (!dir.exists() && !dir.mkdirs()) {
@@ -290,6 +325,12 @@ public class LiveAppBridge {
                 try { tmp.delete(); } catch (Exception ignored) {}
                 toast("Unduhan tidak utuh. Coba Perbarui sekali lagi lewat Wi-Fi.");
                 postUpdateState("downloadFailed");
+                return;
+            }
+            if (!signatureMatches(tmp)) {
+                try { tmp.delete(); } catch (Exception ignored) {}
+                toast("Pembaruan ini ditandatangani kunci berbeda, jadi tidak bisa dipasang di atas aplikasi yang ada. Unduh APK dari halaman rilis lalu pasang setelah menghapus aplikasi ini.");
+                postUpdateState("signatureMismatch");
                 return;
             }
             if (target.exists() && !target.delete()) throw new IllegalStateException("Gagal mengganti berkas");

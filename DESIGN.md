@@ -85,10 +85,10 @@ Token didefinisikan di `:root` pada `public/pwa/app.css` (`--bg`, `--surface`, `
 ## PWA dan aplikasi mobile
 
 - PWA: `public/pwa/manifest.webmanifest` (`start_url: /home`, `display: standalone`, lang `id`, ikon 192/512/maskable), service worker `public/pwa/sw.js` hanya menyimpan shell `/home` dan `/pwa/*`; `/api/`, `/ws`, `/tts/`, `/overlay`, `/themes/`, `/sdk/`, dan `/panel` tidak pernah di-cache.
-- `public/pwa/pwa.js` mendaftarkan service worker, menampilkan tombol **Pasang aplikasi** hanya saat browser menawarkannya, memberi petunjuk Tambah ke Layar Utama di iOS, dan tidak tampil di overlay (`#stage`).
-- Aplikasi Android/iOS memakai Capacitor di `mobile/`. Layar pembuka lokal (`mobile/www/index.html`) menjalankan server Node tertanam otomatis lalu membuka `http://127.0.0.1:3939/home` (atau port kustom); bila gagal, aplikasi mencoba server cadangan yang tersimpan sebelum meminta alamat server manual. Tombol **Kembali ke server lokal** selalu tersedia di layar pembuka pada aplikasi native.
+- `public/pwa/pwa.js` mendaftarkan service worker, menampilkan tombol **Pasang aplikasi** hanya saat browser menawarkannya, memberi petunjuk Tambah ke Layar Utama di iOS (aplikasi tetap bisa dipakai dari Safari), dan tidak tampil di overlay (`#stage`).
+- Aplikasi Android memakai Capacitor di `mobile/`. Layar pembuka lokal (`mobile/www/index.html`) menjalankan server Node tertanam otomatis lalu membuka `http://127.0.0.1:3939/home` (atau port kustom); bila gagal, aplikasi mencoba server cadangan yang tersimpan sebelum meminta alamat server manual. Tombol **Kembali ke server lokal** selalu tersedia di layar pembuka pada aplikasi native.
 - Aplikasi Android memakai layanan latar depan `OpenStreamService` dengan notifikasi rendah, meminta izin notifikasi, dan menyediakan tombol izin optimasi baterai di Setelan.
-- `public/pwa/app-update.js` aktif di halaman aplikasi saat jembatan `LiveApp` Android tersedia. Ia memeriksa rilis GitHub (cache 6 jam), membandingkan build, memilih APK sesuai ABI (`arm64-v8a`/`armeabi-v7a`, fallback universal), menampilkan banner di Beranda dan kontrol di Setelan. Di browser/iOS skrip diam.
+- `public/pwa/app-update.js` aktif di halaman aplikasi saat jembatan `LiveApp` Android tersedia. Ia memeriksa rilis GitHub (cache 6 jam), membandingkan build, memilih APK sesuai ABI (`arm64-v8a`/`armeabi-v7a`, fallback universal), menampilkan banner di Beranda dan kontrol di Setelan. Di browser biasa skrip diam.
 - Tombol **Ganti server** dan **Perbarui aplikasi** tidak pernah muncul di overlay.
 
 ## Keamanan dan batas

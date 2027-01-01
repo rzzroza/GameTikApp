@@ -111,7 +111,7 @@ jobs:
       - name: Build APK release
         env:
           APP_VERSION_CODE: ${{ github.run_number }}
-          APP_VERSION_NAME: 2.0.0-build.${{ github.run_number }}
+          APP_VERSION_NAME: 0.8.4-build.${{ github.run_number }}
           APP_REPO: ${{ github.repository }}
           ANDROID_KEYSTORE_PATH: keystore/release.keystore
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -123,7 +123,7 @@ jobs:
           ./gradlew assembleRelease --no-daemon
       - name: Siapkan APK per ABI
         run: |
-          VER="2.0.0-build.${GITHUB_RUN_NUMBER}"
+          VER="0.8.4-build.${GITHUB_RUN_NUMBER}"
           mkdir -p dist
           universal=""
           for apk in mobile/android/app/build/outputs/apk/release/*.apk; do
@@ -177,7 +177,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VER="2.0.0-build.${GITHUB_RUN_NUMBER}"
+          VER="0.8.4-build.${GITHUB_RUN_NUMBER}"
           TAG="v${VER}"
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" dist/*.apk dist/SHA256SUMS.txt \

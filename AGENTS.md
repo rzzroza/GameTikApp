@@ -1,82 +1,81 @@
 # AGENTS.md
 
-Instructions for AI coding agents (Claude Code, Codex, Gemini CLI, Cursor...) working in this repo. `CLAUDE.md` points here. Reply to the user in their language. User-facing docs for the two games are in Indonesian.
+Petunjuk untuk agen koding AI (Claude Code, Codex, Gemini CLI, Cursor...) yang bekerja di repo ini. `CLAUDE.md` menunjuk ke sini. Balas pengguna dalam bahasanya. Dokumentasi yang dilihat pengguna untuk kedua game berbahasa Indonesia.
 
-## What this repo is
+## Isi repo ini
 
-Open Stream: an autopilot TikTok LIVE app with two ready-made games. A Node server receives TikTok LIVE events (gifts, likes, chat, joins) and a 1080 x 1920 overlay reacts through a **theme**. Users usually ask an agent to tweak a game/theme or work on the mobile app; changing the core is rarely needed.
+Open Stream: aplikasi TikTok LIVE autopilot dengan dua game siap pakai. Server Node menerima event TikTok LIVE (gift, like, chat, join) dan overlay 1080 x 1920 bereaksi lewat sebuah **tema**. Pengguna biasanya meminta agen merapikan game/tema atau mengerjakan aplikasi mobile; mengubah inti jarang diperlukan.
 
-| Path | Contents |
+| Path | Isi |
 |---|---|
-| `src/server.js` | HTTP + WebSocket, theme loading, voice, automatic content, app pages, remote control, embedded `ready` export |
-| `src/remote.js` | Persistent control token, LAN addresses, localtunnel proxy hub |
-| `src/core/` | Event pipeline: normalize -> streaks (combos) -> rules -> engine -> session; `ai-host.js`, `telemetry.js`, `voice.js`, `tts.js`, `draws.js` |
-| `src/providers/` | Sources: TikFinity, direct connection, demo, manager (reconnect) |
-| `public/app.html`, `public/pwa/app.js` | App shell at `/home`, `/games`, `/panel`, `/live`, `/server`, `/settings`, `/help`, `/privacy`; `/` redirects to `/home` |
-| `public/sdk/` | Overlay SDK: `kit.js` (runs JSON actions), `scene.js` (2D crowd, camera), `scene3d.js` (same API in Three.js, `"renderer": "3d"`), `stage3d.js` (3D moving lights, lasers, video screens, `fx3d` effects), `fx.js`, `audio.js`, `hud.js`, `assets.js`, `geometry.js`, `live-sdk.js` |
-| `public/sdk/live2d.js` | Live2D renderer: dua host Cubism, kedip, mulut, ekspresi (`"renderer": "live2d"`) |
-| `public/pwa/` | Manifest, service worker, `app.css`, install button, `app-update.js` (ABI-aware Android APK updater) |
-| `themes/template/`, `themes/template-3d/` | Blank 2D / 3D templates to copy for a new theme (`"template": true`, hidden from the Game page) |
+| `src/server.js` | HTTP + WebSocket, pemuatan tema, suara, konten otomatis, halaman aplikasi, kontrol jarak jauh, ekspor `ready` untuk server tertanam |
+| `src/remote.js` | Token kontrol persisten, alamat LAN, hub proxy localtunnel |
+| `src/core/` | Pipeline event: normalisasi -> streak (combo) -> aturan -> engine -> sesi; `ai-host.js`, `telemetry.js`, `voice.js`, `tts.js`, `draws.js` |
+| `src/providers/` | Sumber: TikFinity, sambungan langsung, demo, manager (menyambung ulang) |
+| `public/app.html`, `public/pwa/app.js` | Shell aplikasi di `/home`, `/games`, `/panel`, `/live`, `/server`, `/settings`, `/help`, `/privacy`; `/` dialihkan ke `/home` |
+| `public/sdk/` | SDK overlay: `kit.js` (menjalankan aksi JSON), `scene.js` (kerumunan 2D, kamera), `scene3d.js` (antarmuka sama dengan Three.js, `"renderer": "3d"`), `stage3d.js` (lampu bergerak 3D, laser, layar video, efek `fx3d`), `fx.js`, `audio.js`, `hud.js`, `assets.js`, `geometry.js`, `live-sdk.js` |
+| `public/sdk/live2d.js` | Renderer Live2D: dua host Cubism, kedip, mulut, ekspresi (`"renderer": "live2d"`) |
+| `public/pwa/` | Manifest, service worker, `app.css`, tombol pasang, `app-update.js` (pembaru APK Android yang paham ABI) |
+| `themes/template/`, `themes/template-3d/` | Kerangka kosong 2D / 3D untuk tema baru (`"template": true`, tersembunyi dari halaman Game) |
 | `themes/bites/` | Tema Live2D dua host (Arian dan Lucian): overlay 1080x1920, model moc3, AI host |
-| `themes/template/`, `themes/template-3d/` | Kerangka kosong 2D dan 3D untuk tema baru |
-| `mobile/` | Capacitor Android app shell: embedded Node server (`mobile/runtime/index.cjs`, generated `mobile/www/nodejs`), local launcher screen, Android native bridge `LiveApp`, foreground service |
-| `.github/workflows/` | `ci.yml` (tests, including browser tests) and `mobile.yml` (test, per-ABI Android APK release) |
-| `tools/` | `make-audio.mjs` (procedural SFX/music, needs ffmpeg), `write-app-config.mjs` (`APP_SERVER_URL`), `prepare-mobile-node.mjs` (embedded Node server), asset processing |
-| `mobile/runtime/` | Entry point of the embedded Node server (`index.cjs`) copied to `mobile/www/nodejs` at build time |
+| `mobile/` | Shell aplikasi Android Capacitor: server Node tertanam (`mobile/runtime/index.cjs`, hasil generate `mobile/www/nodejs`), layar peluncur lokal, jembatan native Android `LiveApp`, foreground service |
+| `.github/workflows/` | `ci.yml` (tes, termasuk tes browser) dan `mobile.yml` (tes, rilis APK Android per ABI) |
+| `tools/` | `make-audio.mjs` (SFX/musik prosedural, butuh ffmpeg), `write-app-config.mjs` (`APP_SERVER_URL`), `prepare-mobile-node.mjs` (server Node tertanam), pengolahan aset |
+| `mobile/runtime/` | Titik masuk server Node tertanam (`index.cjs`), disalin ke `mobile/www/nodejs` saat build |
 | `test/` | `node --test` |
 
-## Commands
+## Perintah
 
 ```bash
-pnpm install          # first time (or run.bat on Windows)
-pnpm start            # server at http://localhost:3939
-pnpm dev              # restarts on src/ changes
-pnpm preview          # local autopilot without connecting to TikTok (temp data dir)
-pnpm test             # core, game, server, PWA, mobile tests
-pnpm mobile:config    # write mobile/www/config.js from APP_SERVER_URL
-pnpm mobile:prepare   # stage embedded Node server into mobile/www/nodejs
-pnpm mobile:sync      # write config + stage Node server + cap sync (Android)
+pnpm install          # pertama kali (atau run.bat di Windows)
+pnpm start            # server di http://localhost:3939
+pnpm dev              # mulai ulang saat src/ berubah
+pnpm preview          # autopilot lokal tanpa menyambung ke TikTok (folder data sementara)
+pnpm test             # tes core, game, server, PWA, mobile
+pnpm mobile:config    # tulis mobile/www/config.js dari APP_SERVER_URL
+pnpm mobile:prepare   # siapkan server Node tertanam di mobile/www/nodejs
+pnpm mobile:sync      # tulis config + siapkan server Node + cap sync (Android)
 pnpm assets:cut <sheet.png> <out.png> --auto --scale 0.7 --preview <check.png>
 pnpm assets:alpha <in.jpg> <out.png> --max 1024
 ```
 
-`assets:*` need [uv](https://docs.astral.sh/uv/) (fetches pillow, numpy). Build the APK in GitHub Actions, not on an unstable phone.
+`assets:*` butuh [uv](https://docs.astral.sh/uv/) (mengambil pillow, numpy). Build APK di GitHub Actions, bukan di HP yang tidak stabil.
 
-## Making a theme
+## Membuat tema
 
-The two games above are live; `themes/template` and `themes/template-3d` are blank skeletons. When the user asks for a new theme (or "help me start"):
+Kedua game di atas sudah live; `themes/template` dan `themes/template-3d` adalah kerangka kosong. Saat pengguna meminta tema baru (atau "bantu saya mulai"):
 
-0. **Interview first, code later.** Ask a few questions at a time: space and mood, who viewers become, what each gift level does, chat commands and draws, titles and goals, voice lines, assets they have, how they go live. Offer 2-3 concrete options when they're unsure. Then write a one-page plan and **wait for their OK** before creating files.
-1. Copy `themes/template` (2D) or `themes/template-3d` (3D: GLB models, see `themes/template-3d/scene.json`) -> `themes/<theme-name>` (English, kebab-case). Set `"theme": "<theme-name>"` in `config.json` or pick it on the Game page.
-2. **Assets**: if they have none, write clear image prompts and put the files in `themes/<name>/assets/`. Don't draw assets in code as a substitute for real images unless the user wants that.
-3. Background -> `scene.json`: open `/overlay?scene`, tune `horizonY`, `person`, `floor`, `aisle`, `seats`, `points` until people stand on the floor.
-4. `theme.json`: `actions`, `rules`, `voice`, `characters`, `hud`, `colors`, `sounds`; optional `draws`, `periodic`, `prompts`, `reactions`, `titles`, `goals`. See the template and game `theme.json` files for every key.
-5. Only write `theme.js` when JSON can't do it.
-6. Check: open `/panel` for status and controls, `/settings` for voice and display settings, and `/overlay?safe` to check text is inside the safe zone. Host panels no longer carry test controls.
+0. **Wawancara dulu, koding kemudian.** Tanya beberapa hal sekaligus: ruang dan suasana, penonton jadi siapa, tiap level gift memicu apa, perintah chat dan undian, gelar dan target, kalimat suara, aset yang mereka punya, cara mereka siaran. Tawarkan 2-3 pilihan konkret saat mereka ragu. Lalu tulis rencana satu halaman dan **tunggu persetujuan mereka** sebelum membuat berkas.
+1. Salin `themes/template` (2D) atau `themes/template-3d` (3D: model GLB, lihat `themes/template-3d/scene.json`) -> `themes/<nama-tema>` (bahasa Inggris, kebab-case). Setel `"theme": "<nama-tema>"` di `config.json` atau pilih di halaman Game.
+2. **Aset**: kalau mereka belum punya, tulis prompt gambar yang jelas dan taruh berkasnya di `themes/<nama>/assets/`. Jangan menggambar aset lewat kode sebagai pengganti gambar sungguhan, kecuali pengguna memang menginginkannya.
+3. Latar -> `scene.json`: buka `/overlay?scene`, setel `horizonY`, `person`, `floor`, `aisle`, `seats`, `points` sampai orang berdiri tepat di lantai.
+4. `theme.json`: `actions`, `rules`, `voice`, `characters`, `hud`, `colors`, `sounds`; opsional `draws`, `periodic`, `prompts`, `reactions`, `titles`, `goals`. Lihat `theme.json` milik template dan game untuk semua kuncinya.
+5. Tulis `theme.js` hanya bila JSON tidak bisa.
+6. Periksa: buka `/panel` untuk status dan kontrol, `/settings` untuk suara dan tampilan, dan `/overlay?safe` untuk memastikan teks ada di dalam area aman. Panel host sudah tidak punya kontrol uji.
 
-A theme can live in its own repo: `KIT_THEMES_DIR`, `KIT_DATA_DIR`, `KIT_CONFIG` (see README).
+Tema boleh tinggal di repo sendiri: `KIT_THEMES_DIR`, `KIT_DATA_DIR`, `KIT_CONFIG` (lihat README).
 
-## Going live
+## Mulai siaran
 
-When the user wants to go live or set up streaming, **ask before giving steps**:
+Saat pengguna ingin siaran atau menyiapkan streaming, **tanya dulu sebelum memberi langkah**:
 
-1. Which app puts the picture on air: LIVE Studio capturing the overlay window (A), OBS -> Virtual Camera -> LIVE Studio (B, smoothest), or OBS with a stream key (C)?
-2. What the account allows: can it already use LIVE Studio, or does it have a stream key? If Studio says no access, they must sort that out on TikTok first.
-3. Live data: the Live page connects directly (username, then **Sambung**); TikFinity and demo providers remain only in server config for older setups.
+1. Aplikasi mana yang menayangkan gambar: LIVE Studio menangkap jendela overlay (A), OBS -> Virtual Camera -> LIVE Studio (B, paling halus), atau OBS dengan stream key (C)?
+2. Akunnya mengizinkan apa: sudah bisa memakai LIVE Studio, atau punya stream key? Kalau Studio menolak akses, itu harus mereka urus di TikTok dulu.
+3. Data live: halaman Live menyambung langsung (username, lalu **Sambung**); provider TikFinity dan demo hanya tersisa di config server untuk setup lama.
 
-Then walk them through only that route (README has the OBS/LIVE Studio and phone-only steps). `run.bat` must run for the whole live on desktop; the Android app runs its own embedded Node server. See README for the mobile app.
+Lalu antar mereka melewati satu jalur itu saja (README memuat langkah OBS/LIVE Studio dan siaran dari HP). `run.bat` harus berjalan selama siaran di desktop; aplikasi Android menjalankan server Node tertanamnya sendiri. Lihat README untuk aplikasi mobile.
 
-## Rules
+## Aturan
 
-- **Themes don't modify the core.** Missing features go in `theme.js`; only change `src/` or `public/sdk/` when the user wants to upgrade the kit for every theme, and run `pnpm test` afterwards.
-- **1080 x 1920 frame, watched on phones**: text 20px or more; keep text and panels inside the safe zone (`Kit.safe`: top 240px, 100px each side, left half from y 1250, bottom from y 1760). Don't cover the background's main subject.
-- **Viewer data is untrusted**: names and comments go into the DOM via `textContent` or escaping, never raw `innerHTML`.
-- **Busy lives**: no unbounded loops, particles or sounds; use the built-in limits (`maxTags`, `fps`, `sounds.cooldown`).
-- **The page can reload at any time**: state worth keeping comes from the server (`Live.on('state')`), not only page variables.
-- **Voice and UI are Indonesian only** (`id-ID` voices in the game themes, Indonesian UI text). No emoji, no em dash, no Vietnamese text in the games. The generic kit templates default to `id-ID` voices.
-- **Don't commit** `data/` (live sessions, edited rules, voice cache, local settings), `assets/raw/`, keys or tokens (`signApiKey`, `controlToken`, `KIT_CONTROL_TOKEN`), `mobile/www/nodejs`, or `.codegraph/`. Release signing comes from GitHub Secrets; never commit release keystores.
-- **Mobile app**: Android runs the embedded Node server (`@capawesome/capacitor-nodejs`) from `mobile/www/nodejs`, staged by `tools/prepare-mobile-node.mjs` (gitignored). The external server mode (VPS/LAN/Termux) remains available from the launcher, which tries the local server first and falls back to a saved server. Update buttons/server switch must not appear on the overlay. GitHub Actions is the build path. `src/server.js` exports `ready` and `src/core/tts.js` lazily imports `node:child_process` for the mobile runtime. Android uses `OpenStreamService` foreground service and Back handling via `window.openStreamBack`; keep the package `com.rzzroza.openstream` and app name Open Stream.
-- **Remote control**: LAN listener is off by default (`allowLan: false`, random persistent token). Remote hosts (LAN, tunnel, external server) require the control token and cannot change server, tunnel, token, or port settings. Local tokenless access is kept for tests and desktop compatibility. Tunnel is localtunnel, started and stopped manually. Never expose the token to remote `/api/remote`.
-- **BITES hosts**: two Live2D hosts take turns answering. They need WebGL, and `unsafe-eval` must stay allowed in CSP (PixiJS compiles shaders with `new Function()`). Keep host voice silent during warm-up until a live connection, a viewer event, or a host command.
-- **Overlay limits**: keep canvas text >= 20px, `?safe`, hidden-tab pause, and the 2.6e6 DPR cap.
-- Credit assets in `themes/<id>/CREDITS.md`.
+- **Tema tidak mengubah inti.** Fitur yang belum ada ditaruh di `theme.js`; ubah `src/` atau `public/sdk/` hanya saat pengguna ingin meningkatkan kit untuk semua tema, lalu jalankan `pnpm test`.
+- **Bingkai 1080 x 1920, ditonton di HP**: teks 20px atau lebih; jaga teks dan panel di dalam area aman (`Kit.safe`: atas 240px, 100px tiap sisi, paruh kiri dari y 1250, bawah dari y 1760). Jangan menutupi subjek utama latar.
+- **Data penonton tidak dipercaya**: nama dan komentar masuk ke DOM lewat `textContent` atau escaping, jangan pernah lewat `innerHTML` mentah.
+- **Siaran ramai**: tanpa loop, partikel, atau suara tanpa batas; pakai batas bawaan (`maxTags`, `fps`, `sounds.cooldown`).
+- **Halaman bisa dimuat ulang kapan saja**: status yang layak disimpan datang dari server (`Live.on('state')`), bukan hanya variabel halaman.
+- **Bahasa Indonesia untuk semua yang dibaca manusia**: komentar kode, judul tes, pesan commit, teks UI, dokumentasi. Istilah teknis tanpa padanan wajar tetap apa adanya (`overlay`, `token`, `commit`, `fallback`). Nama variabel dan berkas berbahasa Inggris. Suara dan UI memakai voice `id-ID` saja. Tanpa emoji, tanpa em dash, tanpa teks Vietnam. Template kit memakai voice `id-ID` sebagai bawaan.
+- **Jangan commit** `data/` (sesi live, aturan hasil sunting, cache suara, setelan lokal), `assets/raw/`, kunci atau token (`signApiKey`, `controlToken`, `KIT_CONTROL_TOKEN`), `mobile/www/nodejs`, atau `.codegraph/`. Tanda tangan rilis datang dari GitHub Secrets; jangan pernah commit keystore rilis.
+- **Aplikasi mobile**: Android menjalankan server Node tertanam (`@capawesome/capacitor-nodejs`) dari `mobile/www/nodejs`, disiapkan oleh `tools/prepare-mobile-node.mjs` (di-gitignore). Mode server eksternal (VPS/LAN/Termux) tetap tersedia dari layar peluncur, yang mencoba server lokal dulu lalu jatuh ke server tersimpan. Tombol pembaruan dan ganti server tidak boleh muncul di overlay. GitHub Actions adalah jalur build. `src/server.js` mengekspor `ready` dan `src/core/tts.js` mengimpor `node:child_process` secara lazy untuk runtime mobile. Android memakai foreground service `OpenStreamService` dan penanganan tombol Back lewat `window.openStreamBack`; pertahankan paket `com.rzzroza.openstream` dan nama aplikasi Open Stream.
+- **Kontrol jarak jauh**: listener LAN mati secara bawaan (`allowLan: false`, token persisten acak). Host jarak jauh (LAN, tunnel, server eksternal) wajib token kontrol dan tidak boleh mengubah setelan server, tunnel, token, atau port. Akses lokal tanpa token dipertahankan untuk tes dan desktop. Tunnel memakai localtunnel, dinyalakan dan dimatikan manual. Jangan pernah membocorkan token ke `/api/remote` jarak jauh.
+- **Host BITES**: dua host Live2D menjawab bergiliran. Mereka butuh WebGL, dan `unsafe-eval` harus tetap diizinkan di CSP (PixiJS mengompilasi shader dengan `new Function()`). Suara host tetap diam selama pemanasan sampai ada sambungan live, event penonton, atau perintah host.
+- **Batas overlay**: jaga teks kanvas >= 20px, `?safe`, jeda saat tab tersembunyi, dan batas DPR 2.6e6.
+- Catat kredit aset di `themes/<id>/CREDITS.md`.

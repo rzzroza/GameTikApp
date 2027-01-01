@@ -15,7 +15,7 @@ function fakeSynth() {
   return { synthesize, release: () => pending.shift()?.(), get waiting() { return pending.length; } };
 }
 
-test('tts: minor lines still play when only background pre-synthesis is running', async () => {
+test('tts: baris minor tetap diputar saat hanya pra-sintesis latar yang berjalan', async () => {
   const fake = fakeSynth();
   const ready = [];
   const tts = createTTS({ dir: tmpDir('out'), cacheDir: tmpDir('cache'), synthesize: fake.synthesize, onReady: (r) => ready.push(r.text) });
@@ -29,7 +29,7 @@ test('tts: minor lines still play when only background pre-synthesis is running'
   assert.deepEqual(ready, ['Chào An!']);
 });
 
-test('tts: a priority line evicts a queued minor line when the queue is full', async () => {
+test('tts: baris prioritas menggusur baris minor yang antre saat antrean penuh', async () => {
   const fake = fakeSynth();
   const ready = [];
   const tts = createTTS({ dir: tmpDir('out'), cacheDir: tmpDir('cache'), synthesize: fake.synthesize, maxQueue: 2, onReady: (r) => ready.push(r.text) });
@@ -47,7 +47,7 @@ test('tts: a priority line evicts a queued minor line when the queue is full', a
   assert.deepEqual(ready, ['Baris satu sedang diproses', 'Hadiah masuk!', 'Komentar A']);
 });
 
-test('tts: minor lines are dropped while a real line is playing', async () => {
+test('tts: baris minor dibuang saat baris sungguhan sedang diputar', async () => {
   const fake = fakeSynth();
   const tts = createTTS({ dir: tmpDir('out'), synthesize: fake.synthesize });
   assert.equal(tts.say('Cảm ơn An đã tặng hoa hồng', { priority: true }), true);
@@ -55,7 +55,7 @@ test('tts: minor lines are dropped while a real line is playing', async () => {
   fake.release();
 });
 
-test('tts: only Indonesian voices are allowed', async () => {
+test('tts: hanya voice berbahasa Indonesia yang diizinkan', async () => {
   const { VOICES } = await import('../src/core/tts.js');
   assert.ok(VOICES.length >= 1);
   assert.ok(VOICES.every((v) => v.startsWith('id-ID-')), `voices: ${VOICES.join(', ')}`);
@@ -63,7 +63,7 @@ test('tts: only Indonesian voices are allowed', async () => {
   assert.ok(VOICES.includes('id-ID-ArdiNeural'));
 });
 
-test('tts: prosody is forwarded to synthesis and part of the cache key', async () => {
+test('tts: prosodi diteruskan ke sintesis dan menjadi bagian dari kunci cache', async () => {
   const calls = [];
   const synthesize = async (text, voice, ms, prosody) => { calls.push({ text, voice, prosody }); return Buffer.from('mp3'); };
   const tts = createTTS({ dir: tmpDir('prosody-out'), cacheDir: tmpDir('prosody-cache'), synthesize });
@@ -81,7 +81,7 @@ test('tts: prosody is forwarded to synthesis and part of the cache key', async (
   assert.deepEqual(calls[1].prosody, { pitch: '+8%', rate: 1 });
 });
 
-test('tts: long sentences split into at most 3 phrases with a short natural pause and last-phrase contour', async () => {
+test('tts: kalimat panjang dipecah maksimal 3 frasa dengan jeda alami pendek dan kontur frasa terakhir', async () => {
   const { splitPhrases } = await import('../src/core/tts.js');
   assert.deepEqual(splitPhrases('Halo semua'), ['Halo semua']);
   const parts = splitPhrases('Ronde satu dimulai! Baca situasinya baik-baik. Lalu ketik nomor favoritmu. Ayo semangat!');

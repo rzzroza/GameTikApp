@@ -1,6 +1,6 @@
-// Remote control helpers: persistent control token, LAN addresses, and localtunnel lifecycle.
-// The tunnel points at a tiny local proxy so every tunnelled request reaches the main server
-// with TUNNEL_HOST and is treated as remote even though localtunnel connects from 127.0.0.1.
+// Pembantu kontrol jarak jauh: token kontrol persisten, alamat LAN, dan siklus hidup localtunnel.
+// Tunnel menunjuk ke proxy lokal kecil supaya setiap permintaan lewat tunnel sampai ke server utama
+// dengan TUNNEL_HOST dan diperlakukan sebagai jarak jauh walaupun localtunnel menyambung dari 127.0.0.1.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -56,9 +56,9 @@ export function readCookie(header, name) {
   return '';
 }
 
-/** Local tunnel proxy + localtunnel client, with explicit start/stop/snapshot state. */
-// localtunnel takes ~3.5 seconds to load. The server creates this hub at startup even when the
-// tunnel is never turned on, so the module is required on first start instead of at import time.
+/** Proxy tunnel lokal + klien localtunnel, dengan status start/stop/snapshot yang eksplisit. */
+// localtunnel butuh sekitar 3,5 detik untuk dimuat. Server membuat hub ini saat mulai walau
+// tunnel tidak pernah dinyalakan, jadi modul di-require saat start pertama, bukan saat impor.
 export function createTunnelHub({ appPort, localtunnel } = {}) {
   let proxy = null;
   let client = null;

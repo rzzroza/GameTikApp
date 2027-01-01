@@ -112,7 +112,7 @@
       try { cap.addListener('App', 'backButton', () => { back(); }); } catch {}
     }
     try {
-      // Native bridge intercepts the hardware back key and asks the page whether it consumed it.
+      // Jembatan native menangkap tombol back perangkat lalu bertanya ke halaman apakah sudah ditangani.
       if (window.LiveApp && typeof window.LiveApp.bindBack === 'function') window.LiveApp.bindBack();
     } catch {}
   }

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { redactSettings, settingValues } from '../src/themes.js';
 
-test('redactSettings hides secret values but reports whether they are set', () => {
+test('redactSettings menyembunyikan nilai rahasia, tetapi melaporkan apakah nilainya terisi', () => {
   const theme = {
     settings: [
       { id: 'aiApiKey', type: 'text', secret: true, default: '' },

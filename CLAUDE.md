@@ -1,1 +1,1 @@
-Read [AGENTS.md](AGENTS.md): instructions for AI coding agents working in this repo.
+Baca [AGENTS.md](AGENTS.md): petunjuk untuk agen koding AI yang bekerja di repo ini.

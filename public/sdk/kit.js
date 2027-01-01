@@ -1,25 +1,25 @@
-// Kit: boots the theme overlay, wires live events to the scene, runs the actions declared in theme.json.
+// Kit: menyiapkan overlay tema, menyambungkan event live ke scene, menjalankan aksi yang dideklarasikan di theme.json.
 //
-// A theme's index.html only needs:
+// index.html milik tema hanya perlu:
 //   <div id="stage"></div>
 //   <script src="/sdk/live-sdk.js"></script> ... <script src="/sdk/kit.js"></script>
-//   <script src="theme.js"></script>   (optional: custom actions / drawing)
+//   <script src="theme.js"></script>   (opsional: aksi / gambar khusus)
 //
-// Actions (theme.json "actions"[].steps, "bigGift", "reactions") are lists of steps run in order on the gifter:
-//   { "walk": "offer" }                 go to a point (scene.json points) / "home" (back to own spot) / "seat"
-//   { "pose": "stand" }                 change pose
-//   { "play": "bow", "times": 3, "each": [ ...instant steps... ] }   play an animation n times ("times": "count" = once per gift)
+// Aksi (theme.json "actions"[].steps, "bigGift", "reactions") adalah daftar langkah yang dijalankan berurutan pada pengirim gift:
+//   { "walk": "offer" }                 pergi ke sebuah titik (points di scene.json) / "home" (kembali ke tempatnya sendiri) / "seat"
+//   { "pose": "stand" }                 ganti pose
+//   { "play": "bow", "times": 3, "each": [ ...langkah instan... ] }   mainkan animasi n kali ("times": "count" = sekali per gift)
 //   { "wait": 800 }
-//   { "fx": "emit", "preset": "smoke", "at": "censerMouth", "count": 8 }   effect (see Kit.fx)
+//   { "fx": "emit", "preset": "smoke", "at": "censerMouth", "count": 8 }   efek (lihat Kit.fx)
 //   { "fx": "rain" | "halo" | "rays" | "pillar" | "text" | "fly" | "sprite" | "fireworks" | "flash" | "shake", ... }
 //   { "spotlight": true }  { "camera": "person", "zoom": 1.6 }  { "sound": "chuong" }  { "aura": 1 }  { "boost": 1.3 }
-//   { "fx3d": "fireworks" | "confetti" | "beam" | "ring" }   3D effect (2D scenes switch to the matching 2D effect)
-//   { "stage": "party", "duration": 6000 } | { "stage": "calm" } | { "stage": "strobe" }   3D stage: moving lights, lasers (ignored by 2D scenes)
+//   { "fx3d": "fireworks" | "confetti" | "beam" | "ring" }   efek 3D (scene 2D beralih ke efek 2D yang setara)
+//   { "stage": "party", "duration": 6000 } | { "stage": "calm" } | { "stage": "strobe" }   panggung 3D: lampu bergerak, laser (diabaikan scene 2D)
 //   { "say": "Terima kasih {ten}!" }       gelembung ucapan di atas kepala
-//   { "crowd": [ ...steps... ] }        the whole crowd does it
-//   { "npc": "su-tru-tri", "steps": [ ...steps... ] }
-//   { "js": "tenHam" }                  call a custom function: Kit.action('tenHam', (person, ev, ctx) => { ... })
-// Step text is filled in with {ten} (name) {qua} (gift) {count} {total} {label}.
+//   { "crowd": [ ...langkah... ] }        seluruh kerumunan melakukannya
+//   { "npc": "su-tru-tri", "steps": [ ...langkah... ] }
+//   { "js": "tenHam" }                  memanggil fungsi khusus: Kit.action('tenHam', (person, ev, ctx) => { ... })
+// Teks langkah diisi dengan {ten} (nama) {qua} (gift) {count} {total} {label}.
 
 (function () {
   const K = window.Kit;
@@ -35,7 +35,7 @@
   let theme = null, settings = {}, started = false;
   const fill = (s, ev = {}) => String(s).replace(/\{(\w+)\}/g, (_, k) => ({ ten: ev.user?.name, qua: ev.gift?.name || ev.label, count: ev.count, total: ev.total, label: ev.label, likes: ev.count }[k] ?? ''));
 
-  // ---------- Step runner ----------
+  // ---------- Penjalan langkah ----------
   function where(at, person) {
     if (!at || at === 'person' || at === 'feet') return person ? { x: person.x, y: person.y } : { x: K.W / 2, y: K.H / 2 };
     if (at === 'head') return person ? K.scene.P.head(person) : { x: K.W / 2, y: K.H / 2 };
@@ -45,7 +45,7 @@
 
   const num = (v, ev, max = 10) => (v === 'count' ? Math.min(max, Math.max(1, ev?.count || 1)) : v === 'likes' ? Math.min(max, Math.max(1, Math.ceil((ev?.count || 1) / 3))) : Number(v) || 1);
 
-  // Instant steps (take none of the character's time)
+  // Langkah instan (tidak memakan waktu karakter)
   function instant(step, person, ev) {
     const P = K.scene.P;
     if (step.fx) {
@@ -79,7 +79,7 @@
     else if (step.js) { const fn = custom[step.js]; if (fn) fn(person, ev, { theme, settings }); else console.warn(`[Kit] belum ada Kit.action('${step.js}')`); }
   }
 
-  // A 2D scene hitting an fx3d step: use the closest 2D effect so one theme works in both modes
+  // Scene 2D yang kena langkah fx3d: pakai efek 2D terdekat supaya satu tema jalan di kedua mode
   function fx3dIn2D(step, person, ev) {
     const at = where(step.at || (person ? 'head' : 'center'), person);
     if (step.fx3d === 'fireworks') K.fx.fireworks({ bursts: step.bursts ?? 4 });
@@ -88,7 +88,7 @@
     else if (step.fx3d === 'ring') K.fx.halo(at.x, person ? person.y - K.scene.height(person) * 0.5 : at.y, {});
   }
 
-  /** Run a list of steps on one person (or, with no person, run them in sequence over time). */
+  /** Jalankan daftar langkah pada satu orang (atau, tanpa orang, jalankan berurutan menurut waktu). */
   function run(steps, person, ev) {
     if (!Array.isArray(steps)) return;
     const P = K.scene.P;
@@ -122,7 +122,7 @@
   };
   const reaction = (name) => theme.reactions?.[name] ?? DEFAULT_REACTIONS[name] ?? [];
 
-  // ---------- Live events ----------
+  // ---------- Event live ----------
   function onEvent(kind, ev) {
     const S = K.scene;
     switch (kind) {
@@ -134,7 +134,7 @@
         if (!p) break;
         p.lastActive = performance.now();
         if (!S.skinFromChat(ev.user, ev.text)) S.P.say(p, ev.text);
-        if (!ev.command && !p.task && !p.tasks.length) run(reaction('chat'), p, ev); // theme.json reactions.chat: the chatter performs a move
+        if (!ev.command && !p.task && !p.tasks.length) run(reaction('chat'), p, ev); // reactions.chat di theme.json: penulis komentar melakukan gerakan
         break;
       }
       case 'like': { const p = ev.user.isPlayer && S.ensure(ev.user); if (p) run(reaction('like'), p, ev); if (theme.sounds?.like !== false) K.audio.sfx('like'); break; }
@@ -152,7 +152,7 @@
       case 'command': {
         const p = S.ensure(ev.user); const a = (theme.actions || []).find((x) => x.id === ev.action);
         if (p && a) run(a.steps || DEFAULT_STEPS, p, ev);
-        if (ev.draw) K.hud.draw?.(ev); // a draw the server just made (theme.json "draws")
+        if (ev.draw) K.hud.draw?.(ev); // undian yang baru dibuat server (theme.json "draws")
         break;
       }
       case 'follow': case 'share': case 'title': { const p = S.ensure(ev.user); run(reaction(kind), p, ev); break; }
@@ -172,13 +172,13 @@
     K.events.emit(kind, ev);
   }
 
-  // ---------- Safe zones for TikTok LIVE (1080 x 1920 frame) ----------
-  // Estimates measured on phones; TikTok does not publish official figures. Open the overlay with ?safe to see the covered areas.
-  //   top      channel name, viewer count, top-gifter row
-  //   side     tall-screen phones (20:9) scale the frame to fill the height, cropping both sides
-  //   chatTop  from here down is the comment feed (left half, out to chatRight)
-  //   bottom   from here down are the comment input, gift button and share button
-  //   hearts   strip on the right where hearts float up (from heartsTop to bottom)
+  // ---------- Area aman untuk TikTok LIVE (bingkai 1080 x 1920) ----------
+  // Perkiraan hasil ukur di HP; TikTok tidak menerbitkan angka resminya. Buka overlay dengan ?safe untuk melihat area yang tertutup.
+  //   top      nama channel, jumlah penonton, baris top gift
+  //   side     HP layar tinggi (20:9) memperbesar bingkai agar penuh setinggi layar, memotong kedua sisi
+  //   chatTop  dari sini ke bawah adalah feed komentar (separuh kiri, sampai chatRight)
+  //   bottom   dari sini ke bawah adalah kolom komentar, tombol gift, dan tombol bagikan
+  //   hearts   lajur di kanan tempat hati melayang naik (dari heartsTop sampai bottom)
   K.safe = { top: 240, side: 100, chatTop: 1250, chatRight: 720, bottom: 1760, heartsLeft: 950, heartsTop: 1300 };
 
   function showSafeZones(stage) {
@@ -197,7 +197,7 @@
     stage.appendChild(el);
   }
 
-  // ---------- Startup ----------
+  // ---------- Mulai ----------
   function start({ theme: t, players, state, guide }) {
     theme = t;
     settings = Live.settings || {};
@@ -240,7 +240,7 @@
     }
     K.audio.configure(settings, theme.sounds);
     K.hud.guide(guide, theme.characters);
-    // rebuild the current crowd (OBS reloaded the page, a brief network drop...)
+    // bangun ulang kerumunan saat ini (OBS memuat ulang halaman, jaringan sempat putus...)
     for (const p of (players || []).slice().reverse()) if (p.isPlayer !== false) K.scene.ensure(p, { instant: true });
     applyState(state);
   }
@@ -252,7 +252,7 @@
   }
 
   let last = performance.now();
-  // scene.json "fps": caps frames drawn per second (e.g. 30) to leave the machine free for the streaming software; defaults to the display rate
+  // scene.json "fps": membatasi frame yang digambar per detik (misalnya 30) agar mesin tetap longgar untuk perangkat lunak streaming; bawaan mengikuti laju layar
   function loop(t = performance.now()) {
     requestAnimationFrame(loop);
     const cap = theme?.scene?.fps;
@@ -269,7 +269,7 @@
   Live.on('guide', (g) => K.hud.guide(g, theme?.characters));
   for (const k of ['join', 'chat', 'like', 'gift', 'command', 'follow', 'share', 'title', 'goal', 'periodic', 'prompt', 'tts', 'speak']) Live.on(k, (ev) => theme && onEvent(k, ev));
 
-  // Opening the page while the server is restarting can leave it stuck on a blank screen: reload if the scene has not been built
+  // Membuka halaman saat server sedang memulai ulang bisa membuat layar kosong terus: muat ulang kalau scene belum terbangun
   setTimeout(function watchdog() {
     if (started && document.querySelector('#stage canvas')) return;
     console.warn('[Kit] scene belum siap, memuat ulang halaman');

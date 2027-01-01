@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSession } from '../src/core/session.js';
 
-test('session: topBy ranks players per category and defaults missing fields to zero', () => {
+test('session: topBy memeringkat pemain per kategori dan mengisi field yang kosong dengan nol', () => {
   const s = createSession({});
   const a = s.touch({ id: 'a', name: 'Ani' }).player;
   const b = s.touch({ id: 'b', name: 'Budi' }).player;
@@ -24,7 +24,7 @@ test('session: topBy ranks players per category and defaults missing fields to z
   assert.equal(s.topBy('unknown').length, 0);
 });
 
-test('session: recent keeps the newest 12 entries', () => {
+test('session: recent menyimpan 12 entri terbaru', () => {
   const s = createSession({});
   for (let i = 0; i < 15; i++) s.pushRecent({ kind: 'chat', user: { id: `u${i}`, name: `Nama ${i}` }, text: `Halo ${i}`, at: i });
   const r = s.recent;
@@ -33,7 +33,7 @@ test('session: recent keeps the newest 12 entries', () => {
   assert.equal(r[11].text, 'Halo 3');
 });
 
-test('session: csv still works for old players without new fields', () => {
+test('session: csv tetap jalan untuk pemain lama tanpa field baru', () => {
   const s = createSession({});
   const p = s.touch({ id: 'a', name: 'Ani' }).player;
   p.coins = 10;

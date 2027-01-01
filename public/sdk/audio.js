@@ -1,12 +1,12 @@
-// Kit.audio: background music, sound effects, voice. Uses only the theme's own files:
-//   assets/music/*.mp3    played in a loop as a playlist
-//   assets/sfx/<name>.mp3 Kit.audio.sfx('<name>'), each name has a cooldown so a busy live does not get too noisy
-//   voice                 the server sends a URL; clips play in turn, music ducks while the voice plays
-// Per-name cooldown config in theme.json: "sounds": { "chuong": { "cooldown": 3000, "volume": 0.8 } }
+// Kit.audio: musik latar, efek suara, suara. Hanya memakai berkas milik tema:
+//   assets/music/*.mp3    diputar berulang sebagai playlist
+//   assets/sfx/<name>.mp3 Kit.audio.sfx('<name>'), tiap nama punya cooldown supaya live yang ramai tidak terlalu bising
+//   voice                 server mengirim URL; klip diputar bergiliran, musik mengecil selama suara berbunyi
+// Konfigurasi cooldown per nama di theme.json: "sounds": { "chuong": { "cooldown": 3000, "volume": 0.8 } }
 
 (function () {
   let ctx = null, master, musicBus, sfxBus, voiceBus, duck;
-  const buffers = new Map();   // name -> AudioBuffer
+  const buffers = new Map();   // nama -> AudioBuffer
   const lastAt = new Map();
   let recent = [];
   let sfxList = [];
@@ -47,7 +47,7 @@
     if (seconds) duck.gain.setTargetAtTime(1, t + seconds, 1);
   }
 
-  // An overlay opened directly on /themes/<id>/ must list its own assets, not the active theme's.
+  // Overlay yang dibuka langsung di /themes/<id>/ harus memakai asetnya sendiri, bukan aset tema yang sedang aktif.
   const themeId = (location.pathname.match(/^\/themes\/([^/]+)\//) || [])[1] || '';
   const listDir = async (dir) => { try { return (await (await fetch(`/api/theme-files?dir=${dir}${themeId ? `&theme=${encodeURIComponent(themeId)}` : ''}`)).json()).files || []; } catch { return []; } };
 
@@ -62,7 +62,7 @@
     } finally { loadingSfx = false; }
   }
 
-  /** Play a sound effect by file name (without extension). Silent if the file is missing. */
+  /** Putar efek suara berdasarkan nama berkas (tanpa ekstensi). Diam saja kalau berkasnya tidak ada. */
   function sfx(name, o = {}) {
     if (!name || !init()) return false;
     const key = String(name).toLowerCase();
@@ -73,7 +73,7 @@
     const cooldown = o.cooldown ?? cfg.cooldown ?? 400;
     if (now - (lastAt.get(key) || -1e9) < cooldown) return false;
     recent = recent.filter((t) => now - t < 1500);
-    if (recent.length >= (cfg.priority ? 6 : 4)) return false; // drop some when too many sounds overlap
+    if (recent.length >= (cfg.priority ? 6 : 4)) return false; // buang sebagian saat terlalu banyak suara bertumpuk
     lastAt.set(key, now); recent.push(now);
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = buf;
@@ -90,14 +90,14 @@
     if (cfg.duck) duckMusic(cfg.duck, Math.min(6, buf.duration));
     return true;
   }
-  /** Stop and restart the background playlist (used when switching tracks or muting). */
+  /** Hentikan lalu mulai ulang playlist latar (dipakai saat berganti trek atau mute). */
   function music(on = true) {
     if (!ctx) return;
     if (on) { if (musicEl) musicEl.play().catch(() => {}); }
     else if (musicEl) musicEl.pause();
   }
 
-  // ---------- Background music ----------
+  // ---------- Musik latar ----------
   let musicEl = null, musicSource = null, playlist = [], idx = 0;
   async function startMusic() {
     if (musicEl) return;
@@ -115,7 +115,7 @@
   }
   function playTrack() { musicEl.src = 'assets/music/' + encodeURIComponent(playlist[idx]); musicEl.play().catch(() => {}); }
 
-  // ---------- Voice ----------
+  // ---------- Suara ----------
   const voiceQ = [];
   let speaking = false;
   function voice(url, onStart, onEnd) {

@@ -1,5 +1,5 @@
-// TikFinity Desktop source: TikFinity signs in to the channel owner's TikTok and emits events on a local WebSocket.
-// Events come from whichever live TikFinity is connected to; the channel name entered in the control panel is for display only.
+// Sumber TikFinity Desktop: TikFinity masuk ke akun TikTok pemilik kanal dan mengirim event lewat WebSocket lokal.
+// Event datang dari live mana pun yang sedang disambung TikFinity; nama kanal di panel kontrol hanya untuk tampilan.
 
 import WebSocket from 'ws';
 import { normalizeTikFinity } from '../core/normalize.js';

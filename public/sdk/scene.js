@@ -1,15 +1,15 @@
-// Kit.scene: "crowd in a space" engine. Image/video background, viewers become characters standing/sitting
-// in the perspective of scene.json, seats of honor for the top, prebuilt NPCs, camera zoom, name tags, chat bubbles.
+// Kit.scene: mesin "kerumunan dalam sebuah ruang". Latar gambar/video, penonton menjadi karakter yang berdiri/duduk
+// dalam perspektif scene.json, kursi kehormatan untuk yang teratas, NPC siap pakai, zoom kamera, name tag, gelembung komentar.
 //
-// Characters are declared in theme.json "characters": each character template is a sprite sheet (png split into equal horizontal frames)
-// or an animated image (gif / webm). Without an image the engine draws a placeholder figure.
+// Karakter dideklarasikan di theme.json "characters": tiap templat karakter adalah sprite sheet (png dibagi menjadi frame horizontal sama besar)
+// atau gambar animasi (gif / webm). Tanpa gambar, mesin menggambar sosok placeholder.
 //   { "id": "host", "label": "Host", "keywords": ["host"], "sheet": "assets/chars/host.png", "frames": 5,
 //     "poses": { "idle": 0, "bowHalf": 1, "bowFull": 2, "stand": 3, "offer": 4 }, "walk": [3], "weight": 1 }
-//   Directional walk frames (optional): "walkUp": [...] walking up/in (back visible), "walkDown": [...] walking down/out (face visible),
-//   "walkSide": [...] walking sideways (draw the character facing right; the engine flips it when walking left). Any missing direction uses "walk".
-// Animations are declared in theme.json "animations": { "bow": { "frames": ["idle","bowHalf","bowFull","bowHalf"], "ms": 1300 } }
-// scene.json "fill": { "rows": 2 }: always fills the first N rows with unnamed people (not counted as viewers);
-// those rows stay fixed, real viewers sit from the rows behind them.
+//   Frame jalan berarah (opsional): "walkUp": [...] berjalan naik/masuk (punggung terlihat), "walkDown": [...] berjalan turun/keluar (wajah terlihat),
+//   "walkSide": [...] berjalan menyamping (gambar karakter menghadap kanan; mesin membaliknya saat berjalan ke kiri). Arah yang tidak ada memakai "walk".
+// Animasi dideklarasikan di theme.json "animations": { "bow": { "frames": ["idle","bowHalf","bowFull","bowHalf"], "ms": 1300 } }
+// scene.json "fill": { "rows": 2 }: selalu isi N baris pertama dengan orang tanpa nama (tidak dihitung sebagai penonton);
+// baris itu tetap diam, penonton sungguhan duduk mulai dari baris di belakangnya.
 
 (function () {
   const K = window.Kit;
@@ -46,7 +46,7 @@
   const hash = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
   const col = (k, d) => theme.colors?.[k] || d;
 
-  // ---------- Initialization ----------
+  // ---------- Inisialisasi ----------
   function init(opts) {
     canvas = opts.canvas; ctx = canvas.getContext('2d');
     theme = opts.theme || theme;
@@ -84,15 +84,15 @@
     });
   }
 
-  /** A named point in scene.json "points" (e.g. "censerMouth": [540, 940]). */
+  /** Titik bernama di scene.json "points" (misalnya "censerMouth": [540, 940]). */
   function point(name) {
     if (!name) return null;
-    if (typeof name === 'object') return Array.isArray(name) ? { x: name[0], y: name[1] } : name; // [x, y] or { x, y }
+    if (typeof name === 'object') return Array.isArray(name) ? { x: name[0], y: name[1] } : name; // [x, y] atau { x, y }
     const p = theme.scene?.points?.[name];
     return p ? (Array.isArray(p) ? { x: p[0], y: p[1] } : p) : null;
   }
 
-  // ---------- Fillers: keep the first N rows full ----------
+  // ---------- Pengisi: jaga N baris pertama tetap penuh ----------
   const fillers = new Map();
   let fillSeq = 0, fillAt = 0;
   function frontSlots() {
@@ -119,7 +119,7 @@
     }
   }
 
-  // ---------- Standing spots: spread out according to headcount ----------
+  // ---------- Titik berdiri: menyebar menurut jumlah orang ----------
   let lastRelayout = 0;
   function relayout(force = false) {
     const count = [...persons.values()].filter((p) => !p.leaving && !p.slot?.vip).length;
@@ -128,7 +128,7 @@
     lastRelayout = t;
     const next = G.layoutFor(S, count + 4);
     if (!force && next.density === layout.density) return;
-    // only thin the room out once it is clearly empty (avoids flip-flopping)
+    // renggangkan ruangan hanya setelah benar-benar kosong (menghindari bolak-balik)
     if (!force && next.density > layout.density && count > layout.slots.length * 0.45) return;
     const movers = [...persons.values()].filter((p) => !p.leaving && !p.slot?.vip).sort((a, b) => a.joinedAt - b.joinedAt);
     layout = { density: next.density, slots: next.slots.map((s) => ({ ...s, taken: null })) };
@@ -155,7 +155,7 @@
     return s;
   }
 
-  // ---------- People ----------
+  // ---------- Orang ----------
   function pickChar(id, preferred) {
     if (preferred) { const c = chars.find((x) => x.id === preferred); if (c) return c; }
     const total = chars.reduce((a, c) => a + (c.weight ?? 1), 0);
@@ -211,7 +211,7 @@
     npcs.set(n.id, p);
   }
 
-  /** Path: along the lane beside the center aisle, then turn into the spot (avoiding objects in the aisle such as an incense burner or a stage). */
+  /** Jalur: menyusuri lajur di samping lorong tengah, lalu berbelok ke titik tujuan (menghindari benda di lorong seperti tempat dupa atau panggung). */
   function route(p, target) {
     if (!S.aisle) return [{ x: target.x, y: target.y }];
     const ax = S.aisle.x;
@@ -226,7 +226,7 @@
     return point(to) || (typeof to === 'object' ? to : p.slot);
   }
 
-  // Per-person task queue: walk / pose / play / wait / do
+  // Antrean tugas per orang: walk / pose / play / wait / do
   const P = {
     walkTo(p, to) { p.tasks.push({ type: 'walk', pts: (q) => { const t = resolveTarget(q, to); return t ? (to === 'home' || to === 'seat' ? route(q, t) : route(q, t)) : []; } }); },
     pose(p, pose) { p.tasks.push({ type: 'pose', pose }); },
@@ -274,27 +274,27 @@
       else if (task.type === 'do') { p.task = null; try { task.fn(p); } catch (e) { console.error('[Kit.scene] kesalahan di langkah "do"', e); } }
     } else {
       p.walking = false;
-      // idle but not at its spot (spots were reshuffled while walking): walk back to it
+      // diam tapi tidak di tempatnya (titik dirombak saat berjalan): kembali ke tempatnya
       if (p.slot && !p.leaving && Math.hypot(p.x - p.slot.x, p.y - p.slot.y) > 3) p.tasks.push({ type: 'walk', pts: (q) => route(q, q.slot) }, { type: 'pose', pose: 'idle' });
     }
     if (p.aura > 0) p.aura = Math.max(0, p.aura - dt / 3500);
     if (p.bubble && t > p.bubble.until) p.bubble = null;
   }
 
-  /** Pose currently shown: from the animation if one is running, from the walk cycle if walking. */
+  /** Pose yang sedang tampil: dari animasi bila ada yang berjalan, dari siklus jalan bila sedang berjalan. */
   function currentPose(p) {
     if (p.walking) return 'walk';
     if (p.anim) { const f = p.anim.a.frames; return f[Math.min(f.length - 1, Math.floor((p.anim.k % 1) * f.length))]; }
     return p.pose || 'idle';
   }
 
-  // ---------- Drawing people ----------
+  // ---------- Menggambar orang ----------
   const STAND_POSES = ['stand', 'walk', 'incense', 'offer', 'sitDown', 'cheer', 'dance1', 'dance2'];
   function drawPerson(p, t) {
     let alpha = 1;
     if (p.leaving) { alpha = 1 - (t - p.fadeStart) / 1200; if (alpha <= 0) { persons.delete(p.id); return; } }
     const h = height(p);
-    // "idle@0.8": same pose but squashed lower (fakes a bow when the character sheet has no bow frame)
+    // "idle@0.8": pose sama tapi dipadatkan lebih rendah (membuat kesan membungkuk saat sheet karakter tidak punya frame membungkuk)
     let pose = currentPose(p), squash = 1;
     if (pose.includes('@')) { const [name, k] = pose.split('@'); pose = name; squash = Number(k) || 1; }
     const c = p.char;
@@ -305,7 +305,7 @@
       g.addColorStop(0, `rgba(255,220,120,${0.8 * p.aura})`); g.addColorStop(1, 'rgba(255,200,80,0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y - h * 0.5, h * 1.1, 0, 6.283); ctx.fill();
     }
-    // cushion under a kneeling / sitting person (scene.json person.cushion); seats of honor already have cushions painted on the background
+    // alas duduk di bawah orang yang berlutut / duduk (scene.json person.cushion); kursi kehormatan sudah punya alas yang dilukis di latar
     const cu = S.person?.cushion;
     const atVip = p.slot?.vip && Math.hypot(p.x - p.slot.x, p.y - p.slot.y) < 3;
     if (cu && !p.walking && !atVip && p.cfg?.cushion !== false && !(cu.standPoses || STAND_POSES).includes(pose)) {
@@ -329,7 +329,7 @@
       const poses = c.poses || {};
       let idx = poses[pose];
       if (pose === 'walk') {
-        // directional walk frames: walkUp (back), walkDown (face), walkSide (profile, drawn facing right); falls back to walk
+        // frame jalan berarah: walkUp (punggung), walkDown (wajah), walkSide (samping, digambar menghadap kanan); cadangan ke walk
         const dirKey = { up: 'walkUp', down: 'walkDown', side: 'walkSide' }[p.walkDir];
         const w = c[dirKey] || c.walk || [poses.stand ?? poses.idle ?? 0];
         idx = w[Math.floor(p.walkPhase || 0) % w.length];
@@ -343,7 +343,7 @@
     ctx.restore();
   }
 
-  // Placeholder figure when there is no character image (robe, head, hair bun; kneeling or standing per scene.person.idleStyle)
+  // Sosok placeholder saat tidak ada gambar karakter (jubah, kepala, sanggul; berlutut atau berdiri menurut scene.person.idleStyle)
   function drawPlaceholder(p, h, pose) {
     const kneelBase = (theme.scene?.person?.idleStyle || 'kneel') !== 'stand';
     const standing = pose === 'walk' || pose === 'stand' || pose === 'offer' || pose.startsWith('dance') || pose === 'cheer' || !kneelBase;
@@ -372,8 +372,8 @@
     ctx.beginPath(); ctx.arc(x, y - 9 + bow * 6, 5.5, 0, 6.283); ctx.fill();
   }
 
-  // ---------- Name tags, chat bubbles ----------
-  // Shared by the 2D and 3D scenes (Kit.makeLabels): head(p) returns the head position in the 1080 x 1920 frame.
+  // ---------- Name tag, gelembung komentar ----------
+  // Dipakai bersama oleh scene 2D dan 3D (Kit.makeLabels): head(p) mengembalikan posisi kepala dalam bingkai 1080 x 1920.
   function makeLabels({ head, color = (k, d) => d, maxTags: tagsOf = () => 8 }) {
     let ctx = null;
     function roundRect(x, y, w, h, r) {
@@ -381,8 +381,8 @@
       ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
     }
 
-    // Name tags: the top 3 in seats, people who just gifted / chatted / are running an action, then newcomers.
-    // At most maxTags tags (scene.json "maxTags", not counting the top 3), and tags never overlap.
+    // Name tag: 3 teratas di kursi, orang yang baru memberi gift / berkomentar / sedang menjalankan aksi, lalu pendatang baru.
+    // Paling banyak maxTags tag (scene.json "maxTags", tidak menghitung 3 teratas), dan tag tidak pernah tumpang tindih.
     function tagRect(p) {
       const hd = head(p);
       ctx.font = '700 27px "Plus Jakarta Sans", system-ui, sans-serif';
@@ -465,7 +465,7 @@
   K.makeLabels = makeLabels;
   const labels = makeLabels({ head: (p) => P.head(p), color: col, maxTags: () => maxTags });
 
-  // ---------- Seats of honor: the top N gifters ----------
+  // ---------- Kursi kehormatan: N pemberi gift teratas ----------
   function seatTop(top = []) {
     if (!seats.length) return;
     const want = top.slice(0, seats.length);
@@ -506,8 +506,8 @@
     return true;
   }
 
-  // ---------- Camera ----------
-  /** Zoom to a person / point for `duration` ms, then back to the full view. Multiple requests are queued. */
+  // ---------- Kamera ----------
+  /** Zoom ke satu orang / titik selama `duration` ms, lalu kembali ke tampilan penuh. Beberapa permintaan diantrekan. */
   function focus(target, o = {}) {
     if (settings.cameraFx === false) return;
     cam.queue.push({ target, zoom: o.zoom ?? 1.55, ms: o.duration ?? 3200 });
@@ -526,10 +526,10 @@
     cam.x = Math.max(hw, Math.min(W - hw, cam.x)); cam.y = Math.max(hh, Math.min(H - hh, cam.y));
   }
 
-  // ---------- Background ----------
+  // ---------- Latar ----------
   const chromaParam = new URLSearchParams(location.search).has('chroma');
   function drawBackground(t) {
-    // green screen for keying in OBS ("chroma" setting or ?chroma): drop the background image, twinkling lights, sun rays
+    // green screen untuk keying di OBS (setelan "chroma" atau ?chroma): matikan gambar latar, lampu berkelip, sinar matahari
     if (settings.chroma === true || chromaParam) { ctx.fillStyle = theme.scene?.chroma || '#00ff00'; ctx.fillRect(0, 0, W, H); return; }
     const d = bgVideo && bgVideo.ready ? bgVideo : bgImage && bgImage.ready ? bgImage : null;
     if (d) {
@@ -568,7 +568,7 @@
     ctx.restore();
   }
 
-  // ---------- Render loop ----------
+  // ---------- Loop render ----------
   let debugOverlay = new URLSearchParams(location.search).has('scene');
   function frame(t, dt) {
     if (!ctx) return;
@@ -596,7 +596,7 @@
     K.fx.draw(ctx, 'screen', t);
   }
 
-  // ?scene: overlay the floor area, aisle, standing spots, seats and points to check scene.json
+  // ?scene: tampilkan area lantai, lorong, titik berdiri, kursi, dan points sebagai overlay untuk memeriksa scene.json
   function drawDebug() {
     ctx.save();
     ctx.strokeStyle = 'rgba(0,255,200,.9)'; ctx.lineWidth = 3; ctx.setLineDash([12, 8]);
@@ -619,7 +619,7 @@
   K.scene = {
     init, configure, frame, ensure, leave: (id) => { const p = persons.get(id); if (p) leave(p); }, reset, point, seatTop, skinFromChat, focus,
     person: (id) => persons.get(id), npc: (id) => npcs.get(id), people: () => [...persons.values()].filter((p) => !p.leaving),
-    extras: () => [...fillers.values()], // fillers (not viewers)
+    extras: () => [...fillers.values()], // pengisi (bukan penonton)
     height, P, get layout() { return layout; }, get seats() { return seats; }, get scene() { return S; }, get chars() { return chars; },
     set debug(v) { debugOverlay = v; },
   };

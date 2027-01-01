@@ -54,7 +54,7 @@ async function withServer(env, fn) {
   }
 }
 
-test('server: remote auth rejects spoofed Host, handles bad URLs/size/CSRF, sets CSP and guards asset routes', async () => {
+test('server: auth jarak jauh menolak Host palsu, menangani URL/ukuran/CSRF buruk, menyetel CSP, dan menjaga rute aset', async () => {
   await withServer({ KIT_CONTROL_TOKEN: 'rahasia-host', KIT_ALLOW_LAN: '1' }, async (port) => {
     const remote = { localAddress: '127.0.0.2' };
 
@@ -113,7 +113,7 @@ test('server: remote auth rejects spoofed Host, handles bad URLs/size/CSRF, sets
   });
 });
 
-test('session: flush writes pending state immediately and players are capped', () => {
+test('session: flush langsung menulis state tertunda dan jumlah pemain dibatasi', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sess-audit-'));
   const file = path.join(dir, 'session.json');
   const s = createSession({ file });
@@ -128,7 +128,7 @@ test('session: flush writes pending state immediately and players are capped', (
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('voice: remember ignores blocked words supplied by the theme', () => {
+test('voice: remember mengabaikan kata terlarang yang diberikan tema', () => {
   const v = createVoice();
   const cfg = { enabled: true, gift: ['{ten}: {loi}'], fallbackWords: ['Cadangan'] };
   v.remember('u1', 'kata rahasia sekali', ['rahasia']);
@@ -139,7 +139,7 @@ test('voice: remember ignores blocked words supplied by the theme', () => {
   assert.equal(line, 'Ani: semoga sehat selalu');
 });
 
-test('tts: one line shares a 20s budget across retries and fails fast once spent', async () => {
+test('tts: satu baris berbagi anggaran 20 detik di seluruh percobaan ulang dan langsung berhenti saat habis', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tts-audit-'));
   const realNow = Date.now;
   let now = 1_000_000;
@@ -162,7 +162,7 @@ test('tts: one line shares a 20s budget across retries and fails fast once spent
   }
 });
 
-test('overlay: inactive theme links redirect to the active overlay', async () => {
+test('overlay: tautan tema yang tidak aktif dialihkan ke overlay yang aktif', async () => {
   await withServer({ THEME: 'template' }, async (port) => {
     const res = await request(port, { path: '/themes/template-3d/index.html' });
     assert.equal(res.status, 302, 'inactive overlay redirects');
@@ -179,7 +179,7 @@ test('overlay: inactive theme links redirect to the active overlay', async () =>
   assert.match(app, /if \(theme\.active\) \{[\s\S]{0,220}open\.href = '\/overlay'/);
 });
 
-test('front-end: redirects, backoff, shell-only SW fallback, touch targets, labels and docs', () => {
+test('front-end: pengalihan, backoff, fallback SW khusus shell, target sentuh, label, dan dokumen', () => {
   const sw = fs.readFileSync(path.join(ROOT, 'public/pwa/sw.js'), 'utf8');
   assert.match(sw, /shellNav/);
   assert.match(sw, /shellNav \? fetch\(req\)\.catch\(\(\) => caches\.match\('\/home'\)\) : fetch\(req\)/);
@@ -206,7 +206,7 @@ test('front-end: redirects, backoff, shell-only SW fallback, touch targets, labe
   assert.ok(!design.includes('#141312'));
 });
 
-test('server: a registered external tunnel host is accepted but still needs the token', async () => {
+test('server: host tunnel eksternal yang terdaftar diterima, tetapi tetap butuh token', async () => {
   const TUNNEL = 'contoh-tunnel.trycloudflare.com';
   await withServer({ KIT_TUNNEL_HOSTS: TUNNEL, KIT_CONTROL_TOKEN: 'rahasia-tunnel' }, async (port) => {
     // Host tunnel diterima (bukan 403), tapi tanpa token tetap 401.

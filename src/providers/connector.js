@@ -1,17 +1,17 @@
-// Direct source via the tiktok-live-connector library (unofficial, signed through Euler Stream).
-// Nothing extra to install; only needs the name of a channel that is live.
+// Sumber langsung lewat pustaka tiktok-live-connector (tidak resmi, ditandatangani melalui Euler Stream).
+// Tidak ada yang perlu dipasang tambahan; cukup nama kanal yang sedang live.
 
 import { normalize } from '../core/normalize.js';
 
-// tiktok-live-connector takes ~10 seconds to load. Importing it here at module level delays the whole
-// server, including /api/health, even when the theme uses TikFinity or demo and never touches TikTok.
-// It is loaded on the first connector start instead.
+// tiktok-live-connector butuh sekitar 10 detik untuk dimuat. Mengimpornya di tingkat modul menunda seluruh
+// server, termasuk /api/health, bahkan saat tema memakai TikFinity atau demo dan tidak pernah menyentuh TikTok.
+// Karena itu pustaka dimuat saat konektor pertama kali dijalankan.
 let lib = null;
 async function loadLib() {
   if (lib) return lib;
   const m = await import('tiktok-live-connector');
-  // The Euler room-id / live-status fallbacks now require a paid Business plan (or throw on free keys),
-  // so rely on TikTok's public room lookup instead. The free signed WebSocket still works.
+  // Fallback room-id / status live milik Euler kini menuntut paket Business berbayar (atau melempar galat
+  // pada kunci gratis), jadi pakai pencarian room publik TikTok saja. WebSocket bertanda tangan yang gratis tetap jalan.
   m.RoomIdRouteConfig.skipFetchRoomIdFromEulerRoute = true;
   m.IsLiveRouteConfig.skipFetchRoomIdFromEulerRoute = true;
   lib = m;
@@ -28,14 +28,14 @@ const GIFT_NAMES = {
 };
 export const giftNameFor = (id) => GIFT_NAMES[String(id || '')] || '';
 
-// TikTok's public room-id lookup (HTML + API Live) rate-limits when a connection drops and retries too fast,
-// which used to leave the stream down for minutes. Remember the last room and reconnect straight to it.
+// Pencarian room-id publik TikTok (HTML + API Live) kena pembatasan laju saat koneksi putus dan percobaan ulang
+// terlalu cepat, yang dulu membuat siaran mati selama beberapa menit. Ingat room terakhir dan sambung langsung ke sana.
 const roomCache = new Map();
 export const rememberRoom = (username, roomId) => { if (username && roomId) roomCache.set(username, { roomId: String(roomId), failedAt: 0 }); };
 export const forgetRoom = (username) => roomCache.delete(username);
 export const cachedRoom = (username) => roomCache.get(username)?.roomId || '';
-// First failed attempt keeps the cached room for a fast retry; if it keeps failing past the grace window,
-// the stream probably restarted with a new room id, so drop the cache and look up fresh.
+// Percobaan gagal pertama menyimpan room di cache agar bisa dicoba ulang dengan cepat; kalau terus gagal melewati
+// masa tenggang, siaran kemungkinan dimulai ulang dengan room id baru, jadi buang cache dan cari room baru.
 export const roomFailed = (username, graceMs = 30000) => {
   const e = roomCache.get(username);
   if (!e) return true;
@@ -50,13 +50,13 @@ export function createConnector({ username, signApiKey, onEvent, onStatus }) {
 
   return {
     name: 'connector',
-    // Last time the socket received anything: a live room can stay quiet for minutes, so silence alone is not a fault.
+    // Waktu terakhir socket menerima apa pun: room live bisa sepi selama menit, jadi diam saja bukan berarti rusak.
     lastActivity: () => lastDataAt,
     async start() {
       if (!username) throw new Error('Belum mengisi nama akun TikTok');
       const { TikTokLiveConnection, WebcastEvent, ControlEvent } = await loadLib();
       const c = new TikTokLiveConnection(username, {
-        // Fetching the room gift catalog calls the paid Euler gift-list route; raw gift events still carry giftId/gift.
+        // Mengambil katalog gift room memanggil rute daftar gift Euler yang berbayar; event gift mentah tetap membawa giftId/gift.
         enableExtendedGiftInfo: false,
         fetchRoomInfoOnConnect: true,
         processInitialData: false,
@@ -84,8 +84,8 @@ export function createConnector({ username, signApiKey, onEvent, onStatus }) {
       c.on(ControlEvent.DISCONNECTED, () => { if (conn === c) { conn = null; onStatus('lost', 'Koneksi TikTok terputus'); } });
       const cached = cachedRoom(username);
       try {
-        // A cached room skips the rate-limited lookup. A short blip keeps it for the next retry;
-        // only an offline answer or repeated failures past the grace window drop it and look up fresh.
+        // Room dari cache melewati pencarian yang kena pembatasan laju. Gangguan singkat menyimpannya untuk percobaan
+        // berikutnya; hanya jawaban offline atau kegagalan berulang melewati masa tenggang yang membuangnya lalu mencari baru.
         if (cached) {
           try {
             const state = await c.connect(cached);
@@ -99,7 +99,7 @@ export function createConnector({ username, signApiKey, onEvent, onStatus }) {
         }
         const state = await c.connect();
         lastDataAt = Date.now();
-        rememberRoom(username, state.roomId); // in memory only; a server restart during a live simply looks up the room once more
+        rememberRoom(username, state.roomId); // hanya di memori; server yang dimulai ulang saat live cukup mencari room sekali lagi
         return `room ${state.roomId}`;
       } catch (err) {
         conn = null;

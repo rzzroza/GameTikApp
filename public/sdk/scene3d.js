@@ -1,29 +1,29 @@
-// Kit.scene3d: 3D scene built with Three.js, with the same interface as Kit.scene (2D), so theme.json actions,
-// the HUD, effects (Kit.fx draws on the 2D layer above), name tags and chat bubbles are shared.
-// Enabled with scene.json "renderer": "3d"; the theme's index.html needs an importmap for "three" and must load this file
-// after scene.js (see themes/template-3d/index.html).
+// Kit.scene3d: panggung 3D dengan Three.js, antarmukanya sama dengan Kit.scene (2D), sehingga aksi theme.json,
+// HUD, efek (Kit.fx menggambar di lapisan 2D di atasnya), label nama dan gelembung chat dipakai bersama.
+// Diaktifkan lewat scene.json "renderer": "3d"; index.html tema perlu importmap untuk "three" dan harus memuat berkas ini
+// sesudah scene.js (lihat themes/template-3d/index.html).
 //
-// scene.json (units in meters; x horizontal, y up, z toward the camera, stage at negative z):
+// scene.json (satuan meter; x mendatar, y ke atas, z ke arah kamera, panggung di z negatif):
 //   "camera": { "position": [0, 7, 15], "target": [0, 1.2, -1], "fov": 38 }
-//   "world": "assets/3d/stage.glb", "worldScale": 1     prebuilt scene (optional); without it a flat floor is drawn
-//   "background": "#14121c" or "assets/bg.jpg", "fog": { "color": "#14121c", "near": 18, "far": 45 }
+//   "world": "assets/3d/stage.glb", "worldScale": 1     adegan siap pakai (opsional); tanpa ini digambar lantai datar
+//   "background": "#14121c" atau "assets/bg.jpg", "fog": { "color": "#14121c", "near": 18, "far": 45 }
 //   "lights": { "ambient": 0.8, "sun": { "intensity": 1.6, "position": [6, 12, 8], "shadows": false },
 //               "points": [{ "at": [0, 3, -4], "color": "#ff8a5c", "intensity": 30, "distance": 12 }] }
-//   "floor": { "x": [-6, 6], "z": [-1, 7], "color": "#2a2633" }   crowd standing area
+//   "floor": { "x": [-6, 6], "z": [-1, 7], "color": "#2a2633" }   area berdiri penonton
 //   "aisle": { "x": 0, "half": 0.7 }, "spacing": 1.1, "fill": { "rows": 1 }
 //   "seats": [[-2, -2], [2, -2]], "points": { "stage": [0, -3], "entry": [0, 12], "focus": [0, 2.5, -4] }
 //   "bloom": { "strength": 0.6, "radius": 0.4, "threshold": 0.85 }, "maxAnimated": 120, "fps": 30
-//   "facing": "focus" (when idle, face the focus / stage point; default) or "camera" (face the audience)
-//   Points are written as [x, z] (on the floor) or [x, y, z].
+//   "facing": "focus" (saat diam menghadap titik fokus / panggung; bawaan) atau "camera" (menghadap penonton)
+//   Titik ditulis sebagai [x, z] (di lantai) atau [x, y, z].
 // theme.json "characters" (3D): { "id": "guest", "model": "assets/3d/guest.glb", "height": 1.7,
 //   "clips": { "idle": "Idle", "walk": "Walk", "cheer": "Cheer", "dance": "Dance", "wave": "Wave" } }
-//   "pose" / "play" use names from "clips"; otherwise a clip with the same name is looked up (case-insensitive).
-//   "animations": { "bow": { "clip": "Bow", "ms": 1600 } } sets the duration of one run.
+//   "pose" / "play" memakai nama dari "clips"; kalau tidak ada, dicari klip bernama sama (tanpa beda huruf besar-kecil).
+//   "animations": { "bow": { "clip": "Bow", "ms": 1600 } } mengatur durasi satu kali jalan.
 // Model berupa satu adegan utuh (karakter + lantai + panggung) tetap bisa dipakai: mesh yang jauh
 // lebih pendek dari keseluruhan dibuang, jadi hanya karakternya yang tampil. Kaki model juga
 // diturunkan otomatis ke lantai walau sumbu Y aslinya bukan nol.
-// Without a model, a placeholder (body + head) is drawn that bows, bobs and jumps on its own.
-// Prebuilt stage (moving lights, lasers, video screens) and 3D effects: scene.json "stage", steps "stage" / "fx3d" (see sdk/stage3d.js).
+// Tanpa model, digambar pengganti sederhana (badan + kepala) yang membungkuk, mengangguk dan melompat sendiri.
+// Panggung siap pakai (lampu bergerak, laser, layar video) dan efek 3D: scene.json "stage", langkah "stage" / "fx3d" (lihat sdk/stage3d.js).
 // Layar hijau untuk chroma key di OBS: pengaturan "Latar hijau" di panel host atau ?chroma; menyembunyikan lantai, scene, dan kabut.
 
 (function () {
@@ -100,7 +100,7 @@
       const at = v3(pl.at || [0, 3, 0], 3); l.position.set(at.x, at.y, at.z); scene3.add(l);
     }
 
-    // prebuilt scene or flat floor
+    // adegan siap pakai atau lantai datar
     const fl = cfg.floor || { x: [-6, 6], z: [-1, 7] };
     if (cfg.world) {
       loaderGLTF.load(cfg.world, (g) => {
@@ -128,12 +128,12 @@
       composer.addPass(new OutputPass());
     }
 
-    // prebuilt stage: moving lights, lasers, screens (scene.json "stage") and 3D effects
+    // panggung siap pakai: lampu bergerak, laser, layar (scene.json "stage") dan efek 3D
     const { createStage } = await import('/sdk/stage3d.js');
     stage = createStage({ T, scene: scene3, cfg, worldPoint, beat: K.fx.beat });
     applyChroma();
 
-    // characters: load each model once; every person is a clone
+    // karakter: setiap model dimuat sekali; tiap orang adalah klon
     chars = (theme.characters || []).map((ch) => ({ ...ch, ready: false }));
     if (!chars.length) chars = [{ id: 'default', label: 'Penonton', placeholder: true }];
     for (const ch of chars) if (ch.model) loaderGLTF.load(ch.model, (g) => {
@@ -176,7 +176,7 @@
     console.log('[Kit.scene3d] animasi:', lines);
   }
 
-  // Green screen (chroma key) for keying in OBS: only people, lights and effects remain on a plain green background
+  // Layar hijau (chroma key) untuk di-key di OBS: hanya orang, lampu dan efek yang tersisa di latar hijau polos
   function applyChroma() {
     if (!scene3) return;
     const on = chromaOn = settings.chroma === true || new URLSearchParams(location.search).has('chroma');
@@ -187,7 +187,7 @@
     if (floorObj) floorObj.visible = !on;
   }
 
-  // Continuous effects from scene.json "emitters": drawn with Kit.fx on the 2D layer, position re-projected every frame
+  // Efek berkelanjutan dari scene.json "emitters": digambar dengan Kit.fx di lapisan 2D, posisinya diproyeksikan ulang tiap frame
   function setAmbient(on) {
     if (!ready && !T) return;
     emitters.length = 0;
@@ -212,13 +212,13 @@
     const v = _v().set(x, y, z).project(camera);
     return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H, behind: v.z > 1 };
   }
-  /** A point from scene.json "points" projected into the 1080 x 1920 frame (for 2D effects), plus its world coordinates. */
+  /** Titik dari scene.json "points" yang diproyeksikan ke bingkai 1080 x 1920 (untuk efek 2D), plus koordinat dunianya. */
   function point(name) {
     const w = worldPoint(name);
     if (!w || !camera) return null;
     return { ...project(w.x, w.y, w.z), world: w };
   }
-  /** From frame coordinates back to a point on the floor (so the camera can zoom to a spot given in 2D coordinates). */
+  /** Dari koordinat bingkai kembali ke titik di lantai (supaya kamera bisa mendekat ke titik yang diberikan dalam koordinat 2D). */
   function toFloor(x, y) {
     raycaster.setFromCamera(new T.Vector2(x / W * 2 - 1, 1 - y / H * 2), camera);
     const hit = _v();
@@ -289,7 +289,7 @@
     return p;
   }
 
-  // Build (or rebuild after a character change / when a model finishes loading) a person's 3D part
+  // Bangun (atau bangun ulang setelah karakter diganti / saat model selesai dimuat) bagian 3D satu orang
   // Model karakter kadang diekspor sebagai satu adegan: karakter + lantai + panggung + properti.
   // Ambil kelompok terbesar saja (badan karakter), buang lantai dan hiasan di sekitarnya.
   // Ambang sengaja longgar: kalau satu-satunya bagian besar adalah karakternya, tidak ada yang dibuang.
@@ -436,7 +436,7 @@
     npcs.set(n.id, p);
   }
 
-  // Path: along the center aisle, then turn into the spot (with no aisle, go straight)
+  // Jalur: menyusuri lorong tengah, lalu berbelok ke titik tujuan (tanpa lorong, jalan lurus)
   function route(p, target) {
     const a = cfg.aisle;
     if (!a) return [{ x: target.x, z: target.z }];
@@ -446,7 +446,7 @@
   }
   const resolveTarget = (p, to) => (to === 'home' || to === 'seat' ? p.slot : worldPoint(to) || p.slot);
 
-  // Per-person task queue (same as the 2D scene): walk / pose / play / wait / do
+  // Antrean tugas per orang (sama dengan scene 2D): walk / pose / play / wait / do
   const P = {
     walkTo(p, to) { p.tasks.push({ type: 'walk', pts: (q) => { const t = resolveTarget(q, to); return t ? route(q, t) : []; } }); },
     pose(p, pose) { p.tasks.push({ type: 'pose', pose }); },
@@ -468,7 +468,7 @@
     },
     aura(p, level = 1) { p.aura = Math.max(p.aura, level); },
     boost(p, scale = 1.25, ms = 4000) { p.boost = scale; p.boostUntil = now() + ms; },
-    /** Top of the head projected into the frame; h is the person's height in pixels. */
+    /** Ubun-ubun yang diproyeksikan ke bingkai; h adalah tinggi orang itu dalam piksel. */
     head(p) {
       if (!camera) return { x: p.x, y: p.y, h: 60 };
       const hm = (p.char.height ?? 1.7) * (p.scale || 1) * (p.boost || 1);
@@ -547,7 +547,7 @@
     if (p.bubble && t > p.bubble.until) p.bubble = null;
   }
 
-  // Set the position, heading and motion of the 3D part from the person's state
+  // Atur posisi, arah hadap dan gerak bagian 3D dari status orangnya
   const focusXZ = () => worldPoint('focus') || worldPoint('stage') || { x: 0, z: -10 };
   // Model punya klip "Talk": biarkan mulut bergerak selama garis suara diputar.
   function syncTalk(p, t) {
@@ -573,7 +573,7 @@
       setClip(p, name);
       if (animate) { p.mixer.update((dt + (p.skipped || 0)) / 1000); p.skipped = 0; } else p.skipped = (p.skipped || 0) + dt;
     } else if (p.torso) {
-      // placeholder: performs simple moves by name
+      // pengganti: melakukan gerakan sederhana sesuai namanya
       const tt = t / 1000 + (hash(p.id) % 100) / 30, tor = p.torso;
       tor.position.y = 0; tor.rotation.x = 0; tor.rotation.z = 0;
       if (p.walking) tor.position.y = Math.abs(Math.sin(tt * 9)) * 0.06;
@@ -585,7 +585,7 @@
     p.x = foot.x; p.y = foot.y;
   }
 
-  // ---------- Seats of honor, character switching ----------
+  // ---------- Kursi kehormatan, pergantian karakter ----------
   function seatTop(top = []) {
     if (!ready) { pending.top = top; return; }
     if (!seats.length) return;
@@ -670,7 +670,7 @@
     K.fx.update(dt, t);
     const all = [...persons.values(), ...npcs.values(), ...fillers.values()];
     for (const p of all) update(p, t, dt);
-    // only the people nearest the camera get animation updates every frame (scene.json "maxAnimated"); farther ones update less often
+    // hanya orang terdekat ke kamera yang animasinya diperbarui tiap frame (scene.json "maxAnimated"); yang jauh lebih jarang
     const maxA = cfg.maxAnimated ?? 120;
     if (t - rankAt > 500) {
       rankAt = t;
@@ -683,7 +683,7 @@
     stage?.update(t, dt);
     if (composer && !chromaOn) composer.render(); else renderer.render(scene3, camera); // green screen: skip bloom to keep the background color exact
 
-    // 2D layer: effects, halos, name tags, bubbles
+    // lapisan 2D: efek, halo, label nama, gelembung
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, W, H);
     const sh = K.fx.shakeOffset(t);
@@ -708,7 +708,7 @@
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(hd.x, cy, r, 0, 6.283); ctx.fill(); ctx.restore();
   }
 
-  // ?scene: floor area, center aisle, standing spots, seats, points (projected from world coordinates) for tuning scene.json
+  // ?scene: area lantai, lorong tengah, titik berdiri, kursi, titik acuan (diproyeksikan dari koordinat dunia) untuk menyetel scene.json
   function drawDebug() {
     const fl = cfg.floor || { x: [-6, 6], z: [-1, 7] };
     ctx.save();

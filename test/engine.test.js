@@ -13,21 +13,21 @@ const SCENE = {
   seats: [[480, 870], [613, 870]],
 };
 
-test('perspective: far people small, near people large, correct height at the reference line', () => {
+test('perspektif: orang jauh tampak kecil, orang dekat tampak besar, tinggi tepat di garis acuan', () => {
   const s = G.normalize(SCENE);
   assert.equal(Math.round(G.personH(s, 870)), 48);
   assert.ok(G.personH(s, 1600) > G.personH(s, 1100));
   assert.ok(G.personH(s, 600) > 0, 'still has positive height near the horizon');
 });
 
-test('center aisle: interpolated by depth, never negative', () => {
+test('lorong tengah: diinterpolasi menurut kedalaman, tidak pernah negatif', () => {
   const s = G.normalize(SCENE);
   assert.equal(G.aisleHalf(s, 835), 20);
   assert.equal(G.aisleHalf(s, 1200), 50);
   assert.ok(G.aisleHalf(s, 500) >= 0);
 });
 
-test('standing slots: inside the floor area, avoid the aisle and obstacles, top rows first', () => {
+test('slot berdiri: di dalam area lantai, menghindari lorong dan rintangan, baris atas lebih dulu', () => {
   const s = G.normalize(SCENE);
   const slots = G.buildSlots(s, 1);
   assert.ok(slots.length > 150, `enough room for a crowd (${slots.length})`);
@@ -39,21 +39,21 @@ test('standing slots: inside the floor area, avoid the aisle and obstacles, top 
   for (let i = 1; i < slots.length; i++) assert.ok(slots[i].y >= slots[i - 1].y);
 });
 
-test('auto spacing: sparse slots for a quiet room, dense when crowded', () => {
+test('jarak otomatis: slot renggang untuk ruangan sepi, padat saat ramai', () => {
   const few = G.layoutFor(SCENE, 10), many = G.layoutFor(SCENE, 400);
   assert.ok(few.density > many.density);
   assert.ok(few.slots.length < many.slots.length);
   assert.ok(few.slots.length >= 10 * 1.15);
 });
 
-test('voice: fills templates, tidies punctuation, speakable names', () => {
+test('voice: mengisi template, merapikan tanda baca, nama yang bisa diucapkan', () => {
   assert.equal(fill('Cảm ơn {ten} đã tặng {qua}{lan}!', { ten: 'An', qua: 'Rose', lan: '' }), 'Cảm ơn An đã tặng Rose!');
   assert.equal(fill('{a} . {b}', { a: 'x', b: '' }), 'x.');
   assert.equal(spokenName('oanh_luu.99'), 'oanh luu 99');
   assert.equal(spokenName('🔥🔥'), 'teman');
 });
 
-test('voice: inserts what the person just chatted, respects the coin threshold, big gifts use their own template', () => {
+test('voice: menyisipkan apa yang baru diketik orangnya, menghormati ambang koin, gift besar memakai template sendiri', () => {
   const v = createVoice();
   const cfg = { enabled: true, giftMinCoins: 5, gift: ['{ten} {hanh_dong}. {loi}'], bigGift: ['LỚN {ten}'], fallbackWords: ['Dự phòng'] };
   const user = { id: 'u1', name: 'Bảo Ngọc' };
@@ -65,7 +65,7 @@ test('voice: inserts what the person just chatted, respects the coin threshold, 
   assert.equal(v.line({ ...cfg, enabled: false }, { kind: 'gift', user, total: 5 }), '');
 });
 
-test('draws: one result per person per day, asking again sets the again flag, voice fills in the draw fields', async () => {
+test('draws: satu hasil per orang per hari, bertanya lagi menyetel flag again, voice mengisi field draw', async () => {
   const { createDraws } = await import('../src/core/draws.js');
   const d = createDraws();
   const draws = { xam: { items: Array.from({ length: 30 }, (_, i) => ({ so: i + 1, tho: ['a', 'b'] })) } };
@@ -81,7 +81,7 @@ test('draws: one result per person per day, asking again sets the again flag, vo
   assert.equal(line, `Lan được quẻ ${first.so}: a, b`);
 });
 
-test('voice: host profiles pick female/male voices and duo routes comments to female', async () => {
+test('voice: profil host memilih suara perempuan/laki-laki dan duo mengarahkan komentar ke suara perempuan', async () => {
   const { voiceFor } = await import('../src/core/voice.js');
   const cfg = { voice: 'id-ID-GadisNeural', prosody: { pitch: '+0%' }, voices: { female: { voice: 'id-ID-GadisNeural', prosody: { pitch: '+6%' } }, male: { voice: 'id-ID-ArdiNeural', prosody: { pitch: '-2%' } } } };
   assert.equal(voiceFor(cfg, 'female', 'game').voice, 'id-ID-GadisNeural');
@@ -91,7 +91,7 @@ test('voice: host profiles pick female/male voices and duo routes comments to fe
   assert.deepEqual(voiceFor({}, 'male', 'game'), { voice: undefined, prosody: {} });
 });
 
-test('chat read-out: drops profanity, links, emoji; game commands are not read twice; has a cooldown', async () => {
+test('pembacaan chat: membuang kata kasar, tautan, emoji; perintah game tidak dibacakan dua kali; ada cooldown', async () => {
   const { readableChat } = await import('../src/core/voice.js');
   assert.equal(readableChat('Chúc cả nhà vui vẻ'), 'Chúc cả nhà vui vẻ');
   assert.equal(readableChat('anjing'), '');
@@ -104,7 +104,7 @@ test('chat read-out: drops profanity, links, emoji; game commands are not read t
   assert.equal(v.line({ ...cfg, cooldown: {} }, { kind: 'chat', user: { id: 'c', name: 'Tú' }, text: 'xin xăm', command: 'xam' }), '');
 });
 
-test('voice: numbers are read as Indonesian words and prosody varies slightly per line', async () => {
+test('voice: angka dibaca sebagai kata bahasa Indonesia dan prosodi sedikit bervariasi tiap baris', async () => {
   const { speakNumbers, naturalProsody } = await import('../src/core/voice.js');
   assert.equal(speakNumbers('Ronde 2, sisa 20 detik, 1 poin, 240 orang, 1.000'), 'Ronde dua, sisa dua puluh detik, satu poin, dua ratus empat puluh orang, 1.000');
   const p1 = naturalProsody({ pitch: '+3%', rate: 0.98 }, 'Halo semuanya');

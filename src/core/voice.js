@@ -1,13 +1,13 @@
-// Theme voice lines: pick a template per event and fill in {ten}, {qua}, {lan}, {xu}, {loi}...
-// {loi} = that person's own latest comment (a prayer, a wish); falls back to a backup phrase if there is none.
+// Baris suara tema: pilih satu templat per event lalu isi {ten}, {qua}, {lan}, {xu}, {loi}...
+// {loi} = komentar terakhir orang itu sendiri (doa, harapan); kalau tidak ada, pakai frasa cadangan.
 
 const lowerFirst = (s) => (s ? s[0].toLocaleLowerCase('id') + s.slice(1) : s);
 const pick = (list) => (Array.isArray(list) && list.length ? list[Math.floor(Math.random() * list.length)] : '');
 
-/** Name made easy to read aloud: strip odd characters, underscores, dots, @. */
+/** Nama yang mudah dibaca keras: buang karakter aneh, garis bawah, titik, @. */
 export const spokenName = (s) => String(s || '').replace(/[_@.]+/g, ' ').replace(/[^\p{L}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'teman';
 
-// Comments read aloud on live: skip links, profanity, and messages that are only emoji / numbers
+// Komentar yang dibacakan saat live: lewati link, kata kotor, dan pesan yang isinya hanya emoji / angka
 const BLOCK = ['anjing', 'anjir', 'bangsat', 'bajingan', 'kampret', 'keparat', 'kontol', 'memek', 'ngentot', 'entot', 'jembut', 'peler', 'titit', 'puki', 'goblok', 'tolol', 'bego', 'idiot', 'fuck', 'shit', 'bitch', 'asshole'];
 const plainWords = (s) => ` ${String(s).normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `;
 export const containsBlocked = (text, extraBlock = []) => {
@@ -48,14 +48,14 @@ function numberWordsId(n) {
   if (n < 1000000) { const rb = Math.floor(n / 1000), s = n % 1000; return `${numberWordsId(rb)} ribu${s ? ` ${numberWordsId(s)}` : ''}`; }
   return String(n);
 }
-/** Read digits aloud as Indonesian words (Ronde 2 -> Ronde dua, 20 detik -> dua puluh detik). */
+/** Ucapkan angka sebagai kata bahasa Indonesia (Ronde 2 -> Ronde dua, 20 detik -> dua puluh detik). */
 export const speakNumbers = (text) => String(text || '').replace(/(\d{1,3}(?:[.,]\d{3})+)|(\d+)/g, (m, grouped) => {
-  if (grouped) return m; // thousand separators stay as written
+  if (grouped) return m; // pemisah ribuan dibiarkan seperti aslinya
   const n = Number(m);
   return Number.isSafeInteger(n) && n < 1000000 ? numberWordsId(n) : m;
 });
 
-/** Small deterministic pitch/rate variation per line so repeated phrases sound less robotic; same text keeps the cache key stable. */
+/** Variasi pitch/rate kecil dan deterministik per baris supaya frasa berulang tidak terdengar robot; teks yang sama menjaga cache key tetap stabil. */
 export function naturalProsody(prosody = {}, text = '') {
   if (!prosody || (!prosody.pitch && prosody.rate == null)) return prosody;
   let h = 0;
@@ -70,7 +70,7 @@ export function naturalProsody(prosody = {}, text = '') {
   return out;
 }
 
-/** Pick the TTS voice profile for a line. Kept for themes using the single "duo" switch. */
+/** Pilih profil voice TTS untuk satu baris. Dipertahankan untuk tema yang memakai saklar tunggal "duo". */
 export function voiceFor(voiceCfg = {}, profile = 'female', about = '') {
   const key = profile === 'duo' ? (about === 'chat' ? 'female' : 'male') : profile;
   const p = voiceCfg.voices?.[key] || {};
@@ -79,7 +79,7 @@ export function voiceFor(voiceCfg = {}, profile = 'female', about = '') {
 
 export function createVoice() {
   const lastWords = new Map(); // id -> { text, at }
-  const lastAt = new Map(); // line type -> last time spoken (spaced out per voice.cooldown)
+  const lastAt = new Map(); // jenis baris -> waktu terakhir diucapkan (diberi jarak per voice.cooldown)
 
   function remember(userId, text, extraBlock = []) {
     const t = readableChat(text, extraBlock);
@@ -87,17 +87,17 @@ export function createVoice() {
     if (lastWords.size > 2000) lastWords.delete(lastWords.keys().next().value);
   }
 
-  /** The line for an event, or '' if the theme has no template for that event. */
+  /** Baris untuk satu event, atau '' kalau tema tidak punya templat untuk event itu. */
   function line(voiceCfg = {}, ev) {
     if (!voiceCfg.enabled) return '';
     const kind = ev.kind === 'gift' ? (ev.big && voiceCfg.bigGift?.length ? 'bigGift' : 'gift')
       : ev.kind === 'command' && ev.draw ? (ev.draw.again && voiceCfg.drawAgain?.length ? 'drawAgain' : 'draw')
-      : ev.kind === 'command' && voiceCfg[`command:${ev.action}`] ? `command:${ev.action}` // a dedicated line per chat command
+      : ev.kind === 'command' && voiceCfg[`command:${ev.action}`] ? `command:${ev.action}` // satu baris khusus per perintah chat
       : ev.kind;
     if (kind === 'gift' && (ev.total || 0) < (voiceCfg.giftMinCoins ?? 1)) return '';
     let chat = '';
     if (kind === 'chat') {
-      if (ev.command) return ''; // game command: spoken with that command's own line
+      if (ev.command) return ''; // perintah game: diucapkan lewat baris khusus perintah itu sendiri
       chat = readableChat(ev.text, voiceCfg.blockWords);
       if (!chat) return '';
     }
@@ -120,7 +120,7 @@ export function createVoice() {
       gia_tri: ev.value ?? '',
       loi,
       chat,
-      // draws: every field of the draw item becomes a variable ({so}, {loai}, {tho}...), arrays joined with commas
+      // undian: setiap field item undian menjadi variabel ({so}, {loai}, {tho}...), larik digabung dengan koma
       ...Object.fromEntries(Object.entries(ev.draw || {}).map(([k, v]) => [k, Array.isArray(v) ? v.join(', ') : v])),
     });
   }
@@ -128,7 +128,7 @@ export function createVoice() {
   return { remember, line };
 }
 
-/** Fill in {key}; missing keys become empty. Tidy up leftover punctuation after filling. */
+/** Isi {key}; kunci yang tidak ada menjadi kosong. Rapikan tanda baca sisa setelah pengisian. */
 export function fill(template, vars) {
   return String(template)
     .replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? '').toString())

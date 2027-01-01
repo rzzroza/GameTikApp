@@ -1,6 +1,6 @@
-// Makes the small procedural SFX and music loop for the game (own work, no samples, no licenses).
-// Usage: node tools/make-audio.mjs            -> themes/*/assets/{sfx,music}/*.mp3
-// Needs ffmpeg on PATH (only when generating; the generated files are committed).
+// Membuat SFX dan loop musik prosedural untuk game (karya sendiri, tanpa sampel, tanpa lisensi).
+// Pemakaian: node tools/make-audio.mjs            -> themes/*/assets/{sfx,music}/*.mp3
+// Butuh ffmpeg di PATH (hanya saat membuat; berkas hasilnya ikut di-commit).
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -23,7 +23,7 @@ function mixTo(buf, fn) {
   for (let i = 0; i < buf.length; i++) buf[i] = clamp(buf[i] + fn(i / SR));
 }
 
-// A single short SFX: fn(t) returns the raw sample. Normalised to -1 dBFS peak with a short fade at the end.
+// Satu SFX pendek: fn(t) mengembalikan sampel mentah. Dinormalkan ke puncak -1 dBFS dengan fade pendek di ujungnya.
 function sfx(name, seconds, fn) {
   const buf = buffer(seconds);
   mixTo(buf, fn);
@@ -47,7 +47,7 @@ function noise(seed) {
 }
 
 // ---------------- SFX library ----------------
-// Only the names the themes actually call are kept.
+// Hanya nama yang benar-benar dipanggil tema yang disimpan.
 const SFX = {
   click: [0.05, (t) => tone(1200, t) * env(t, 0.002, 0.04) * 0.4],
   deal: [0.22, (t) => (sweep(300, 900, 0.16, t) * 0.4 + noise(3)(t) * 0.12 * (1 - t / 0.22)) * env(t, 0.01, 0.16)],
@@ -94,7 +94,7 @@ const THEME_SFX = {
 };
 
 // ---------------- Music loops ----------------
-// Each loop is written as a grid of notes; the last bar ends with a small lift so the loop point is less abrupt.
+// Tiap loop ditulis sebagai kisi nada; birama terakhir ditutup dengan kenaikan kecil supaya titik ulangnya tidak terasa mendadak.
 function bar(buf, start, dur, fn) {
   const i0 = Math.floor(start * SR), i1 = Math.min(buf.length, Math.floor((start + dur) * SR));
   for (let i = i0; i < i1; i++) buf[i] += fn((i - i0) / SR, i1 - i0 - (i - i0) ? ((i - i0) / (i1 - i0)) : 0);

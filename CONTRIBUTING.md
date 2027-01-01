@@ -19,12 +19,11 @@ node --test test/bites-theme.test.js
 
 ## Sebelum membuka Pull Request
 
-1. `pnpm test` lulus semua.
+1. `pnpm test` lulus semua. Tes `test/bahasa.test.js` memeriksa komentar kode, dokumen, emoji, dan em dash sekaligus, jadi butir itu tidak perlu diperiksa manual lagi.
 2. `node --check` pada file yang kamu ubah.
-3. Tidak ada emoji dan tidak ada em dash (`—`) di teks tema atau UI.
-4. Tidak ada `data/`, `assets/raw/`, kunci, atau token yang ikut ter-commit.
-5. Aset baru tercatat di `themes/<id>/CREDITS.md`.
-6. Ukuran aset wajar: satu gambar di bawah 2 MB, satu audio di bawah 5 MB.
+3. Tidak ada `data/`, `assets/raw/`, kunci, atau token yang ikut ter-commit.
+4. Aset baru tercatat di `themes/<id>/CREDITS.md`.
+5. Ukuran aset wajar: satu gambar di bawah 2 MB, satu audio di bawah 5 MB.
 
 ## Menambah tema
 
@@ -45,7 +44,24 @@ Perubahan `src/` atau `public/sdk/` memengaruhi semua tema. Sertakan tes dan jel
 - ESM (`import`/`export`), tanpa titik koma di akhir baris yang tidak perlu tambahan.
 - 2 spasi, LF, newline di akhir file.
 - Komentar hanya untuk alasan yang tidak terbaca dari kode, satu baris.
-- Nama variabel dan pesan pengguna dalam bahasa Indonesia untuk UI, bahasa Inggris untuk kode.
+- Kode (nama variabel, fungsi, berkas) berbahasa Inggris.
+
+## Bahasa
+
+Satu bahasa untuk semua yang dibaca manusia: **Indonesia**. Ini berlaku untuk komentar kode, judul tes, pesan commit, pesan pengguna, dan dokumentasi.
+
+Istilah teknis yang tidak punya padanan wajar tetap apa adanya: `overlay`, `token`, `commit`, `build`, `fallback`, `WebSocket`, `render`, `cache`. Menerjemahkannya memaksa pembaca memetakan dua istilah untuk satu hal.
+
+```js
+// Benar: alasannya, bukan ulangannya.
+// Batas 180, bukan 90 milik komentar: persona meminta 25 kata.
+const MAX_REPLY_CHARS = 180;
+
+// Salah: bahasa Inggris di tengah berkas Indonesia.
+// The cap is 180 because the persona asks for 25 words.
+```
+
+Kalimat yang menyebut API boleh memakai istilah Inggris di dalamnya (`voice.delay` menunda ucapan), asal kerangkanya Indonesia.
 
 ## Commit
 

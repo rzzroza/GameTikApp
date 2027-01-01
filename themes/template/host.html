@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F0F10">
+<title>Panel host · Open Stream</title>
+<link rel="stylesheet" href="/pwa/app.css">
+<style>
+  /* Panel host hidup di dalam iframe halaman Panel, jadi tidak memakai topbar atau
+     navigasi bawah aplikasi. Ruangnya milik tema ini sendiri. */
+  body { padding: 0; }
+  .host-panel { padding: 16px 16px 24px; display: grid; gap: 14px; }
+  .host-panel h2 { margin: 0; }
+  .host-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .host-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .host-card h3 { margin: 0 0 6px; font-size: .875rem; font-weight: 600; color: var(--ink-soft); }
+  .host-card .value { font-size: 1.5rem; font-weight: 600; letter-spacing: -.02em; }
+  .host-card .note { margin-top: 4px; }
+  .host-empty { color: var(--ink-muted); font-size: .8125rem; margin: 0; }
+</style>
+</head>
+<body>
+<main class="host-panel">
+  <h2>Panel host</h2>
+  <p class="note" style="margin-top:0">Ringkasan live yang sedang berjalan. Angka diperbarui otomatis dari server.</p>
+
+  <div class="host-grid">
+    <div class="host-card">
+      <h3>Status live</h3>
+      <div class="value" id="hostLive">-</div>
+      <p class="note" id="hostLiveNote">Menunggu status…</p>
+    </div>
+    <div class="host-card">
+      <h3>Penonton aktif</h3>
+      <div class="value" id="hostViewers">-</div>
+      <p class="note">Pemain yang tercatat di sesi ini.</p>
+    </div>
+  </div>
+
+  <section class="host-card">
+    <h3>Aktivitas terakhir</h3>
+    <p class="host-empty" id="hostFeedEmpty">Belum ada aktivitas.</p>
+    <div id="hostFeed" class="list"></div>
+  </section>
+</main>
+
+<script>
+// Panel host memakai API dan WebSocket yang sama dengan halaman aplikasi, tanpa
+// kerangka aplikasi. Token diambil dari URL lalu dibersihkan, sama seperti app.js.
+(function () {
+  var TOKEN_KEY = 'os_control_token';
+  var qs = new URLSearchParams(location.search);
+  if (qs.get('token')) { try { localStorage.setItem(TOKEN_KEY, qs.get('token')); } catch (e) {} }
+  var token = function () { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } };
+  var withToken = function (p) { return token() ? p + (p.indexOf('?') < 0 ? '?' : '&') + 'token=' + encodeURIComponent(token()) : p; };
+
+  var labelStatus = { idle: 'Belum tersambung', connecting: 'Menyambung', reconnecting: 'Menyambung ulang', connected: 'Tersambung', error: 'Bermasalah' };
+
+  function setText(id, text) { var el = document.getElementById(id); if (el) el.textContent = text; }
+
+  function renderState(s) {
+    if (!s) return;
+    setText('hostLive', labelStatus[s.live] || s.live || '-');
+    setText('hostLiveNote', s.theme ? 'Tema ' + s.theme : '');
+    if (typeof s.viewers === 'number') setText('hostViewers', String(s.viewers));
+  }
+
+  function addFeed(text) {
+    var list = document.getElementById('hostFeed');
+    if (!list) return;
+    var row = document.createElement('div');
+    row.className = 'list-item';
+    var span = document.createElement('span');
+    span.textContent = text;
+    row.append(span);
+    list.prepend(row);
+    while (list.childElementCount > 8) list.lastElementChild.remove();
+    var empty = document.getElementById('hostFeedEmpty');
+    if (empty) empty.hidden = true;
+  }
+
+  fetch(withToken('/api/health')).then(function (r) { return r.json(); }).then(renderState).catch(function () {
+    setText('hostLiveNote', 'Server tidak menjawab.');
+  });
+
+  var proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  var ws;
+  try {
+    ws = new WebSocket(proto + '//' + location.host + '/ws?' + (token() ? 'token=' + encodeURIComponent(token()) + '&' : '') + 'role=control');
+    ws.onmessage = function (e) {
+      var msg;
+      try { msg = JSON.parse(e.data); } catch (err) { return; }
+      if (msg.type === 'state') renderState(msg.state);
+      if (msg.type === 'event' && msg.ev) {
+        var ev = msg.ev;
+        var who = ev.user && ev.user.name ? ev.user.name : 'Penonton';
+        if (ev.kind === 'chat') addFeed(who + ': ' + (ev.text || ''));
+        else if (ev.kind === 'gift') addFeed(who + ' mengirim ' + ((ev.gift && ev.gift.name) || 'gift'));
+        else if (ev.kind === 'like') addFeed(who + ' mengirim like');
+      }
+    };
+  } catch (err) {}
+})();
+</script>
+</body>
+</html>

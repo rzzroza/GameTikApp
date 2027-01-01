@@ -19,8 +19,8 @@ Open Stream: an autopilot TikTok LIVE app with two ready-made games. A Node serv
 | `themes/template/`, `themes/template-3d/` | Blank 2D / 3D templates to copy for a new theme (`"template": true`, hidden from the Game page) |
 | `themes/bites/` | Tema Live2D dua host (Arian dan Lucian): overlay 1080x1920, model moc3, AI host |
 | `themes/template/`, `themes/template-3d/` | Kerangka kosong 2D dan 3D untuk tema baru |
-| `mobile/` | Capacitor 8 Android/iOS app shell: embedded Node server (`mobile/runtime/index.cjs`, generated `mobile/www/nodejs`), local launcher screen, Android native bridge `LiveApp`, foreground service |
-| `.github/workflows/` | `ci.yml` (tests) and `mobile.yml` (test, per-ABI Android APK release, unsigned iOS IPA) |
+| `mobile/` | Capacitor Android app shell: embedded Node server (`mobile/runtime/index.cjs`, generated `mobile/www/nodejs`), local launcher screen, Android native bridge `LiveApp`, foreground service |
+| `.github/workflows/` | `ci.yml` (tests, including browser tests) and `mobile.yml` (test, per-ABI Android APK release) |
 | `tools/` | `make-audio.mjs` (procedural SFX/music, needs ffmpeg), `write-app-config.mjs` (`APP_SERVER_URL`), `prepare-mobile-node.mjs` (embedded Node server), asset processing |
 | `mobile/runtime/` | Entry point of the embedded Node server (`index.cjs`) copied to `mobile/www/nodejs` at build time |
 | `test/` | `node --test` |
@@ -35,12 +35,12 @@ pnpm preview          # local autopilot without connecting to TikTok (temp data 
 pnpm test             # core, game, server, PWA, mobile tests
 pnpm mobile:config    # write mobile/www/config.js from APP_SERVER_URL
 pnpm mobile:prepare   # stage embedded Node server into mobile/www/nodejs
-pnpm mobile:sync      # write config + stage Node server + cap sync (Android/iOS)
+pnpm mobile:sync      # write config + stage Node server + cap sync (Android)
 pnpm assets:cut <sheet.png> <out.png> --auto --scale 0.7 --preview <check.png>
 pnpm assets:alpha <in.jpg> <out.png> --max 1024
 ```
 
-`assets:*` need [uv](https://docs.astral.sh/uv/) (fetches pillow, numpy). Build APK/IPA in GitHub Actions, not on an unstable phone.
+`assets:*` need [uv](https://docs.astral.sh/uv/) (fetches pillow, numpy). Build the APK in GitHub Actions, not on an unstable phone.
 
 ## Making a theme
 
@@ -64,7 +64,7 @@ When the user wants to go live or set up streaming, **ask before giving steps**:
 2. What the account allows: can it already use LIVE Studio, or does it have a stream key? If Studio says no access, they must sort that out on TikTok first.
 3. Live data: the Live page connects directly (username, then **Sambung**); TikFinity and demo providers remain only in server config for older setups.
 
-Then walk them through only that route (README has the OBS/LIVE Studio and phone-only steps). `run.bat` must run for the whole live on desktop; the Android/iOS app runs its own embedded Node server. See README for the mobile app.
+Then walk them through only that route (README has the OBS/LIVE Studio and phone-only steps). `run.bat` must run for the whole live on desktop; the Android app runs its own embedded Node server. See README for the mobile app.
 
 ## Rules
 
@@ -75,7 +75,7 @@ Then walk them through only that route (README has the OBS/LIVE Studio and phone
 - **The page can reload at any time**: state worth keeping comes from the server (`Live.on('state')`), not only page variables.
 - **Voice and UI are Indonesian only** (`id-ID` voices in the game themes, Indonesian UI text). No emoji, no em dash, no Vietnamese text in the games. The generic kit templates default to `id-ID` voices.
 - **Don't commit** `data/` (live sessions, edited rules, voice cache, local settings), `assets/raw/`, keys or tokens (`signApiKey`, `controlToken`, `KIT_CONTROL_TOKEN`), `mobile/www/nodejs`, or `.codegraph/`. Release signing comes from GitHub Secrets; never commit release keystores.
-- **Mobile app**: Android/iOS run the embedded Node server (`@capawesome/capacitor-nodejs`) from `mobile/www/nodejs`, staged by `tools/prepare-mobile-node.mjs` (gitignored). The external server mode (VPS/LAN/Termux) remains available from the launcher, which tries the local server first and falls back to a saved server. Update buttons/server switch must not appear on the overlay. GitHub Actions is the build path. `src/server.js` exports `ready` and `src/core/tts.js` lazily imports `node:child_process` for the mobile runtime. Android uses `OpenStreamService` foreground service and Back handling via `window.openStreamBack`; keep the package `com.rzzroza.openstream` and app name Open Stream.
+- **Mobile app**: Android runs the embedded Node server (`@capawesome/capacitor-nodejs`) from `mobile/www/nodejs`, staged by `tools/prepare-mobile-node.mjs` (gitignored). The external server mode (VPS/LAN/Termux) remains available from the launcher, which tries the local server first and falls back to a saved server. Update buttons/server switch must not appear on the overlay. GitHub Actions is the build path. `src/server.js` exports `ready` and `src/core/tts.js` lazily imports `node:child_process` for the mobile runtime. Android uses `OpenStreamService` foreground service and Back handling via `window.openStreamBack`; keep the package `com.rzzroza.openstream` and app name Open Stream.
 - **Remote control**: LAN listener is off by default (`allowLan: false`, random persistent token). Remote hosts (LAN, tunnel, external server) require the control token and cannot change server, tunnel, token, or port settings. Local tokenless access is kept for tests and desktop compatibility. Tunnel is localtunnel, started and stopped manually. Never expose the token to remote `/api/remote`.
 - **BITES hosts**: two Live2D hosts take turns answering. They need WebGL, and `unsafe-eval` must stay allowed in CSP (PixiJS compiles shaders with `new Function()`). Keep host voice silent during warm-up until a live connection, a viewer event, or a host command.
 - **Overlay limits**: keep canvas text >= 20px, `?safe`, hidden-tab pause, and the 2.6e6 DPR cap.

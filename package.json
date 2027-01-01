@@ -1,7 +1,7 @@
 {
   "name": "openstream",
   "version": "2.0.0",
-  "description": "Open Stream: autopilot live TikTok dengan game otomatis, overlay 1080 x 1920, panel host, kontrol jarak jauh, PWA, serta aplikasi Android dan iOS.",
+  "description": "Open Stream: autopilot live TikTok dengan game otomatis, overlay 1080 x 1920, panel host, kontrol jarak jauh, PWA, serta aplikasi Android.",
   "type": "module",
   "private": true,
   "repository": {
@@ -20,8 +20,7 @@
     "overlay",
     "threejs",
     "capacitor",
-    "android",
-    "ios"
+    "android"
   ],
   "scripts": {
     "start": "node src/server.js",
@@ -51,13 +50,14 @@
     "@capacitor/android": "9.2.1",
     "@capacitor/cli": "9.2.1",
     "@capacitor/core": "9.2.1",
-    "@capacitor/ios": "9.2.1",
-    "@capawesome/capacitor-nodejs": "0.4.0"
+    "@capawesome/capacitor-nodejs": "0.4.0",
+    "playwright": "1.66.1"
   },
   "license": "MIT",
   "pnpm": {
     "overrides": {
-      "axios": "1.23.0"
+      "axios": "1.23.0",
+      "tar": "^8.2.3"
     },
     "packageExtensions": {
       "@capacitor/cli@9": {

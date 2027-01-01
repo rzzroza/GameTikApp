@@ -19,11 +19,5 @@
       "nodeDir": "nodejs",
       "startMode": "manual"
     }
-  },
-  "ios": {
-    "path": "mobile/ios",
-    "contentInset": "never",
-    "limitsNavigationsToAppBoundDomains": false,
-    "backgroundColor": "#0F0F10"
   }
 }

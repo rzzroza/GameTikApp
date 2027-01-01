@@ -31,7 +31,7 @@ pnpm test      # seluruh tes
 pnpm dev       # server dengan watch mode
 ```
 
-Prasyarat: Node.js 20 atau lebih baru, dan pnpm atau npm. Build native butuh JDK 21 dan Android SDK untuk Android, atau macOS dengan Xcode untuk iOS. Utilitas aset butuh `uv` dan ffmpeg.
+Prasyarat: Node.js 20 atau lebih baru, dan pnpm atau npm. Build native butuh JDK 21 dan Android SDK. Utilitas aset butuh `uv` dan ffmpeg.
 
 ## Halaman
 
@@ -66,7 +66,7 @@ Server Node (src/server.js)
         |
         +--> halaman aplikasi (/home, /panel, /live, /settings, dan lainnya)
         +--> /overlay (tema aktif, 1080 x 1920)
-        +--> aplikasi Android/iOS (WebView ke server tertanam)
+        +--> aplikasi Android (WebView ke server tertanam)
 ```
 
 Server adalah satu-satunya sumber state. Overlay bisa dimuat ulang kapan saja tanpa kehilangan skor, antrean, atau sesi.
@@ -84,10 +84,10 @@ Folder utama dan isinya:
 | `public/app.html`, `public/pwa/` | Shell aplikasi, CSS, manifest, service worker, pembaruan APK |
 | `public/sdk/` | SDK overlay: `kit.js`, `live-sdk.js`, `scene.js`, `scene3d.js`, `stage3d.js`, `live2d.js`, `fx.js`, `audio.js`, `hud.js`, `assets.js`, `geometry.js` |
 | `themes/bites/` | Tema Live2D dua host: `theme.json`, `theme.js`, `overlay.css`, model Cubism |
-| `mobile/` | Proyek Capacitor Android dan iOS, server Node tertanam |
+| `mobile/` | Proyek Capacitor Android, server Node tertanam |
 | `tools/` | `preview.mjs`, `make-audio.mjs`, `write-app-config.mjs`, `prepare-mobile-node.mjs`, utilitas aset |
 | `test/` | Tes `node --test` |
-| `.github/workflows/` | `ci.yml` (tes) dan `mobile.yml` (APK per ABI, Release, IPA unsigned) |
+| `.github/workflows/` | `ci.yml` (tes, termasuk uji browser) dan `mobile.yml` (APK per ABI, Release) |
 
 ## Konfigurasi
 
@@ -212,7 +212,6 @@ Overlay adalah halaman yang ditangkap OBS atau LIVE Studio. Isinya 1080 x 1920, 
 
 - **Android**: unduh APK dari [Releases](https://github.com/rzzroza/OpenStream/releases/latest). Pilih `arm64-v8a` untuk HP 64-bit atau `armeabi-v7a` untuk 32-bit. APK tanpa akhiran ABI adalah build universal. Aplikasi memeriksa pembaruan di Beranda dan Setelan.
 - **Layanan latar depan**: notifikasi rendah menjaga server tetap hidup. Tombol **Izin baterai** di Setelan membuka pengaturan optimasi baterai.
-- **iOS**: IPA unsigned tersedia sebagai artifact workflow Mobile app, bisa dipasang lewat AltStore atau Sideloadly.
 - **Server lain**: pilih **Gunakan server lain** di layar pembuka untuk memakai server VPS atau LAN. Token disimpan terpisah per server.
 
 ### Build dan rilis
@@ -222,7 +221,6 @@ Workflow `.github/workflows/mobile.yml` berjalan saat push ke `main` yang menyen
 1. Menjalankan seluruh tes.
 2. Membangun APK release, dipecah per ABI plus universal, dengan `versionName` `2.0.0-build.N`.
 3. Menerbitkan GitHub Release `v2.0.0-build.N` berisi ketiga APK.
-4. Membangun IPA unsigned di job macOS sebagai artifact.
 
 APK ditandatangani dengan keystore dari GitHub Secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Keempatnya wajib. Kalau salah satu kosong, workflow berhenti dengan pesan jelas, karena APK tanpa tanda tangan tidak bisa dipasang di HP dan pesan dari Android tidak menjelaskan sebabnya. Keystore tidak pernah di-commit.
 

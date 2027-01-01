@@ -29,6 +29,11 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Pasang Chromium untuk tes browser
+        # Uji browser mengukur hal yang tidak terlihat dari membaca kode: target sentuh,
+        # scroll horizontal, kontras, reduced-motion, dan grup setelan yang menutup sendiri.
+        # Headless shell ikut diunduh: tanpa itu launch() gagal di runner CI.
+        run: pnpm exec playwright install --with-deps chromium chromium-headless-shell
       - name: Periksa sintaks
         run: |
           set -e

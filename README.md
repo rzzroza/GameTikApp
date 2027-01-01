@@ -219,8 +219,8 @@ Overlay adalah halaman yang ditangkap OBS atau LIVE Studio. Isinya 1080 x 1920, 
 Workflow `.github/workflows/mobile.yml` berjalan saat push ke `main` yang menyentuh berkas mobile, atau lewat `workflow_dispatch`:
 
 1. Menjalankan seluruh tes.
-2. Membangun APK release, dipecah per ABI plus universal, dengan `versionName` `2.0.0-build.N`.
-3. Menerbitkan GitHub Release `v2.0.0-build.N` berisi ketiga APK.
+2. Membangun APK release, dipecah per ABI plus universal, dengan `versionName` `0.8.4-build.N`.
+3. Menerbitkan GitHub Release `v0.8.4-build.N` berisi ketiga APK.
 
 APK ditandatangani dengan keystore dari GitHub Secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Keempatnya wajib. Kalau salah satu kosong, workflow berhenti dengan pesan jelas, karena APK tanpa tanda tangan tidak bisa dipasang di HP dan pesan dari Android tidak menjelaskan sebabnya. Keystore tidak pernah di-commit.
 

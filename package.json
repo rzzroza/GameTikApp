@@ -1,6 +1,6 @@
 {
   "name": "openstream",
-  "version": "2.0.0",
+  "version": "0.8.4",
   "description": "Open Stream: autopilot live TikTok dengan game otomatis, overlay 1080 x 1920, panel host, kontrol jarak jauh, PWA, serta aplikasi Android.",
   "type": "module",
   "private": true,

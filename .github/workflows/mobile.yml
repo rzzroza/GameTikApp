@@ -44,6 +44,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Pasang Chromium untuk tes browser
+        run: pnpm exec playwright install --with-deps chromium chromium-headless-shell
       - run: pnpm test
 
   android:

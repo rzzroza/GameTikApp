@@ -32,7 +32,8 @@ jobs:
       - name: Pasang Chromium untuk tes browser
         # Uji browser mengukur hal yang tidak terlihat dari membaca kode: target sentuh,
         # scroll horizontal, kontras, reduced-motion, dan grup setelan yang menutup sendiri.
-        run: pnpm exec playwright install --with-deps chromium
+        # Headless shell ikut diunduh: tanpa itu launch() gagal di runner CI.
+        run: pnpm exec playwright install --with-deps chromium chromium-headless-shell
       - name: Periksa sintaks
         run: |
           set -e

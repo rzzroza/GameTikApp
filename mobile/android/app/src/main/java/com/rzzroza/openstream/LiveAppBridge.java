@@ -28,11 +28,18 @@ import java.io.InputStream;
 import java.io.RandomAccessFile;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLConnection;
+
+import org.json.JSONException;
 
 public class LiveAppBridge {
     private static final String PREFS = "open_stream";
     private static final String KEY_URL = "server_url";
     private static final String KEY_TOKEN = "host_token";
+    private static final String KEY_UPDATE = "update_state";
+    // Kemajuan dikirim tiap 512 KB, bukan tiap byte: evaluateJavascript lintas jembatan
+    // jauh lebih mahal daripada akumulasi byte-nya sendiri.
+    private static final long PROGRESS_STEP = 512 * 1024;
 
     private final Context context;
     private final Bridge bridge;
@@ -167,8 +174,30 @@ public class LiveAppBridge {
             } catch (Exception ignored) {}
             return "izin";
         }
+        saveUpdateState("downloading", 0, 0, System.currentTimeMillis());
         new Thread(() -> downloadAndInstall(url, fileName)).start();
         return "mulai";
+    }
+
+    /**
+     * Status unduhan terakhir, dalam JSON. Halaman memakainya untuk tahu bahwa unduhan
+     * 133 MB masih berjalan setelah WebView dimuat ulang, bukan menampilkan tombol
+     * seolah tidak terjadi apa-apa.
+     */
+    @JavascriptInterface
+    public String getUpdateState() {
+        return prefs().getString(KEY_UPDATE, "{}");
+    }
+
+    private void saveUpdateState(String state, long done, long total, long startedAt) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("state", state);
+            o.put("done", done);
+            o.put("total", total);
+            o.put("startedAt", startedAt);
+            prefs().edit().putString(KEY_UPDATE, o.toString()).apply();
+        } catch (JSONException ignored) {}
     }
 
     private boolean isHttpUrl(String raw) {
@@ -287,14 +316,17 @@ public class LiveAppBridge {
     private void downloadAndInstall(String rawUrl, String fileName) {
         File dir = new File(context.getCacheDir(), "updates");
         if (!dir.exists() && !dir.mkdirs()) {
-            toast("Gagal menyiapkan folder unduhan.");
+            failDownload("storageFailed");
+            toast("Gagal menyiapkan folder unduhan. Penyimpanan perangkat penuh?");
             return;
         }
         File target = new File(dir, fileName);
         File tmp = new File(dir, fileName + ".part");
         HttpURLConnection conn = null;
         String current = rawUrl;
+        long startedAt = System.currentTimeMillis();
         try {
+            long total = 0;
             for (int hop = 0; ; hop++) {
                 if (!isAllowedDownloadUrl(current)) throw new IllegalStateException("URL tidak diizinkan");
                 conn = (HttpURLConnection) new URL(current).openConnection();
@@ -312,29 +344,63 @@ public class LiveAppBridge {
                     current = new URL(new URL(current), location).toString();
                     continue;
                 }
-                if (code != HttpURLConnection.HTTP_OK) throw new IllegalStateException("HTTP " + code);
+                if (code != HttpURLConnection.HTTP_OK) {
+                    // 404 beda artinya dengan koneksi putus: menyuruh "periksa koneksi"
+                    // untuk rilis yang sudah tidak ada membuat pengguna mencoba selamanya.
+                    failDownload("httpFailed:" + code);
+                    toast("Rilis pembaruan tidak bisa diunduh (HTTP " + code + "). Coba lagi nanti.");
+                    return;
+                }
+                total = contentLength(conn);
                 break;
             }
+            long done = 0;
+            long lastReport = 0;
             try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(tmp)) {
                 byte[] buf = new byte[16384];
                 int n;
-                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                    done += n;
+                    if (done - lastReport >= PROGRESS_STEP) {
+                        lastReport = done;
+                        saveUpdateState("downloading", done, total, startedAt);
+                        postProgress(done, total, startedAt);
+                    }
+                }
             }
-            if (tmp.length() < 1024) throw new IllegalStateException("Berkas terlalu kecil");
+            if (tmp.length() < 1024) {
+                failDownload("downloadFailed");
+                toast("Berkas unduhan terlalu kecil. Coba lagi.");
+                return;
+            }
             if (!looksLikeApk(tmp)) {
                 try { tmp.delete(); } catch (Exception ignored) {}
+                failDownload("downloadFailed");
                 toast("Unduhan tidak utuh. Coba Perbarui sekali lagi lewat Wi-Fi.");
-                postUpdateState("downloadFailed");
                 return;
             }
             if (!signatureMatches(tmp)) {
                 try { tmp.delete(); } catch (Exception ignored) {}
+                failDownload("signatureMismatch");
                 toast("Pembaruan ini ditandatangani kunci berbeda, jadi tidak bisa dipasang di atas aplikasi yang ada. Unduh APK dari halaman rilis lalu pasang setelah menghapus aplikasi ini.");
-                postUpdateState("signatureMismatch");
                 return;
             }
-            if (target.exists() && !target.delete()) throw new IllegalStateException("Gagal mengganti berkas");
-            if (!tmp.renameTo(target)) throw new IllegalStateException("Gagal menyimpan berkas");
+            // Ruang penyimpanan penuh muncul di sini, bukan saat unduhan: berkas .part
+            // sudah ditulis tapi berkas akhir tidak bisa dibuat.
+            if (target.exists() && !target.delete()) {
+                failDownload("storageFailed");
+                toast("Gagal mengganti berkas pembaruan. Penyimpanan perangkat penuh?");
+                return;
+            }
+            if (!tmp.renameTo(target)) {
+                failDownload("storageFailed");
+                toast("Gagal menyimpan berkas pembaruan. Penyimpanan perangkat penuh?");
+                return;
+            }
+            saveUpdateState("ready", tmp.length(), total, startedAt);
+            final long finalDone = tmp.length();
+            final long finalTotal = total;
             Uri uri = FileProvider.getUriForFile(context, context.getPackageName() + ".fileprovider", target);
             main.post(() -> {
                 Intent intent = new Intent(Intent.ACTION_VIEW);
@@ -345,23 +411,49 @@ public class LiveAppBridge {
                     toast("Pembaruan siap dipasang.");
                     postUpdateState("ready");
                 } catch (Exception e) {
+                    saveUpdateState("installFailed", finalDone, finalTotal, startedAt);
                     toast("Gagal membuka pemasang aplikasi.");
                     postUpdateState("installFailed");
                 }
             });
         } catch (Exception e) {
             try { if (tmp.exists()) tmp.delete(); } catch (Exception ignored) {}
+            failDownload("downloadFailed");
             toast("Gagal mengunduh pembaruan.");
-            postUpdateState("downloadFailed");
         } finally {
             if (conn != null) conn.disconnect();
         }
     }
 
+    private static long contentLength(URLConnection conn) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            long n = conn.getContentLengthLong();
+            return n > 0 ? n : 0;
+        }
+        int n = conn.getContentLength();
+        return n > 0 ? n : 0;
+    }
+
+    private void failDownload(String state) {
+        saveUpdateState(state, 0, 0, System.currentTimeMillis());
+        // Status diteruskan apa adanya: 404 dan penyimpanan penuh bukan masalah koneksi,
+        // dan menyuruh pengguna "periksa koneksi" untuk keduanya membuat mereka mencoba selamanya.
+        postUpdateState(state);
+    }
+
     // Beri tahu halaman supaya tombol "Perbarui" tidak terus terlihat setelah unduhan selesai.
     private void postUpdateState(String state) {
+        evaluate("(function(){try{window.OpenStreamUpdate&&window.OpenStreamUpdate.onNative&&window.OpenStreamUpdate.onNative('" + state + "');}catch(e){}})()");
+    }
+
+    // Kemajuan unduhan. Tanpa ini satu-satunya tanda hidup hanyalah kata "Mengunduh"
+    // yang tidak pernah berubah selama unduhan 133 MB berjalan.
+    private void postProgress(long done, long total, long startedAt) {
+        evaluate("(function(){try{window.OpenStreamUpdate&&window.OpenStreamUpdate.onProgress&&window.OpenStreamUpdate.onProgress({done:" + done + ",total:" + total + ",startedAt:" + startedAt + "});}catch(e){}})()");
+    }
+
+    private void evaluate(String js) {
         if (bridge == null || bridge.getWebView() == null) return;
-        String js = "(function(){try{window.OpenStreamUpdate&&window.OpenStreamUpdate.onNative&&window.OpenStreamUpdate.onNative('" + state + "');}catch(e){}})()";
         main.post(() -> {
             try { bridge.getWebView().evaluateJavascript(js, null); } catch (Exception ignored) {}
         });

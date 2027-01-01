@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildNumberFromTag, pickApkAsset, checkUpdate, isAllowedApkUrl } from '../public/pwa/app-update.js';
+import { buildNumberFromTag, pickApkAsset, checkUpdate, isAllowedApkUrl, formatBytes, progressLine } from '../public/pwa/app-update.js';
 
 const ROOT = path.join(import.meta.dirname, '..');
 
@@ -100,7 +100,7 @@ test('app-update: pembaruan dengan kunci tanda tangan berbeda dijelaskan, bukan 
   assert.match(java, /signatureMatches\s*\(/, 'ada pemeriksaan kecocokan sertifikat');
   assert.match(java, /getPackageArchiveInfo/, 'sertifikat APK unduhan dibaca');
   assert.match(java, /GET_SIGNING_CERTIFICATES/, 'sertifikat aplikasi terpasang dibaca');
-  assert.match(java, /postUpdateState\("signatureMismatch"\)/, 'status khusus dikirim ke halaman');
+  assert.match(java, /signatureMismatch/, 'status khusus dikirim ke halaman');
   const urut = java.indexOf('looksLikeApk(tmp)') < java.indexOf('signatureMatches(tmp)');
   assert.ok(urut, 'pemeriksaan utuh ZIP sebelum pemeriksaan sertifikat');
 
@@ -120,4 +120,100 @@ test('app-update: tombol tidak tertinggal nonaktif setelah dialog pemasangan dib
   assert.match(cabang, /setTimeout/, 'ada batas waktu untuk mengaktifkan tombol kembali');
   assert.match(cabang, /installBtn\.disabled = false/, 'tombol bisa dicoba lagi');
   assert.match(js, /clearTimeout\(readyTimer\)/, 'timer lama dibersihkan agar tidak menimpa status baru');
+});
+
+// ---------- Kemajuan unduhan ----------
+// Keluhan nyata: APK 133 MB diunduh tanpa satu pun angka. Tombol berubah jadi
+// "Mengunduh…" lalu diam sampai 30 menit, dan tidak ada cara membedakan
+// "masih jalan" dari "sudah mati". Ini yang harus dijawab.
+
+test('app-update: ukuran berkas dibaca dalam satuan yang bisa dibaca manusia', () => {
+  assert.equal(formatBytes(0), '0 B');
+  assert.equal(formatBytes(999), '999 B');
+  assert.equal(formatBytes(1024), '1,0 KB');
+  assert.equal(formatBytes(133 * 1024 * 1024), '133,0 MB');
+  assert.equal(formatBytes(null), '');
+  assert.equal(formatBytes(-5), '');
+  assert.equal(formatBytes(Number.NaN), '');
+});
+
+test('app-update: baris kemajuan menyebut jumlah terunduh, total, kecepatan, dan sisa waktu', () => {
+  const done = 42 * 1024 * 1024;
+  const total = 133 * 1024 * 1024;
+  const line = progressLine({ done, total, startedAt: 0, now: 30_000 });
+
+  assert.match(line, /42,0 MB/, 'jumlah yang sudah terunduh');
+  assert.match(line, /133,0 MB/, 'total yang harus diunduh');
+  assert.match(line, /31%/, 'persentase');
+  assert.match(line, /MB\/s/, 'kecepatan');
+  assert.match(line, /sisa/, 'perkiraan sisa waktu');
+});
+
+test('app-update: kemajuan tanpa total tetap berguna, tidak menampilkan NaN', () => {
+  // Sebagian server tidak mengirim Content-Length. Persentase tidak mungkin,
+  // tapi jumlah terunduh dan kecepatan tetap harus tampil.
+  const line = progressLine({ done: 8 * 1024 * 1024, total: 0, startedAt: 0, now: 8000 });
+  assert.doesNotMatch(line, /NaN|undefined|Infinity/);
+  assert.match(line, /8,0 MB/);
+  assert.match(line, /MB\/s/);
+});
+
+test('app-update: unduhan yang berhenti diam dikatakan berhenti, bukan dibiarkan menggantung', () => {
+  // Tanpa ini, layar tetap menampilkan "Mengunduh…" selamanya walau koneksi mati.
+  const js = fs.readFileSync(path.join(ROOT, 'public/pwa/app-update.js'), 'utf8');
+  assert.match(js, /STALL_MS/, 'ada batas diam');
+  assert.match(js, /onProgress/, 'halaman menerima kemajuan dari sisi Android');
+  // Setiap kemajuan harus menunda peringatan diam, bukan membiarkan timer lama jalan.
+  const cabang = js.slice(js.indexOf('onProgress('), js.indexOf('onNative('));
+  assert.match(cabang, /armStall\(\)/, 'timer diam direset tiap kemajuan masuk');
+  assert.match(js, /Unduhan berhenti|berhenti menerima data/i, 'ada kalimat yang menyatakan unduhan berhenti');
+});
+
+test('app-update: sisi Android melaporkan kemajuan, bukan hanya mulai dan selesai', () => {
+  const java = fs.readFileSync(path.join(ROOT, 'mobile/android/app/src/main/java/com/rzzroza/openstream/LiveAppBridge.java'), 'utf8');
+  assert.match(java, /onProgress/, 'mengirim kemajuan ke halaman');
+  assert.match(java, /getContentLengthLong|getContentLength/, 'membaca total dari header');
+  // Kemajuan tidak boleh dikirim tiap byte: itu membanjiri WebView.
+  assert.match(java, /PROGRESS_STEP|progressStep|% 1024|1_000_000/, 'dibatasi agar tidak tiap byte');
+});
+
+test('app-update: halaman tahu unduhan masih berjalan setelah halaman dimuat ulang', () => {
+  // Android bisa membuang WebView saat unduhan 133 MB berjalan. Tanpa ini,
+  // halaman baru menampilkan tombol "Perbarui" seolah tidak terjadi apa-apa.
+  const java = fs.readFileSync(path.join(ROOT, 'mobile/android/app/src/main/java/com/rzzroza/openstream/LiveAppBridge.java'), 'utf8');
+  const js = fs.readFileSync(path.join(ROOT, 'public/pwa/app-update.js'), 'utf8');
+  assert.match(java, /getUpdateState/, 'sisi Android menyimpan status unduhan');
+  assert.match(js, /getUpdateState/, 'halaman menanyakannya saat mulai');
+});
+
+test('app-update: kegagalan unduhan dibedakan, tidak semua disebut "periksa koneksi"', () => {
+  const java = fs.readFileSync(path.join(ROOT, 'mobile/android/app/src/main/java/com/rzzroza/openstream/LiveAppBridge.java'), 'utf8');
+  // HTTP 404 dan ruang penyimpanan penuh bukan masalah koneksi. Menyuruh
+  // pengguna "periksa koneksi" untuk keduanya membuat mereka mencoba selamanya.
+  assert.match(java, /httpFailed|HTTP /, 'kegagalan HTTP dilaporkan terpisah');
+  assert.match(java, /storageFailed|ruang|penyimpanan/i, 'kegagalan penyimpanan dilaporkan terpisah');
+});
+
+test('app-update: sisi Android lolos pemeriksaan tipe dasar yang tidak tertangkap tes teks', () => {
+  // Dua kesalahan nyata di sesi ini, keduanya lolos dari tes teks dan hanya
+  // tertangkap saat berkas ini benar-benar dikompilasi.
+  const java = fs.readFileSync(path.join(ROOT, 'mobile/android/app/src/main/java/com/rzzroza/openstream/LiveAppBridge.java'), 'utf8');
+  assert.doesNotMatch(java, /new byte\s*\(/, 'array Java memakai [], bukan ()');
+  // Variabel yang diubah di dalam loop tidak boleh dipakai di lambda.
+  const lambda = java.slice(java.indexOf('FileProvider.getUriForFile'), java.indexOf('private static long contentLength'));
+  assert.doesNotMatch(lambda, /saveUpdateState\([^)]*\bdone\b/, 'variabel loop tidak dipakai di dalam lambda');
+});
+
+test('app-update: setiap status kegagalan dari Android punya kalimat sendiri di halaman', () => {
+  const java = fs.readFileSync(path.join(ROOT, 'mobile/android/app/src/main/java/com/rzzroza/openstream/LiveAppBridge.java'), 'utf8');
+  const js = fs.readFileSync(path.join(ROOT, 'public/pwa/app-update.js'), 'utf8');
+  // Setiap status yang mungkin dikirim harus punya cabang di halaman, kalau tidak
+  // tombol berhenti di "Mengunduh…" tanpa penjelasan apa pun.
+  for (const state of ['downloadFailed', 'storageFailed', 'signatureMismatch', 'installFailed', 'ready']) {
+    assert.match(js, new RegExp(`state === '${state}'`), `halaman menangani ${state}`);
+  }
+  assert.match(js, /httpFailed/, 'kegagalan HTTP punya cabang sendiri');
+  // Status harus diteruskan apa adanya, bukan disamarkan jadi "gagal unduh".
+  const fail = java.slice(java.indexOf('private void failDownload'), java.indexOf('private void downloadAndInstall'));
+  assert.doesNotMatch(fail, /startsWith\("httpFailed"\)\s*\?/, 'status HTTP tidak dipetakan jadi downloadFailed');
 });

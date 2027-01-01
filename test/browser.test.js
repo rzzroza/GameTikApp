@@ -243,3 +243,117 @@ test('browser: panel host tema template ter-render tanpa error', async () => {
   assert.equal(info.scrollX, false, 'panel host tidak melebar');
   assert.deepEqual(errs, [], `error di panel host: ${errs.join(', ')}`);
 });
+
+// Alur pembaruan aplikasi. Dilaporkan pengguna: tombol berubah jadi "Mengunduh…" lalu
+// diam tanpa satu pun angka, dan tidak ada cara membedakan "masih jalan" dari "sudah mati".
+// APK rilis 133 MB, jadi diam itu berlangsung menit, bukan detik.
+test('browser: unduhan pembaruan menampilkan kemajuan, bukan kata "Mengunduh" saja', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errs = [];
+  page.on('pageerror', (e) => errs.push(String(e)));
+  await page.addInitScript(() => {
+    const size = 133 * 1024 * 1024;
+    window.LiveApp = {
+      getInfo: () => JSON.stringify({ versionCode: 58, versionName: '0.8.4-build.58', repo: 'rzzroza/OpenStream', abi: 'arm64-v8a' }),
+      installUpdate: () => 'mulai',
+      getUpdateState: () => '{}',
+      getServerUrl: () => '', getServerToken: () => '',
+      saveServer: () => true, clearServer: () => true,
+      bindBack: () => {}, startServerService: () => {}, stopServerService: () => {},
+      isBatteryOptimized: () => false, openBatterySettings: () => {}, openServerSetup: () => {},
+    };
+    window.fetch = async () => ({
+      ok: true,
+      json: async () => ({
+        tag_name: 'v0.8.4-build.66',
+        assets: [{ name: 'openstream-0.8.4-build.66-arm64-v8a.apk', size, browser_download_url: 'https://github.com/rzzroza/OpenStream/releases/download/v0.8.4-build.66/openstream-0.8.4-build.66-arm64-v8a.apk' }],
+      }),
+    });
+  });
+  await page.goto(`http://127.0.0.1:${port}/settings?token=ua`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(900);
+
+  const versi = await page.locator('#updateText').innerText();
+  assert.match(versi, /133,0 MB/, 'ukuran unduhan terlihat sebelum menekan Perbarui');
+
+  await page.locator('#updateInstall').click();
+  await page.waitForTimeout(150);
+  await page.evaluate(() => {
+    window.OpenStreamUpdate.onProgress({ done: 42 * 1024 * 1024, total: 133 * 1024 * 1024, startedAt: Date.now() - 30000 });
+  });
+  await page.waitForTimeout(150);
+  const baris = await page.locator('#updateStatus').innerText();
+  assert.match(baris, /42,0 MB dari 133,0 MB/, 'jumlah terunduh dan total');
+  assert.match(baris, /\d+%/, 'persentase');
+  assert.match(baris, /MB\/s/, 'kecepatan');
+  assert.match(baris, /sisa/, 'perkiraan sisa waktu');
+
+  await page.close();
+  assert.deepEqual(errs, [], `error di halaman Setelan: ${errs.join(', ')}`);
+});
+
+test('browser: unduhan yang berhenti diam diumumkan dan tombol aktif lagi', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await page.addInitScript(() => {
+    window.LiveApp = {
+      getInfo: () => JSON.stringify({ versionCode: 58, repo: 'rzzroza/OpenStream', abi: 'arm64-v8a' }),
+      installUpdate: () => 'mulai',
+      getUpdateState: () => '{}',
+      getServerUrl: () => '', getServerToken: () => '',
+      saveServer: () => true, clearServer: () => true,
+      bindBack: () => {}, startServerService: () => {}, stopServerService: () => {},
+      isBatteryOptimized: () => false, openBatterySettings: () => {}, openServerSetup: () => {},
+    };
+    window.fetch = async () => ({
+      ok: true,
+      json: async () => ({
+        tag_name: 'v0.8.4-build.66',
+        assets: [{ name: 'openstream-0.8.4-build.66-arm64-v8a.apk', size: 133 * 1024 * 1024, browser_download_url: 'https://github.com/rzzroza/OpenStream/releases/download/v0.8.4-build.66/openstream-0.8.4-build.66-arm64-v8a.apk' }],
+      }),
+    });
+  });
+  await page.goto(`http://127.0.0.1:${port}/settings?token=ua`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(900);
+  await page.locator('#updateInstall').click();
+  await page.evaluate(() => {
+    window.OpenStreamUpdate.onProgress({ done: 10 * 1024 * 1024, total: 133 * 1024 * 1024, startedAt: Date.now() - 5000 });
+  });
+
+  // STALL_MS 45 detik; beri ruang supaya timer benar-benar berbunyi.
+  await page.waitForTimeout(47000);
+  const pesan = await page.locator('#updateStatus').innerText();
+  assert.match(pesan, /berhenti menerima data/i, 'keadaan diam diumumkan, bukan menggantung');
+  assert.equal(await page.locator('#updateInstall').isEnabled(), true, 'tombol bisa dicoba lagi');
+  await page.close();
+});
+
+test('browser: unduhan tetap terlihat berjalan setelah halaman dimuat ulang', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await page.addInitScript(() => {
+    window.LiveApp = {
+      getInfo: () => JSON.stringify({ versionCode: 58, repo: 'rzzroza/OpenStream', abi: 'arm64-v8a' }),
+      installUpdate: () => 'mulai',
+      // Android menyimpan status; WebView bisa dibuang saat unduhan 133 MB berjalan.
+      getUpdateState: () => JSON.stringify({ state: 'downloading', done: 60 * 1024 * 1024, total: 133 * 1024 * 1024, startedAt: Date.now() - 60000 }),
+      getServerUrl: () => '', getServerToken: () => '',
+      saveServer: () => true, clearServer: () => true,
+      bindBack: () => {}, startServerService: () => {}, stopServerService: () => {},
+      isBatteryOptimized: () => false, openBatterySettings: () => {}, openServerSetup: () => {},
+    };
+    window.fetch = async () => ({
+      ok: true,
+      json: async () => ({
+        tag_name: 'v0.8.4-build.66',
+        assets: [{ name: 'openstream-0.8.4-build.66-arm64-v8a.apk', size: 133 * 1024 * 1024, browser_download_url: 'https://github.com/rzzroza/OpenStream/releases/download/v0.8.4-build.66/openstream-0.8.4-build.66-arm64-v8a.apk' }],
+      }),
+    });
+  });
+  await page.goto(`http://127.0.0.1:${port}/settings?token=ua`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(1200);
+  const pesan = await page.locator('#updateStatus').innerText();
+  assert.match(pesan, /Mengunduh/, 'halaman tahu unduhan masih berjalan');
+  assert.match(pesan, /60,0 MB/, 'kemajuan terakhir ikut dipulihkan');
+  const label = await page.locator('#updateInstall').innerText();
+  assert.match(label, /Mengunduh/, 'tombol tidak menawarkan unduhan kedua');
+  await page.close();
+});

@@ -1,12 +1,12 @@
-// Draws for chat commands (fortune sticks, card pulls, divination...). Declared by the theme in theme.json:
+// Undian untuk perintah chat (batang ramalan, tarik kartu, ramalan...). Dideklarasikan tema di theme.json:
 //   "draws": { "undian": { "perDay": true, "items": [ { "title": "...", "text": "..." } ] } }
-// then point a chat command at it: "chatCommands": [{ "keywords": ["undian"], "action": "draw", "draw": "undian" }].
-// perDay (default): one fixed result per person per day; asking again returns the same one (with the again flag).
+// lalu arahkan satu perintah chat ke sana: "chatCommands": [{ "keywords": ["undian"], "action": "draw", "draw": "undian" }].
+// perDay (bawaan): satu hasil tetap per orang per hari; bertanya lagi mengembalikan hasil yang sama (dengan flag again).
 
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 
 export function createDraws() {
-  const given = new Map(); // person + day + draw set key → drawn item
+  const given = new Map(); // orang + hari + kunci set undian → item hasil undian
 
   function pick(draws, name, userId, now = new Date()) {
     const d = draws?.[name];

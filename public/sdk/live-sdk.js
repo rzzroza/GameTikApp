@@ -1,22 +1,22 @@
-// Live SDK for themes: connects to the core, reconnects automatically, scales the frame, emits events. A theme only needs Live.on(...).
+// Live SDK untuk tema: menyambung ke inti, menyambung ulang otomatis, menskalakan bingkai, memancarkan event. Tema hanya perlu Live.on(...).
 //
-//   Live.on('ready',    ({ theme, players, state }) => {})  // on connect (and reconnect): rebuild the existing crowd
+//   Live.on('ready',    ({ theme, players, state }) => {})  // saat tersambung (dan menyambung ulang): bangun ulang kerumunan yang ada
 //   Live.on('join',     (e) => {})   e.user = { id, name, avatar, title, coins, rank, isPlayer }
 //   Live.on('chat',     (e) => {})   e.text
 //   Live.on('like',     (e) => {})   e.count
 //   Live.on('gift',     (e) => {})   e.action, e.label, e.gift{name,image,coins}, e.count, e.total, e.big, e.combo
-//   Live.on('command',  (e) => {})   chat command that matched a rule: e.action
+//   Live.on('command',  (e) => {})   perintah chat yang cocok dengan sebuah aturan: e.action
 //   Live.on('follow' | 'share' | 'title' | 'goal' | 'streamEnd', (e) => {})
 //   Live.on('state',    (s) => {})   s.viewers, s.totals, s.top, s.goals
 //   Live.on('reset',    () => {})    tombol "Sesi baru" di panel host ditekan
-//   Live.on('settings', (v) => {})   the theme's own settings (declared under "settings" in theme.json) changed
-//   Live.on('*',        (e) => {})   every event
+//   Live.on('settings', (v) => {})   setelan milik tema (dideklarasikan di "settings" pada theme.json) berubah
+//   Live.on('*',        (e) => {})   semua event
 //
-//   Live.stage(el)      scale element el (native size per theme) to fit the window, keeping the aspect ratio
-//   Live.sound(url, vol) play a sound (caps the number of simultaneous sounds)
-//   Live.img(url)       cached image, sent without a referrer so TikTok images load
-//   Live.audio()        shared AudioContext (null when muted); Live.muted = true in the preview frame (?mute)
-//   Live.settings       the theme's current settings values
+//   Live.stage(el)      skalakan elemen el (ukuran asli menurut tema) agar pas di jendela, rasio aspek dipertahankan
+//   Live.sound(url, vol) memutar suara (membatasi jumlah suara yang berbunyi bersamaan)
+//   Live.img(url)       gambar ber-cache, dikirim tanpa referrer supaya gambar TikTok bisa dimuat
+//   Live.audio()        AudioContext bersama (null saat mute); Live.muted = true di bingkai pratinjau (?mute)
+//   Live.settings       nilai setelan tema yang berlaku saat ini
 
 (function () {
   const handlers = {};
@@ -85,7 +85,7 @@
     watchOrientation();
   };
 
-  // ---------- Connection ----------
+  // ---------- Koneksi ----------
   let retry = 500;
   function connect() {
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws${Live.orientQuery()}`);
@@ -122,7 +122,7 @@
     };
   }
 
-  // Connection-lost notice (hide with ?quiet)
+  // Pemberitahuan koneksi terputus (sembunyikan dengan ?quiet)
   let bannerEl = null;
   function banner(show) {
     if (new URLSearchParams(location.search).has('quiet')) return;
@@ -152,7 +152,7 @@
     return fit;
   };
 
-  // ---------- Images, sound ----------
+  // ---------- Gambar, suara ----------
   const imgs = new Map();
   Live.img = function (url) {
     if (!url) return null;
@@ -174,7 +174,7 @@
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       ctx = new AC();
-      // browsers usually block audio until a user interaction; OBS does not
+      // peramban biasanya memblokir audio sampai ada interaksi pengguna; OBS tidak
       const unlock = () => ctx.state === 'suspended' && ctx.resume();
       addEventListener('pointerdown', unlock);
       addEventListener('keydown', unlock);

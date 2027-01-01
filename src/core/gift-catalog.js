@@ -1,11 +1,11 @@
-// Remember gifts actually seen on live (ID, name, price, image) so the control panel can assign each one its own action.
+// Ingat gift yang benar-benar terlihat saat live (ID, nama, harga, gambar) supaya panel kontrol bisa memberi tiap gift aksinya sendiri.
 
 import fs from 'node:fs';
 import path from 'node:path';
 
 export function createGiftCatalog(file) {
   let gifts = {};
-  try { gifts = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none yet */ }
+  try { gifts = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* belum ada */ }
   let timer = null;
 
   function learn(gift) {

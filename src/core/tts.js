@@ -1,8 +1,8 @@
-// Indonesian text-to-speech (theme language: id-ID only) via Microsoft Edge's read-aloud service (msedge-tts, free, needs internet).
-// The service is unofficial and flaky: retry a few times; if the theme sets voice.fallback = "local", a hard failure
-// falls back to Windows' built-in Indonesian voice (robotic but works offline).
-// Bounded queue; important lines (priority) jump to the front, minor lines (low) are dropped when backed up.
-// Repeated lines (draw readings...) are cached in cacheDir: played instantly next time without waiting on the service. warm() pre-synthesizes in the background.
+// Teks ke suara bahasa Indonesia (bahasa tema: hanya id-ID) lewat layanan baca-keras Microsoft Edge (msedge-tts, gratis, butuh internet).
+// Layanan ini tidak resmi dan sering bermasalah: coba beberapa kali; kalau tema menyetel voice.fallback = "local", kegagalan total
+// jatuh ke suara bahasa Indonesia bawaan Windows (terdengar robot, tapi tetap jalan tanpa internet).
+// Antrean dibatasi; baris penting (priority) melompat ke depan, baris kecil (low) dibuang saat antrean menumpuk.
+// Baris berulang (bacaan undian...) di-cache di cacheDir: putaran berikutnya langsung diputar tanpa menunggu layanan. warm() menyintesis lebih awal di latar belakang.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -10,8 +10,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 
 export const VOICES = ['id-ID-GadisNeural', 'id-ID-ArdiNeural'];
-// 0.22s of silent MP3 (24 kHz mono) used as a natural pause between TTS phrases.
-// Generated once with ffmpeg; kept inline so playback needs no extra file or dependency.
+// MP3 senyap 0,22 detik (24 kHz mono) yang dipakai sebagai jeda alami antar frasa TTS.
+// Dibuat sekali dengan ffmpeg; disimpan inline supaya pemutaran tidak butuh berkas atau dependensi tambahan.
 const SILENCE = Buffer.from([
   '//OEwAAAAAAAAAAAAEluZm8AAAAPAAAADAAAB4AALCwsLCwsLCxAQEBAQEBAQFNTU1NTU1NTZmZmZmZmZmZmeXl5eXl5eXmMjIyMjIyMjKCgoKCgoKCgoLOzs7Ozs7OzxsbGxsbGxsbZ2dnZ2dnZ2dns7Ozs7Ozs7P//////////AAAAAExhdmM2Mi4xMQAAAAAAAAAAAAAAACQEIAAAAAAAAAeAvSIDBwAAAAAAAAAAAAAA',
   'AAAAAAAAAAAAAAAA//NkxAAAAANIAAAAAExBTUVVVVVMQU1FMy4xMDEgKGJldGEgMylVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NkxHwAAANIAAAAAFVVVVVVVVVMQU1F',
@@ -30,7 +30,7 @@ const escXml = (s) => String(s).replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': 
 const psQuote = (s) => `'${String(s).replace(/'/g, "''")}'`;
 const PWSH = process.env.KIT_PWSH || 'pwsh';
 
-/** Split a line into short spoken phrases (max 3) at sentence and clause boundaries so TTS breathes naturally. */
+/** Pecah satu baris menjadi frasa pendek yang diucapkan (maksimal 3) di batas kalimat dan klausa supaya TTS bernapas secara alami. */
 export function splitPhrases(text, max = 3) {
   const clean = String(text || '').replace(/\s+/g, ' ').trim();
   if (!clean) return [];
@@ -51,7 +51,7 @@ export function splitPhrases(text, max = 3) {
   return parts;
 }
 
-/** Small contour per phrase: the first phrase slightly lifted, the last one softer and a touch slower. */
+/** Kontur kecil per frasa: frasa pertama sedikit diangkat, frasa terakhir lebih lembut dan sedikit lebih lambat. */
 export function phraseProsody(prosody = {}, i = 0, n = 1) {
   if (n <= 1) return prosody;
   const out = { ...prosody };
@@ -69,9 +69,9 @@ export function createTTS({ dir, cacheDir, onReady, onError, onFallback, maxQueu
   for (const f of fs.readdirSync(dir)) { try { fs.unlinkSync(path.join(dir, f)); } catch {} }
   if (cacheDir) fs.mkdirSync(cacheDir, { recursive: true });
   const queue = [];
-  const warmQ = []; // lines to pre-synthesize, processed only when idle
+  const warmQ = []; // baris yang disintesis lebih awal, hanya diproses saat antrean kosong
   let busy = false;
-  let speaking = false; // working on a real line (background pre-synthesis doesn't count)
+  let speaking = false; // sedang mengerjakan baris sungguhan (sintesis awal di latar belakang tidak dihitung)
   let seq = 0;
   const cacheFile = (text, voice, prosody) => cacheDir && path.join(cacheDir, crypto.createHash('sha1').update(`${voice}|${text}${prosody?.pitch ? '|' + prosody.pitch : ''}${prosody?.rate != null ? '|' + prosody.rate : ''}`).digest('hex').slice(0, 20) + '.mp3');
   const pickVoice = (v) => (VOICES.includes(v) ? v : VOICES[0]);
@@ -87,10 +87,10 @@ export function createTTS({ dir, cacheDir, onReady, onError, onFallback, maxQueu
     const t = String(text || '').trim().slice(0, 400);
     if (!t) return false;
     const cf = opts.cache && cacheFile(t, pickVoice(opts.voice), opts.prosody);
-    if (cf && fs.existsSync(cf)) { publish(fs.readFileSync(cf), 'mp3', t, opts.meta); return true; } // already pre-synthesized: play now
-    if (opts.low && (speaking || queue.length)) return false; // minor lines (greetings, chat read-outs) don't cut in while lines are waiting; background pre-synthesis doesn't count
+    if (cf && fs.existsSync(cf)) { publish(fs.readFileSync(cf), 'mp3', t, opts.meta); return true; } // sudah disintesis lebih awal: putar sekarang
+    if (opts.low && (speaking || queue.length)) return false; // baris kecil (sapaan, bacaan komentar) tidak memotong saat ada baris menunggu; sintesis awal di latar belakang tidak dihitung
     if (queue.length >= maxQueue) {
-      // A priority line (gift, round result) should still get through on a busy live: drop the newest minor line instead.
+      // Baris prioritas (gift, hasil ronde) tetap harus lolos saat live ramai: buang baris kecil terbaru saja.
       const minor = opts.priority ? queue.map((q, i) => (q.opts.priority ? -1 : i)).filter((i) => i >= 0).pop() : -1;
       if (minor < 0) { onError?.('Antrean suara penuh, satu baris dilewati'); return false; }
       queue.splice(minor, 1);
@@ -102,8 +102,8 @@ export function createTTS({ dir, cacheDir, onReady, onError, onFallback, maxQueu
   }
 
   async function synth(text, voice, timeoutMs, prosody = {}) {
-    // msedge-tts takes ~4 seconds to load. Loading it at module level delayed the whole server,
-    // including /api/health, even when voice is turned off and no line is ever spoken.
+    // msedge-tts butuh sekitar 4 detik untuk dimuat. Memuatnya di level modul menunda seluruh server,
+    // termasuk /api/health, bahkan saat suara dimatikan dan tidak ada baris yang pernah diucapkan.
     const { MsEdgeTTS, OUTPUT_FORMAT } = await import('msedge-tts');
     const tts = new MsEdgeTTS();
     try {
@@ -124,7 +124,7 @@ export function createTTS({ dir, cacheDir, onReady, onError, onFallback, maxQueu
     } finally { try { tts.close(); } catch {} }
   }
 
-  // Indonesian voice built into Windows (System.Speech), output to a WAV file
+  // Suara bahasa Indonesia bawaan Windows (System.Speech), hasilnya ditulis ke berkas WAV
   async function localSynth(text) {
     const { execFile } = await import('node:child_process');
     return new Promise((resolve, reject) => {
@@ -141,7 +141,7 @@ export function createTTS({ dir, cacheDir, onReady, onError, onFallback, maxQueu
         `$s.Speak([IO.File]::ReadAllText(${psQuote(`${base}.txt`)}, [Text.Encoding]::UTF8))`,
         '$s.Dispose()',
       ].join('; ');
-      // PowerShell 7 (pwsh) also sees OneCore voices such as Microsoft An; Windows PowerShell 5 only sees the old SAPI voices
+      // PowerShell 7 (pwsh) juga melihat suara OneCore seperti Microsoft An; Windows PowerShell 5 hanya melihat suara SAPI lama
       execFile(PWSH, ['-NoProfile', '-NonInteractive', '-Command', ps], { timeout: 20000, windowsHide: true }, (err) => {
         try { fs.unlinkSync(`${base}.txt`); } catch {}
         if (err) return reject(err.code === 3 ? new Error('perangkat tidak memiliki suara bahasa Indonesia') : err);
@@ -150,7 +150,7 @@ export function createTTS({ dir, cacheDir, onReady, onError, onFallback, maxQueu
     });
   }
 
-  // The service temporarily blocks bursts: up to 3 attempts with increasing delay
+  // Layanan ini sesekali memblokir permintaan beruntun: sampai 3 percobaan dengan jeda yang makin panjang
   async function pump() {
     if (busy || (!queue.length && !warmQ.length)) return;
     busy = true;
@@ -160,7 +160,7 @@ export function createTTS({ dir, cacheDir, onReady, onError, onFallback, maxQueu
     const prosody = opts.prosody || {};
     let audio = null, ext = 'mp3', lastErr = null;
     const run = synthesize || synth;
-    // One line gets a shared 20s budget across phrases and retries so a flaky service never stalls speech for minutes.
+    // Satu baris mendapat anggaran 20 detik bersama untuk semua frasa dan percobaan ulang, supaya layanan yang bermasalah tidak menahan suara sampai berjam-jam.
     const deadline = Date.now() + 20000;
     const once = async (t, pr) => {
       let err = null;
@@ -202,10 +202,10 @@ export function createTTS({ dir, cacheDir, onReady, onError, onFallback, maxQueu
     }
     busy = false;
     speaking = false;
-    setTimeout(pump, opts.warm && !queue.length ? 1200 : 300); // space out pre-synthesis so the service doesn't block; if a real line is waiting, do it now
+    setTimeout(pump, opts.warm && !queue.length ? 1200 : 300); // beri jarak antar sintesis awal supaya layanan tidak memblokir; kalau ada baris sungguhan menunggu, kerjakan sekarang
   }
 
-  /** Pre-synthesize lines (not yet cached) in the background so they play instantly when needed. */
+  /** Sintesis baris lebih awal (yang belum di-cache) di latar belakang supaya saat dibutuhkan langsung diputar. */
   function warm(texts, voice, prosody) {
     if (!cacheDir) return 0;
     const v = pickVoice(voice);

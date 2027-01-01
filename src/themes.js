@@ -1,11 +1,11 @@
-// Load a theme from themes/<id>/: theme.json (content, rules, voice...) + scene.json (scene layout).
+// Memuat tema dari themes/<id>/: theme.json (konten, aturan, voice...) + scene.json (tata letak scene).
 
 import fs from 'node:fs';
 import path from 'node:path';
 
 const readJson = (f, fallback = null) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return fallback; } };
 
-/** Themes in one or more folders (the first folder wins on duplicate names). Each theme carries the `dir` that contains it. */
+/** Tema di satu folder atau lebih (folder pertama menang bila namanya sama). Setiap tema membawa `dir` tempatnya berada. */
 export function listThemes(dirs) {
   const seen = new Map();
   for (const dir of [].concat(dirs)) {
@@ -27,7 +27,7 @@ export function listThemes(dirs) {
   return [...seen.values()];
 }
 
-// Kit settings added to every theme (if a theme declares the same id, the theme's version is used)
+// Setelan kit yang ditambahkan ke setiap tema (bila tema mendeklarasikan id yang sama, versi tema yang dipakai)
 const STANDARD_SETTINGS = [
   { id: 'voiceEnabled', label: 'Suara pembaca nama', type: 'toggle', default: true },
   { id: 'voiceVolume', label: 'Volume suara pembaca', type: 'range', min: 0, max: 100, default: 90, unit: '%' },
@@ -63,7 +63,7 @@ export function loadTheme(dirs, id) {
     periodic: t.periodic || {},
     prompts: t.prompts || {},
     draws: t.draws || {},
-    // overlay-only fields, passed through unchanged by the server
+    // field khusus overlay, diteruskan apa adanya oleh server
     characters: t.characters || [],
     animations: t.animations || {},
     npcs: t.npcs || [],
@@ -84,14 +84,14 @@ export function loadTheme(dirs, id) {
   };
 }
 
-/** Copy of setting values safe to send to the overlay: secret settings never leave the server. */
+/** Salinan nilai setelan yang aman dikirim ke overlay: setelan rahasia tidak pernah keluar dari server. */
 export function redactSettings(theme, values = {}) {
   const out = { ...values };
   for (const f of theme.settings) if (f.secret) out[f.id] = values[f.id] ? '********' : '';
   return out;
 }
 
-/** Theme setting values: defaults from theme.json, overridden by saved values (only declared keys are accepted). */
+/** Nilai setelan tema: bawaan dari theme.json, ditimpa nilai tersimpan (hanya kunci yang dideklarasikan yang diterima). */
 export function settingValues(theme, saved = {}) {
   const out = {};
   for (const f of theme.settings) {

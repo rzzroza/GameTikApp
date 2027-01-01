@@ -1,6 +1,6 @@
-// AI host: turns viewer chat and gifts into short Indonesian replies from an OpenAI-compatible
-// endpoint (DeepSeek by default), with one line at a time, a cooldown after each reply, and a
-// local fallback so the live never goes silent when the API key is missing or the request fails.
+// AI host: mengubah komentar dan gift penonton menjadi balasan pendek berbahasa Indonesia dari endpoint
+// yang kompatibel OpenAI (bawaannya DeepSeek), satu baris sekali jalan, jeda setelah tiap balasan, dan
+// cadangan lokal supaya live tidak pernah sunyi saat API key belum diisi atau permintaan gagal.
 
 import { spokenName, fill, readableChat, containsBlocked } from './voice.js';
 
@@ -26,9 +26,9 @@ export const FALLBACK = {
 
 const pick = (list, rng = Math.random) => list[Math.floor(rng() * list.length) % list.length];
 
-// Endpoint from theme settings is user input. Rules: no plain http to the public internet (silent
-// downgrade), and never the cloud metadata address. Loopback and private LAN stay allowed so a
-// self-hosted OpenAI-compatible server (Ollama, LM Studio) keeps working.
+// Endpoint dari setelan tema adalah masukan pengguna. Aturannya: tanpa http polos ke internet publik (turun
+// diam-diam), dan tidak pernah ke alamat metadata cloud. Loopback dan LAN privat tetap diizinkan supaya
+// server kompatibel OpenAI yang di-hosting sendiri (Ollama, LM Studio) tetap jalan.
 export function safeBaseUrl(raw) {
   let u;
   try { u = new URL(String(raw || '').trim()); } catch { return ''; }
@@ -38,7 +38,7 @@ export function safeBaseUrl(raw) {
   const isLoopback = host === 'localhost' || host.endsWith('.localhost') || host === '::1' || /^127\./.test(host) || host === '0.0.0.0';
   const isPrivate = /^10\./.test(host) || /^192\.168\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host)
     || host.endsWith('.local') || /^f[cd]/.test(host) || /^fe80/.test(host);
-  if (/^169\.254\./.test(host)) return ''; // link-local: cloud metadata lives here
+  if (/^169\.254\./.test(host)) return ''; // link-local: alamat metadata cloud ada di sini
   // URL menormalkan [::ffff:169.254.169.254] jadi [::ffff:a9fe:a9fe], jadi pemeriksaan
   // IPv4 di atas tidak kena. Tidak ada alasan sah memakai bentuk IPv6-mapped di sini.
   if (/^::ffff:/i.test(host)) return '';

@@ -1,13 +1,13 @@
-// Kit.assets: loads assets of any format into a single "drawable" type that can be drawn on a canvas.
-//   image: png / jpg / webp      animated GIF: gif (decoded frame by frame, needs a browser with ImageDecoder)
-//   video: mp4 / webm (webm with a transparent background)      Lottie: json (needs /vendor/lottie.min.js)
+// Kit.assets: memuat aset berbagai format menjadi satu tipe "drawable" yang bisa digambar di canvas.
+//   image: png / jpg / webp      GIF animasi: gif (didekode frame demi frame, butuh peramban dengan ImageDecoder)
+//   video: mp4 / webm (webm dengan latar transparan)      Lottie: json (butuh /vendor/lottie.min.js)
 //
-//   const d = Kit.assets.get('assets/fx/halo.png');   // use right away; draws once loaded
-//   d.draw(ctx, x, y, w, h, { t, alpha, flip })       // t: time (ms) for playing GIF / Lottie
-//   const s = Kit.assets.sheet('assets/chars/ba.png', 5) // sprite sheet split into equal horizontal frames
-//   s.drawFrame(ctx, i, cx, baseY, height, { flip })     // draw frame i, feet anchored at (cx, baseY)
+//   const d = Kit.assets.get('assets/fx/halo.png');   // langsung pakai; baru tergambar setelah selesai dimuat
+//   d.draw(ctx, x, y, w, h, { t, alpha, flip })       // t: waktu (ms) untuk memutar GIF / Lottie
+//   const s = Kit.assets.sheet('assets/chars/ba.png', 5) // sprite sheet dibagi menjadi frame horizontal sama besar
+//   s.drawFrame(ctx, i, cx, baseY, height, { flip })     // gambar frame i, kaki berpatokan di (cx, baseY)
 //
-// Missing asset: d.missing = true; the caller draws its own placeholder.
+// Aset tidak ada: d.missing = true; pemanggil menggambar placeholder sendiri.
 
 (function () {
   const cache = new Map();
@@ -31,7 +31,7 @@
     return d;
   }
 
-  // GIF: decode into a list of frames + durations; browsers without support use the first frame
+  // GIF: didekode menjadi daftar frame + durasinya; peramban tanpa dukungan memakai frame pertama
   function gif(url) {
     const d = base(url);
     d.kind = 'gif';
@@ -134,7 +134,7 @@
     if (needSave) ctx.restore();
   }
 
-  /** Drawable for any path (format detected from the file extension). */
+  /** Drawable untuk path apa pun (format dideteksi dari ekstensi berkas). */
   function get(url) {
     if (!url) { const d = base(''); d.missing = true; return d; }
     if (cache.has(url)) return cache.get(url);
@@ -144,9 +144,9 @@
     return d;
   }
 
-  // ---------- Sprite sheets (characters with several poses) ----------
-  // Split horizontally into `frames` equal cells; each cell is trimmed to its visible content (empty space removed)
-  // so that across poses the character's feet line up and the heights match.
+  // ---------- Sprite sheet (karakter dengan beberapa pose) ----------
+  // Dibagi horizontal menjadi `frames` sel sama besar; tiap sel dipangkas ke isi yang terlihat (ruang kosong dibuang)
+  // supaya antarpose kaki karakter sejajar dan tingginya sama.
   function sheet(url, frames = 1) {
     const key = `${url}#${frames}`;
     if (cache.has(key)) return cache.get(key);
@@ -171,7 +171,7 @@
       s.ready = true;
     };
     prepare();
-    // draw frame i with the center of the feet anchored at (cx, baseY), `height` tall (measured on the trimmed cell)
+    // gambar frame i dengan titik tengah kaki berpatokan di (cx, baseY), tinggi `height` (diukur pada sel hasil pangkas)
     s.drawFrame = (ctx, i, cx, baseY, height, o = {}) => {
       if (!s.ready) return false;
       const b = s.boxes[Math.max(0, Math.min(frames - 1, i | 0))];
@@ -186,7 +186,7 @@
     return s;
   }
 
-  // Bounding box of the pixels with alpha > 16 within the region (x0, y0, w, h)
+  // Kotak pembatas piksel dengan alpha > 16 di dalam area (x0, y0, w, h)
   function trim(data, W, x0, y0, w, h) {
     let minX = w, minY = h, maxX = -1, maxY = -1;
     for (let y = 0; y < h; y += 2) {

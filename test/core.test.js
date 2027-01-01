@@ -11,7 +11,7 @@ import { giftNameFor, rememberRoom, cachedRoom, forgetRoom } from '../src/provid
 
 const tmp = (name) => path.join(os.tmpdir(), `tlk-test-${process.pid}-${name}.json`);
 
-test('normalize: tiktok-live-connector shape (giftDetails, user.uniqueId)', () => {
+test('normalize: bentuk tiktok-live-connector (giftDetails, user.uniqueId)', () => {
   const ev = normalize('gift', {
     giftId: 5655, repeatCount: 3, repeatEnd: false, groupId: 'g1',
     user: { uniqueId: 'oanh_luu', userId: '123', nickname: 'oanh luu', profilePictureUrl: 'https://x/a.jpeg' },
@@ -27,7 +27,7 @@ test('normalize: tiktok-live-connector shape (giftDetails, user.uniqueId)', () =
   assert.equal(ev.gift.repeatEnd, false);
 });
 
-test('normalize: proto v3 shape (gift, displayId, avatarThumb.mUrls)', () => {
+test('normalize: bentuk proto v3 (gift, displayId, avatarThumb.mUrls)', () => {
   const ev = normalize('gift', {
     giftId: '5487', repeatCount: 1, repeatEnd: 1,
     user: { id: '9', displayId: 'pnthinh', nickname: 'Pnthinh', avatarThumb: { mUrls: ['https://p/a.webp', 'https://p/a.jpeg'] } },
@@ -39,7 +39,7 @@ test('normalize: proto v3 shape (gift, displayId, avatarThumb.mUrls)', () => {
   assert.equal(ev.gift.streakable, false);
 });
 
-test('normalizeTikFinity: {event,data}, array, JSON string; drops unknown messages', () => {
+test('normalizeTikFinity: {event,data}, array, string JSON; pesan tak dikenal dibuang', () => {
   const raw = JSON.stringify([
     { event: 'chat', data: { uniqueId: 'a', nickname: 'A', comment: 'Nam mô' } },
     { event: 'like', data: { uniqueId: 'b', likeCount: 7, totalLikeCount: 100 } },
@@ -59,12 +59,12 @@ test('social → follow / share', () => {
   assert.equal(normalize('social', { displayType: 'pm_mt_msg_viewer_share', user: { uniqueId: 'x' } }).kind, 'share');
 });
 
-test('plain: strips Vietnamese diacritics, đ → d', () => {
+test('plain: membuang diakritik Vietnam, đ → d', () => {
   assert.equal(plain('  Quán  Cà PHÊ  '), 'quan ca phe');
   assert.equal(plain('Hoa Hồng'), 'hoa hong');
 });
 
-test('streaks: combos count only the increment, no double counting', () => {
+test('streaks: combo hanya menghitung kenaikan, tanpa hitung ganda', () => {
   const st = createStreaks();
   const u = { id: 'u1' };
   const g = (n, end) => ({ id: '5655', groupId: 'g', streakable: true, repeatCount: n, repeatEnd: end });
@@ -84,7 +84,7 @@ const RULES = sanitizeRules({
   chatCommands: [{ keywords: ['chúc'], match: 'exact', action: 'wish' }, { keywords: 'chúc mừng', match: 'contains', action: 'wish' }],
 }, ['small', 'bow', 'big', 'grand', 'wish']);
 
-test('rules: gift ID → gift name → price tier', () => {
+test('rules: ID gift → nama gift → tingkat harga', () => {
   assert.equal(resolveGift(RULES, { id: '8913', name: 'Rosa', unitCoins: 10 }).action, 'grand');
   assert.equal(resolveGift(RULES, { id: '1', name: 'Hoa Hồng', unitCoins: 1 }).action, 'bow');
   assert.equal(resolveGift(RULES, { id: '2', name: 'GG', unitCoins: 1 }).action, 'small');
@@ -92,7 +92,7 @@ test('rules: gift ID → gift name → price tier', () => {
   assert.equal(resolveGift(RULES, { id: '4', name: 'Y', unitCoins: 99 }).action, 'big');
 });
 
-test('rules: chat commands and join keywords (diacritics- and case-insensitive)', () => {
+test('rules: perintah chat dan kata kunci join (tidak peka diakritik dan huruf besar-kecil)', () => {
   assert.equal(resolveChat(RULES, 'CHÚC')?.action, 'wish');
   assert.equal(resolveChat(RULES, 'chúc mừng cả nhà ạ')?.action, 'wish');
   assert.equal(resolveChat(RULES, 'chạy đi'), null);
@@ -100,7 +100,7 @@ test('rules: chat commands and join keywords (diacritics- and case-insensitive)'
   assert.ok(!isJoinKeyword(RULES, 'tạm biệt'));
 });
 
-test('rules: an action missing from the theme falls back to the first action', () => {
+test('rules: aksi yang tidak ada di tema jatuh ke aksi pertama', () => {
   const r = sanitizeRules({ giftTiers: [{ minCoins: 1, action: 'khong-co' }] }, ['a', 'b']);
   assert.equal(r.giftTiers[0].action, 'a');
 });
@@ -113,7 +113,7 @@ function harness(rules = RULES) {
 }
 const user = (id) => ({ id, uniqueId: id, name: id.toUpperCase(), avatar: '' });
 
-test('engine: keyword mode — viewers join only by chatting a keyword / sending a gift', () => {
+test('engine: mode kata kunci — penonton bergabung hanya dengan mengetik kata kunci / mengirim gift', () => {
   const h = harness();
   h.engine.ingest({ kind: 'member', user: user('a') });
   h.engine.ingest({ kind: 'chat', user: user('a'), text: 'hello' });
@@ -125,7 +125,7 @@ test('engine: keyword mode — viewers join only by chatting a keyword / sending
   assert.deepEqual(h.kinds().slice(-2), ['join', 'gift']);
 });
 
-test('engine: dedupe by eventId, combo + titles + goals', () => {
+test('engine: dedupe berdasarkan eventId, combo + gelar + target', () => {
   const h = harness({ ...RULES, joinMode: 'all' });
   const like = { kind: 'like', eventId: 'L1', user: user('a'), likeCount: 60 };
   h.engine.ingest(like);
@@ -143,26 +143,26 @@ test('engine: dedupe by eventId, combo + titles + goals', () => {
   assert.equal(h.session.top(1)[0].id, 'b');
 });
 
-test('engine: chat commands have a cooldown', () => {
+test('engine: perintah chat punya cooldown', () => {
   const h = harness({ ...RULES, joinMode: 'all', chatCommands: [{ keywords: ['chuc'], match: 'exact', action: 'wish', label: '', cooldownMs: 60000 }] });
   for (let i = 0; i < 3; i++) h.engine.ingest({ kind: 'chat', user: user('a'), text: 'chúc' });
   assert.equal(h.out.filter((e) => e.kind === 'command').length, 1);
 });
 
 
-test('session CSV header is Indonesian', () => {
+test('header CSV sesi berbahasa Indonesia', () => {
   const session = createSession({ file: tmp(`csv-${Math.random().toString(36).slice(2)}`) });
   session.bump({ id: 'u1', name: 'Siti' }, { coins: 3 });
   assert.ok(session.csv().startsWith('\ufeffPeringkat,ID,Nama,Koin,Gift,Suka,Komentar,Gelar\n'));
 });
 
-test('connector: known TikTok gift ids map to readable names when extended gift info is off', () => {
+test('connector: ID gift TikTok yang dikenal dipetakan ke nama terbaca saat info gift tambahan mati', () => {
   assert.equal(giftNameFor(5655), 'Rose');
   assert.equal(giftNameFor('5487'), 'Finger Heart');
   assert.equal(giftNameFor('999999'), '');
 });
 
-test('connector: last room id is remembered per account and can be forgotten', () => {
+test('connector: ID room terakhir diingat per akun dan bisa dilupakan', () => {
   rememberRoom('akunliverinee', '7723290961124281096');
   assert.equal(cachedRoom('akunliverinee'), '7723290961124281096');
   assert.equal(cachedRoom('lain'), '');

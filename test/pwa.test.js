@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PWA = path.join(ROOT, 'public/pwa');
 
-test('pwa: manifest lists name, start url, standalone display, and 192/512 icons', () => {
+test('pwa: manifest mencantumkan nama, start url, tampilan standalone, dan ikon 192/512', () => {
   const m = JSON.parse(fs.readFileSync(path.join(PWA, 'manifest.webmanifest'), 'utf8'));
   assert.ok(m.name);
   assert.equal(m.start_url, '/home');
@@ -21,7 +21,7 @@ test('pwa: manifest lists name, start url, standalone display, and 192/512 icons
   for (const i of m.icons) assert.ok(fs.existsSync(path.join(ROOT, 'public', i.src.replace(/^\//, ''))), `${i.src} missing`);
 });
 
-test('pwa: icons are real PNG files with the declared dimensions', () => {
+test('pwa: ikon berupa berkas PNG asli dengan dimensi yang dideklarasikan', () => {
   for (const [name, size] of [['icon-192.png', 192], ['icon-512.png', 512], ['icon-maskable-512.png', 512]]) {
     const b = fs.readFileSync(path.join(PWA, 'icons', name));
     assert.equal(b.subarray(1, 4).toString(), 'PNG');
@@ -30,7 +30,7 @@ test('pwa: icons are real PNG files with the declared dimensions', () => {
   }
 });
 
-test('pwa: service worker caches only static shell and skips live routes', () => {
+test('pwa: service worker hanya meng-cache shell statis dan melewati rute live', () => {
   const sw = fs.readFileSync(path.join(PWA, 'sw.js'), 'utf8');
   assert.match(sw, /\/home/);
   assert.match(sw, /\/pwa\/app\.js/);
@@ -39,7 +39,7 @@ test('pwa: service worker caches only static shell and skips live routes', () =>
   assert.match(sw, /method !== 'GET'|method === 'GET'/);
 });
 
-test('pwa: install button appears when the browser allows it and stays off the overlay', () => {
+test('pwa: tombol pasang muncul saat browser mengizinkan dan tetap tidak ada di overlay', () => {
   const js = fs.readFileSync(path.join(PWA, 'pwa.js'), 'utf8');
   assert.match(js, /beforeinstallprompt/);
   assert.match(js, /Pasang aplikasi/);
@@ -48,7 +48,7 @@ test('pwa: install button appears when the browser allows it and stays off the o
   assert.match(js, /window\.self !== window\.top/);
 });
 
-test('app shell: conditional cards stay hidden and host panels embed without duplicate chrome', () => {
+test('app shell: kartu kondisional tetap tersembunyi dan panel host tertanam tanpa chrome ganda', () => {
   const html = fs.readFileSync(path.join(ROOT, 'public/app.html'), 'utf8');
   const js = fs.readFileSync(path.join(PWA, 'app.js'), 'utf8');
   const pwa = fs.readFileSync(path.join(PWA, 'pwa.js'), 'utf8');
@@ -61,7 +61,7 @@ test('app shell: conditional cards stay hidden and host panels embed without dup
   // Tema yang punya host.html akan diperiksa di tesnya sendiri.
 });
 
-test('pwa: pages declare manifest, theme color, and register the service worker', () => {
+test('pwa: setiap halaman mendeklarasikan manifest, theme color, dan mendaftarkan service worker', () => {
   const html = fs.readFileSync(path.join(ROOT, 'public/app.html'), 'utf8');
   assert.match(html, /rel="manifest" href="\/manifest\.webmanifest"/);
   assert.match(html, /name="theme-color"/);

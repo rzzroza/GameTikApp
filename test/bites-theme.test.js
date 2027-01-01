@@ -9,7 +9,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIR = path.join(ROOT, 'themes', 'bites');
 const read = (f) => fs.readFileSync(path.join(DIR, f), 'utf8');
 
-test('bites: theme loads as Live2D with two hosts', () => {
+test('bites: tema dimuat sebagai Live2D dengan dua host', () => {
   const theme = loadTheme(path.join(ROOT, 'themes'), 'bites');
   assert.equal(theme.id, 'bites');
   assert.equal(theme.width, 1080);
@@ -25,7 +25,7 @@ test('bites: theme loads as Live2D with two hosts', () => {
   }
 });
 
-test('bites: every Live2D model file and texture exists', () => {
+test('bites: setiap berkas model Live2D dan teksturnya ada', () => {
   const theme = loadTheme(path.join(ROOT, 'themes'), 'bites');
   for (const h of theme.hosts) {
     const modelPath = path.join(DIR, h.model);
@@ -43,13 +43,13 @@ test('bites: every Live2D model file and texture exists', () => {
   }
 });
 
-test('bites: the two hosts do not overlap on the frame', () => {
+test('bites: kedua host tidak saling menimpa di bingkai', () => {
   const theme = loadTheme(path.join(ROOT, 'themes'), 'bites');
   const [a, b] = theme.hosts;
   assert.ok(Math.abs(a.x - b.x) > 0.2, 'posisi x kedua host berjauhan');
 });
 
-test('bites: the AI key is secret and never sent to the overlay', () => {
+test('bites: kunci AI bersifat rahasia dan tidak pernah dikirim ke overlay', () => {
   const theme = loadTheme(path.join(ROOT, 'themes'), 'bites');
   const key = theme.settings.find((s) => s.id === 'aiApiKey');
   assert.equal(key.secret, true);
@@ -59,7 +59,7 @@ test('bites: the AI key is secret and never sent to the overlay', () => {
   assert.equal(settingValues(theme, {}).aiCooldownMs, 3000);
 });
 
-test('bites: overlay loads the Live2D engine before kit.js', () => {
+test('bites: overlay memuat mesin Live2D sebelum kit.js', () => {
   const html = read('index.html');
   const core = html.indexOf('/vendor/live2d/live2dcubismcore.min.js');
   const pixi = html.indexOf('/vendor/live2d/pixi.min.js');
@@ -76,7 +76,7 @@ test('bites: overlay loads the Live2D engine before kit.js', () => {
   assert.match(html, /id="scene"/, 'kanvas Live2D disediakan index.html');
 });
 
-test('bites: two reply bubbles, one per host', () => {
+test('bites: dua gelembung balasan, satu untuk tiap host', () => {
   const html = read('index.html');
   assert.match(html, /id="bubbleA"/);
   assert.match(html, /id="bubbleB"/);
@@ -85,13 +85,13 @@ test('bites: two reply bubbles, one per host', () => {
   assert.match(js, /Kit\.live2d\?\.talk/, 'mulut host digerakkan saat balasan');
 });
 
-test('bites: user text never reaches innerHTML', () => {
+test('bites: teks pengguna tidak pernah masuk ke innerHTML', () => {
   const code = read('theme.js').replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/innerHTML/.test(code), 'theme.js tidak memakai innerHTML');
   assert.match(code, /textContent/);
 });
 
-test('bites: no em dash, emoji, or Vietnamese in the theme files', () => {
+test('bites: tidak ada em dash, emoji, atau teks Vietnam di berkas tema', () => {
   for (const f of ['theme.json', 'scene.json', 'index.html', 'theme.js', 'overlay.css', 'CREDITS.md']) {
     const raw = read(f);
     assert.ok(!/\u2014/.test(raw), `${f} ada em dash`);
@@ -100,13 +100,13 @@ test('bites: no em dash, emoji, or Vietnamese in the theme files', () => {
   }
 });
 
-test('bites: listed as a ready theme, not a template', () => {
+test('bites: terdaftar sebagai tema siap pakai, bukan template', () => {
   const t = listThemes(path.join(ROOT, 'themes')).find((x) => x.id === 'bites');
   assert.ok(t, 'bites terdaftar');
   assert.equal(t.template, false);
 });
 
-test('bites: a late listener still receives ready and state after connecting', () => {
+test('bites: pendengar yang terlambat tetap menerima ready dan state setelah menyambung', () => {
   // Kit dimuat SETELAH pustaka Live2D. Tanpa replay, "ready" sudah lewat dan overlay
   // tidak pernah dibangun: stage 0x0, kanvas 300x150, tidak ada host.
   const sdk = fs.readFileSync(path.join(ROOT, 'public', 'sdk', 'live-sdk.js'), 'utf8');
@@ -116,7 +116,7 @@ test('bites: a late listener still receives ready and state after connecting', (
   assert.match(sdk, /kind === 'state'[\s\S]{0,120}fn\(Live\.state\)/, 'state diputar ulang');
 });
 
-test('bites: the overlay stage has a real size and a visible background', () => {
+test('bites: panggung overlay punya ukuran nyata dan latar yang terlihat', () => {
   const css = read('overlay.css');
   const stage = css.slice(css.indexOf('#stage {'), css.indexOf('}', css.indexOf('#stage {')));
   assert.match(stage, /position:\s*absolute/, '#stage tidak boleh mengandalkan alur dokumen');
@@ -128,14 +128,14 @@ test('bites: the overlay stage has a real size and a visible background', () => 
   assert.ok(h >= 88, `tombol ${h}px terlalu pendek`);
 });
 
-test('bites: Pixi is created without resolution scaling that kills weak GPUs', () => {
+test('bites: Pixi dibuat tanpa skala resolusi yang mematikan GPU lemah', () => {
   const js = fs.readFileSync(path.join(ROOT, 'public', 'sdk', 'live2d.js'), 'utf8');
   const opts = js.slice(js.indexOf('new window.PIXI.Application('), js.indexOf('});', js.indexOf('new window.PIXI.Application(')));
   assert.match(opts, /resolution:\s*1/, 'resolution harus 1: nilai 2-3 membuat konteks hilang di GPU lemah');
   assert.match(opts, /antialias:\s*false/, 'antialias mematikan konteks pada renderer software');
 });
 
-test('bites: a lost WebGL context shows a clear explanation instead of a blank screen', () => {
+test('bites: konteks WebGL yang hilang menampilkan penjelasan jelas, bukan layar kosong', () => {
   const js = fs.readFileSync(path.join(ROOT, 'public', 'sdk', 'live2d.js'), 'utf8');
   assert.match(js, /function watchContext/, 'konteks dipantau');
   assert.match(js, /isContextLost\(\)/, 'kehilangan konteks terdeteksi');
@@ -144,7 +144,7 @@ test('bites: a lost WebGL context shows a clear explanation instead of a blank s
   assert.match(js, /balasan AI, suara, dan komentar masih tampil/, 'keterangan menjelaskan bagian yang tetap jalan');
 });
 
-test('bites: the castle background exists and both hosts stand clear of the comment box', () => {
+test('bites: latar aula ada dan kedua host berdiri di luar kotak komentar', () => {
   const css = read('overlay.css');
   assert.match(css, /assets\/bg\/hall\.jpg/, 'latar aula dipakai');
   const bg = path.join(DIR, 'assets', 'bg', 'hall.jpg');
@@ -169,7 +169,7 @@ test('bites: the castle background exists and both hosts stand clear of the comm
   assert.ok((a.x * 1080 + wa / 2) < (b.x * 1080 - wb / 2), 'host tidak saling menimpa');
 });
 
-test('bites: a landscape layout exists with its own size, hosts and background', () => {
+test('bites: ada tata letak miring dengan ukuran, host, dan latar sendiri', () => {
   const theme = loadTheme(path.join(ROOT, 'themes'), 'bites');
   assert.ok(theme.sceneLandscape, 'scene-landscape.json ada');
   assert.equal(theme.sceneLandscape.orientation, 'landscape');
@@ -188,7 +188,7 @@ test('bites: a landscape layout exists with its own size, hosts and background',
   assert.equal(fs.readFileSync(wide).subarray(0, 2).toString('hex'), 'ffd8');
 });
 
-test('bites: hosts stand clear of the comment box in landscape too', () => {
+test('bites: host juga berdiri di luar kotak komentar pada tata letak miring', () => {
   const raw = JSON.parse(read('theme.json'));
   const hosts = raw['hosts-landscape'];
   assert.ok(Array.isArray(hosts) && hosts.length === 2, 'dua host untuk miring');
@@ -205,7 +205,7 @@ test('bites: hosts stand clear of the comment box in landscape too', () => {
   }
 });
 
-test('bites: host size and position can be changed from the settings panel', () => {
+test('bites: ukuran dan posisi host bisa diubah dari panel setelan', () => {
   const js = fs.readFileSync(path.join(ROOT, 'public', 'sdk', 'live2d.js'), 'utf8');
   // Nilai panel adalah PENGALI, bukan piksel, supaya tetap masuk akal saat layar berputar.
   assert.match(js, /function multiplier\(key/, 'ada pengali ukuran');
@@ -225,7 +225,7 @@ test('bites: host size and position can be changed from the settings panel', () 
   assert.equal(settingValues(theme, {}).hostSize, 100, 'bawaan 100 persen');
 });
 
-test('bites: hosts are placed from the real content box, not the model canvas', () => {
+test('bites: host ditempatkan dari kotak isi nyata, bukan kanvas model', () => {
   const js = fs.readFileSync(path.join(ROOT, 'public', 'sdk', 'live2d.js'), 'utf8');
   // Kanvas Live2D 2940x3000 sebagian besar kosong; tanpa contentBox host tampak
   // lebih kecil dari height yang diminta dan kakinya tidak jatuh di y.
@@ -236,7 +236,7 @@ test('bites: hosts are placed from the real content box, not the model canvas', 
   assert.match(js, /midX/, 'pusat horizontal dari isi, bukan kanvas');
 });
 
-test('bites: both hosts share one display height reference', () => {
+test('bites: kedua host memakai satu acuan tinggi tampil', () => {
   const js = fs.readFileSync(path.join(ROOT, 'public', 'sdk', 'live2d.js'), 'utf8');
   // Tinggi isi model berbeda (Arian 0.80, Lucian 0.88): tanpa acuan bersama,
   // tinggi tampil ikut berbeda walau height sama.
@@ -246,7 +246,7 @@ test('bites: both hosts share one display height reference', () => {
     'place ulang setelah acuan diketahui');
 });
 
-test('bites: the foot lands exactly on host.y, accounting for PIXI Y-down', () => {
+test('bites: kaki mendarat tepat di host.y, dengan memperhitungkan sumbu Y PIXI yang ke bawah', () => {
   // Bug nyata: rumus lama mengurangi arah yang salah, kaki jatuh 75 px di atas target
   // sehingga host tampak mengambang di udara.
   // PIXI: layarY(v) = model.y - (v + 0.5) * nativeH * scale
@@ -263,7 +263,7 @@ test('bites: the foot lands exactly on host.y, accounting for PIXI Y-down', () =
   assert.ok(Math.abs(screenY(feetY) - wantFoot) < 0.5, `kaki di ${screenY(feetY)}, harusnya ${wantFoot}`);
 });
 
-test('bites: feet sit on the floor line measured from the background', () => {
+test('bites: kaki berdiri di garis lantai yang diukur dari latar', () => {
   const theme = loadTheme(path.join(ROOT, 'themes'), 'bites');
   for (const h of theme.hosts) {
     const foot = h.y * 1920;
@@ -278,7 +278,7 @@ test('bites: feet sit on the floor line measured from the background', () => {
   }
 });
 
-test('bites: the portrait background was shifted so the front floor is reachable', () => {
+test('bites: latar potret digeser supaya lantai depan bisa dicapai', () => {
   // Latar digeser ke atas (crop 1080x1770+0+150) supaya lantai marmer depan
   // masuk frame pada y~1290 dan kaki host bisa menapak di sana.
   const bg = path.join(DIR, 'assets', 'bg', 'hall.jpg');
@@ -287,7 +287,7 @@ test('bites: the portrait background was shifted so the front floor is reachable
   assert.ok(stat.size > 50_000 && stat.size < 500_000, `latar ${Math.round(stat.size / 1024)} KB wajar`);
 });
 
-test('bites: both hosts stand on the hall floor and never overlap', () => {
+test('bites: kedua host berdiri di lantai aula dan tidak pernah bertumpuk', () => {
   // Latar aula singgasana (bg-341): lantai marmer selebar penuh mulai y~1290.
   const theme = loadTheme(path.join(ROOT, 'themes'), 'bites');
   for (const h of theme.hosts) {
@@ -301,7 +301,7 @@ test('bites: both hosts stand on the hall floor and never overlap', () => {
   assert.ok((a.x * 1080 + lebar / 2) < (b.x * 1080 - lebar / 2), 'host tidak bertumpuk');
 });
 
-test('bites: the second host can actually speak', () => {
+test('bites: host kedua benar-benar bisa bicara', () => {
   // Bug nyata: gerbang server memeriksa themeSettings.secondHost, pengaturan milik tema
   // niszaaa yang sudah dihapus. Di bites kuncinya tidak ada, nilainya undefined,
   // dan host kedua tidak pernah bicara sama sekali.
@@ -315,7 +315,7 @@ test('bites: the second host can actually speak', () => {
   assert.notEqual(v.voices.second.voice, v.voice, 'suara host kedua beda dari host utama');
 });
 
-test('bites: the overlay shows what the second host says', () => {
+test('bites: overlay menampilkan ucapan host kedua', () => {
   // Server menyiarkan event hostSecond, tapi theme.js tidak punya pendengarnya:
   // suara terdengar tanpa teks di layar.
   const js = read('theme.js');
@@ -323,7 +323,7 @@ test('bites: the overlay shows what the second host says', () => {
   assert.match(js, /showBubble\('b', ev\.text\)/, 'kalimat host kedua tampil di gelembung Lucian');
 });
 
-test('bites: the theme supplies its own fallback lines with the right host names', () => {
+test('bites: tema menyediakan kalimat fallback sendiri dengan nama host yang benar', () => {
   // Nama host milik tema. Kalau core yang menyediakan, penonton mendengar nama
   // karakter dari tema lain.
   const raw = JSON.parse(read('theme.json'));

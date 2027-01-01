@@ -46,7 +46,7 @@ function makeHost(opts = {}) {
 const chat = (name, text, at = Date.now()) => ({ kind: 'chat', user: { name }, text, at });
 const gift = (name, opts = {}) => ({ kind: 'gift', user: { name }, gift: { name: opts.gift || 'Rose' }, count: opts.count || 1, total: opts.total || 1, big: Boolean(opts.big), at: Date.now() });
 
-test('ai-host: valid OpenAI-compatible reply is used and request carries auth and persona', async () => {
+test('ai-host: balasan OpenAI-compatible yang sah dipakai dan permintaan membawa auth serta persona', async () => {
   const { host, requests, replies } = makeHost({
     fetchImpl: async (url, init) => {
       requests.push({ url, init, body: JSON.parse(init.body) });
@@ -66,7 +66,7 @@ test('ai-host: valid OpenAI-compatible reply is used and request carries auth an
   assert.deepEqual(requests[0].body.response_format, { type: 'json_object' });
 });
 
-test('ai-host: blocked word, link or empty teks falls back to local reply', async () => {
+test('ai-host: kata terlarang, tautan, atau teks kosong jatuh ke balasan lokal', async () => {
   for (const bad of ['Halo Rina, dasar anjing!', 'Lihat http://contoh.com ya', '   ']) {
     const { host, replies } = makeHost({
       fetchImpl: async () => okJson(JSON.stringify({ teks: bad, mood: 'senyum' })),
@@ -79,7 +79,7 @@ test('ai-host: blocked word, link or empty teks falls back to local reply', asyn
   }
 });
 
-test('ai-host: fetch error and broken JSON fall back without throwing', async () => {
+test('ai-host: error fetch dan JSON rusak jatuh ke fallback tanpa melempar', async () => {
   const failing = makeHost({ fetchImpl: async () => { throw new Error('jaringan mati'); } });
   failing.host.push(chat('Budi', 'halo'));
   await wait(5);
@@ -93,7 +93,7 @@ test('ai-host: fetch error and broken JSON fall back without throwing', async ()
   assert.ok(broken.replies[0].text.includes('Siti'));
 });
 
-test('ai-host: missing API key uses fallback without calling fetch and reports not ready', async () => {
+test('ai-host: API key yang hilang memakai fallback tanpa memanggil fetch dan melaporkan belum siap', async () => {
   let called = 0;
   const { host, replies } = makeHost({
     settings: { aiApiKey: '' },
@@ -107,7 +107,7 @@ test('ai-host: missing API key uses fallback without calling fetch and reports n
   assert.ok(replies[0].text.includes('Dewi'));
 });
 
-test('ai-host: newest comment wins during the 3 second cooldown', async () => {
+test('ai-host: komentar terbaru menang selama cooldown 3 detik', async () => {
   const { host, replies } = makeHost({
     fetchImpl: async (url, init) => {
       const body = JSON.parse(init.body);
@@ -129,7 +129,7 @@ test('ai-host: newest comment wins during the 3 second cooldown', async () => {
   assert.ok(replies[1].text.includes('C'));
 });
 
-test('ai-host: big gift jumps the cooldown and asks for bangga or kaget mood', async () => {
+test('ai-host: gift besar mendahului cooldown dan meminta mood bangga atau kaget', async () => {
   const requests = [];
   const { host, replies } = makeHost({
     config: { baseSpeechMs: 1, msPerChar: 0, bigGiftCoins: 100 },
@@ -153,7 +153,7 @@ test('ai-host: big gift jumps the cooldown and asks for bangga or kaget mood', a
   assert.match(prompt, /kaget/);
 });
 
-test('ai-host: history from previous replies is sent as context', async () => {
+test('ai-host: riwayat dari balasan sebelumnya dikirim sebagai konteks', async () => {
   const { host, requests } = makeHost();
   host.push(chat('Rina', 'suka pelajaran apa'));
   await wait(5);
@@ -168,7 +168,7 @@ test('ai-host: history from previous replies is sent as context', async () => {
   assert.match(joined, /Budi/);
 });
 
-test('ai-host: the core fallback is neutral and never names a host', () => {
+test('ai-host: fallback inti bersifat netral dan tidak pernah menyebut nama host', () => {
   // Nama host milik tema (ai.fallback). Core hanya jaring terakhir, jadi tidak boleh
   // menyebut nama siapa pun: dulu semua kalimatnya menyebut "Niszaaa" dari tema yang sudah dihapus.
   for (const mood of Object.keys(FALLBACK)) {
@@ -179,7 +179,7 @@ test('ai-host: the core fallback is neutral and never names a host', () => {
   for (const key of ['netral', 'gift', 'bigGift']) assert.ok(FALLBACK[key]?.length, `${key} wajib ada`);
 });
 
-test('ai-host: the theme fallback is used before the core one', async () => {
+test('ai-host: fallback tema dipakai sebelum fallback inti', async () => {
   const out = [];
   const host = createAiHost({
     // mood komentar dipilih acak, jadi semua kandidat harus punya kalimat tema
@@ -192,7 +192,7 @@ test('ai-host: the theme fallback is used before the core one', async () => {
   assert.equal(out[0].text, 'Khas tema Rina');
 });
 
-test('ai-host: a small comment never overwrites a waiting big gift', async () => {
+test('ai-host: komentar kecil tidak pernah menimpa gift besar yang menunggu', async () => {
   const calls = [];
   const host = createAiHost({
     config: { enabled: true, timeoutMs: 5000, context: 0 },
@@ -212,7 +212,7 @@ test('ai-host: a small comment never overwrites a waiting big gift', async () =>
   assert.ok(calls.some((c) => c.includes('Galaxy')), 'big gift must still be answered');
 });
 
-test('ai-host: a big gift is answered before a waiting normal comment', async () => {
+test('ai-host: gift besar dijawab sebelum komentar biasa yang menunggu', async () => {
   const calls = [];
   const host = createAiHost({
     // durasi bicara dipersingkat: tes ini soal urutan, bukan soal waktu
@@ -232,7 +232,7 @@ test('ai-host: a big gift is answered before a waiting normal comment', async ()
   assert.ok(calls.length >= 2, 'the waiting comment must still be answered');
 });
 
-test('ai-host: base URL must not reach the internet over plain http or the metadata address', () => {
+test('ai-host: base URL tidak boleh menjangkau internet lewat http polos atau alamat metadata', () => {
   assert.equal(safeBaseUrl('https://api.deepseek.com'), 'https://api.deepseek.com');
   assert.equal(safeBaseUrl('https://api.deepseek.com/v1'), 'https://api.deepseek.com/v1');
   assert.equal(safeBaseUrl('https://api.deepseek.com/v1/'), 'https://api.deepseek.com/v1');
@@ -252,7 +252,7 @@ test('ai-host: base URL must not reach the internet over plain http or the metad
   ]) assert.equal(safeBaseUrl(bad), '', `${bad} must be rejected`);
 });
 
-test('ai-host: hostile base URL falls back to a local reply instead of calling it', async () => {
+test('ai-host: base URL berbahaya jatuh ke balasan lokal, bukan dipanggil', async () => {
   let called = '';
   const replies = [];
   const host = createAiHost({
@@ -267,7 +267,7 @@ test('ai-host: hostile base URL falls back to a local reply instead of calling i
   assert.equal(replies[0]?.source, 'local');
 });
 
-test('ai-host: a reply that obeys the 25-word persona is used, not thrown away', async () => {
+test('ai-host: balasan yang mengikuti persona 25 kata dipakai, bukan dibuang', async () => {
   // Bug nyata: batas 90 karakter milik komentar dipakai untuk balasan AI, sedangkan
   // persona meminta maksimal 25 kata. 25 kata bahasa Indonesia lewat 100 karakter,
   // jadi SEMUA balasan wajar dibuang dan diganti kalimat cadangan.
@@ -285,7 +285,7 @@ test('ai-host: a reply that obeys the 25-word persona is used, not thrown away',
   }
 });
 
-test('ai-host: a normal long comment still reaches the model', async () => {
+test('ai-host: komentar panjang yang wajar tetap sampai ke model', async () => {
   // Komentar TikTok boleh 150 karakter. Batas 90 membuangnya diam-diam sebelum AI melihat.
   const panjang = 'Kak, aku mau cerita dong, hari ini aku baru pertama kali nonton live kamu dan ternyata seru banget, aku sampai lupa waktu!';
   assert.ok(panjang.length > 90 && panjang.length <= 150, 'komentar wajar, masih di bawah batas TikTok');
@@ -303,7 +303,7 @@ test('ai-host: a normal long comment still reaches the model', async () => {
   assert.equal(out[0].source, 'ai');
 });
 
-test('ai-host: every event kind has a core fallback, even without a theme fallback', async () => {
+test('ai-host: setiap jenis event punya fallback inti, bahkan tanpa fallback tema', async () => {
   // Kalau core hanya punya "netral", gift di tema tanpa ai.fallback memanggil pick(undefined)
   // dan server mati. Setiap jenis event harus punya kalimat.
   for (const ev of [
@@ -325,7 +325,7 @@ test('ai-host: every event kind has a core fallback, even without a theme fallba
   }
 });
 
-test('ai-host: an over-long reply is trimmed at a sentence, not thrown away', async () => {
+test('ai-host: balasan yang terlalu panjang dipotong di akhir kalimat, bukan dibuang', async () => {
   // Model kadang mengabaikan "maksimal 25 kata". Dulu balasan seperti itu dibuang
   // seluruhnya dan diganti kalimat cadangan. Sekarang dipotong di batas kalimat.
   const panjang = 'Halo Rina, terima kasih banyak sudah mampir ke live kami malam ini. Semoga harimu menyenangkan dan rezekimu lancar selalu ya. Jangan lupa istirahat yang cukup dan sampai jumpa besok malam di live lagi!';
@@ -339,13 +339,13 @@ test('ai-host: an over-long reply is trimmed at a sentence, not thrown away', as
   assert.ok(!replies[0].text.includes('Jangan lupa istirahat'), 'kalimat yang tidak muat dibuang');
 });
 
-test('ai-host: a normal comment is still dropped when it is too long, not cut', () => {
+test('ai-host: komentar biasa tetap dibuang saat terlalu panjang, bukan dipotong', () => {
   // Untuk komentar, memotong berbahaya: artinya berubah. Komentar kepanjangan dibuang.
   const panjang = 'kata '.repeat(40);
   assert.equal(readableChat(panjang, [], 150), '', 'komentar lebih dari 150 karakter dibuang utuh');
 });
 
-test('ai-host: a fetch that never settles cannot freeze the host', async () => {
+test('ai-host: fetch yang tidak pernah selesai tidak bisa membekukan host', async () => {
   // Bug nyata: abort hanya berhasil kalau fetch menghormati signal. Kalau koneksi
   // menggantung diam-diam, busy tidak pernah dilepas dan host berhenti membalas selamanya.
   const out = [];
@@ -366,7 +366,7 @@ test('ai-host: a fetch that never settles cannot freeze the host', async () => {
   assert.equal(out.length, 2);
 });
 
-test('ai-host: the cooldown holds even when nothing is queued yet', async () => {
+test('ai-host: cooldown tetap berlaku walau belum ada yang antre', async () => {
   // Bug nyata: jeda hanya hidup selama timer menunggu antrean. Begitu timer habis
   // tanpa antrean, komentar berikutnya dibalas seketika dan aiCooldownMs tidak
   // berefek sama sekali. Sekarang jeda dihitung dari waktu balasan terakhir.
@@ -386,7 +386,7 @@ test('ai-host: the cooldown holds even when nothing is queued yet', async () => 
   assert.equal(times.length, sebelum + 1, 'antrean tetap jalan setelah jeda lewat');
 });
 
-test('ai-host: a big gift still jumps the cooldown', async () => {
+test('ai-host: gift besar tetap mendahului cooldown', async () => {
   // Gift besar tidak boleh menunggu: itu yang membuat penonton merasa dihargai.
   const times = [];
   const isi = [];

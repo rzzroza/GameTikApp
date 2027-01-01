@@ -1,4 +1,4 @@
-// Open Stream: shared core. Live source -> pipeline -> WebSocket -> theme (overlay) + app pages.
+// Open Stream: inti bersama. Sumber live -> pipeline -> WebSocket -> tema (overlay) + halaman aplikasi.
 
 import http from 'node:http';
 import fs from 'node:fs';
@@ -26,13 +26,13 @@ import {
 } from './remote.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-// A project repo (e.g. one live channel) can use this kit while keeping its themes + data elsewhere:
-//   KIT_THEMES_DIR  the project's theme folder (takes priority over the kit's themes/)
-//   KIT_DATA_DIR    data folder (edited rules, live session, voice...)
-//   KIT_CONFIG      the project's config file (overrides the kit's config.json)
+// Repo proyek (misalnya satu kanal live) bisa memakai kit ini sambil menyimpan tema dan datanya di tempat lain:
+//   KIT_THEMES_DIR  folder tema proyek (didahulukan atas themes/ milik kit)
+//   KIT_DATA_DIR    folder data (aturan hasil sunting, sesi live, suara...)
+//   KIT_CONFIG      berkas config proyek (menimpa config.json milik kit)
 const DATA = path.resolve(process.env.KIT_DATA_DIR || path.join(ROOT, 'data'));
 const THEME_DIRS = [process.env.KIT_THEMES_DIR, path.join(ROOT, 'themes')].filter(Boolean).map((d) => path.resolve(d));
-// config.json holds the defaults (in git); choices changed at runtime (channel, source, theme) are saved separately in data/settings.json
+// config.json menyimpan nilai bawaan (masuk git); pilihan yang diubah saat berjalan (kanal, sumber, tema) disimpan terpisah di data/settings.json
 const SETTINGS_FILE = path.join(DATA, 'settings.json');
 // Berkas yang ada tapi tidak bisa dibaca adalah kerusakan, bukan "belum ada".
 // Sebelumnya keduanya sama-sama menghasilkan {}, jadi setelan pengguna kembali ke
@@ -55,11 +55,11 @@ const EXPLICIT_CONTROL_TOKEN = Boolean(process.env.KIT_CONTROL_TOKEN || config.c
 if (process.env.KIT_ALLOW_LAN) config.allowLan = process.env.KIT_ALLOW_LAN === '1' || process.env.KIT_ALLOW_LAN === 'true';
 if (process.env.KIT_PREVIEW) config.autoConnect = false; // `pnpm preview`: local demo without connecting to a TikTok room
 export const PORT = Number(process.env.PORT || config.port || 3939);
-// host: one address or a list ("127.0.0.1,192.168.78.191" / ["127.0.0.1", "..."]).
+// host: satu alamat atau daftar ("127.0.0.1,192.168.78.191" / ["127.0.0.1", "..."]).
 const configuredHost = process.env.HOST || config.host || '127.0.0.1';
 const loopback = ['127.0.0.1', 'localhost'].includes(String(configuredHost));
-// Bind every interface so LAN control can be turned on from /server without restarting; requests from
-// non-local hosts still require allowLan plus the control token (see hostOk/tokenAccepted).
+// Bind semua antarmuka supaya kontrol LAN bisa dinyalakan dari /server tanpa restart; permintaan dari
+// host non-lokal tetap wajib allowLan plus token kontrol (lihat hostOk/tokenAccepted).
 const HOSTS = [].concat(loopback && !process.env.KIT_LOOPBACK_ONLY ? '0.0.0.0' : configuredHost).flatMap((h) => String(h).split(',')).map((h) => h.trim()).filter(Boolean);
 const LAN_CAPABLE = HOSTS.some((h) => h === '0.0.0.0' || h === '::');
 const require = createRequire(import.meta.url);
@@ -89,8 +89,8 @@ const tts = createTTS({
   onFallback: (r) => broadcast({ type: 'event', ev: { kind: 'speak', at: Date.now(), text: r.text, about: r.meta?.about || '', for: r.meta?.for || '' } }),
 });
 
-/** Speak a line in the theme's voice (if enabled). */
-// Draw readings, gifts, titles and goals jump the queue; greetings for joiners and chat read-outs play only when idle
+/** Ucapkan satu kalimat dengan voice tema (bila diaktifkan). */
+// Ucapan undian, gift, gelar dan target menyalip antrean; sapaan pendatang dan komentar yang dibacakan hanya diputar saat antrean lengang
 const PRIORITY = new Set(['draw', 'gift', 'giftEffect', 'title', 'goal', 'game', 'round', 'result', 'ranking']);
 const LOW = new Set(['join', 'like', 'member']);
 const CACHED = new Set(['draw', 'prompt', 'periodic']); // fixed lines: pre-synthesized, played instantly next time
@@ -111,7 +111,7 @@ function speak(text, meta = {}) {
   const spoken = speakNumbers(text);
   const prosody = CACHED.has(about) ? picked.prosody : naturalProsody(picked.prosody, spoken);
   const go = () => tts.say(spoken, { voice: picked.voice, prosody, meta, fallback: v.fallback, priority: PRIORITY.has(about) || Boolean(meta.priority), low, cache: CACHED.has(about) });
-  // voice.delay: { "draw": 2300 } waits to sync with the visuals (the fortune card opens after the fortune-stick cup is shaken)
+  // voice.delay: { "draw": 2300 } menunda ucapan agar sinkron dengan visualnya (kartu ramalan terbuka setelah cangkir batang ramalan dikocok)
   const wait = Number(v.delay?.[about]) || 0;
   if (wait) setTimeout(go, wait); else go();
 }
@@ -123,7 +123,7 @@ function voiceCfg() {
   return { ...v, cooldown: { ...(v.cooldown || {}), chat: every * 1000 } };
 }
 
-/** Pre-synthesize fixed lines: readings for every draw item (templates without a viewer name), periodic chants, interaction prompts. */
+/** Siapkan kalimat tetap lebih dulu: bacaan untuk tiap item undian (template tanpa nama penonton), seruan berkala, prompt interaksi. */
 function warmDraws() {
   const v = theme.voice || {};
   if (!v.enabled) return;
@@ -133,7 +133,7 @@ function warmDraws() {
   for (const t of v.draw || []) {
     const used = [...t.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
     for (const d of Object.values(theme.draws || {})) for (const [i, it] of (d.items || []).entries()) {
-      // lines that still need a per-viewer name / message (which the draw item doesn't provide) can't be pre-synthesized
+      // kalimat yang masih butuh nama atau pesan penonton (yang tidak disediakan item undian) tidak bisa disiapkan lebih dulu
       if (used.some((k) => personal.includes(k) && !(k in it))) continue;
       texts.push(fill(t, { n: i + 1, ...Object.fromEntries(Object.entries(it).map(([k, x]) => [k, Array.isArray(x) ? x.join(', ') : x])) }));
     }
@@ -142,7 +142,7 @@ function warmDraws() {
   if (n) console.log(`[suara] ${n} kalimat tetap disiapkan di latar belakang`);
 }
 
-/** Every event bound for the overlay passes through here: remember what viewers said, speak lines from the theme's templates. */
+/** Semua event untuk overlay lewat sini: ingat apa yang penonton katakan, ucapkan kalimat dari template tema. */
 function emitEvent(ev) {
   telemetry.record(ev);
   if (ev.kind === 'chat') { voice.remember(ev.user?.id, ev.text, voiceCfg().blockWords); lastChatAt = Date.now(); crowd.hit(); }
@@ -154,7 +154,7 @@ function emitEvent(ev) {
       ...(ev.kind === 'gift' ? { label: ev.label || ev.gift?.name || 'Hadiah', coins: ev.total || 0, count: ev.count || 1 } : {}),
     });
   }
-  // chat commands with a draw: the server draws so the overlay and the voice share one result
+  // perintah chat dengan undian: server yang mengundi supaya overlay dan suara memakai hasil yang sama
   if (ev.kind === 'command' && typeof ev.draw === 'string') { const d = draws.pick(theme.draws, ev.draw, ev.user?.id || ''); if (d) ev.draw = d; else delete ev.draw; }
   broadcast({ type: 'event', ev });
   if (!ev.test) speak(voice.line(voiceCfg(), ev), { for: ev.user?.id || '', about: ev.draw ? 'draw' : ev.kind });
@@ -220,7 +220,7 @@ function activate(themeId) {
 }
 activate(process.env.THEME || config.theme || 'starter');
 
-// ---------- Periodic content (chants, prompts, questions...) when chat is quiet ----------
+// ---------- Konten berkala (seruan, prompt, pertanyaan...) saat chat lengang ----------
 function schedulePeriodic() {
   clearInterval(periodicTimer);
   const p = theme.periodic || {};
@@ -229,14 +229,14 @@ function schedulePeriodic() {
   const every = Math.max(0.5, Number(p.everyMinutes) || 3) * 60000;
   periodicTimer = setInterval(() => {
     if (!themeSettings.periodicEnabled) return;
-    // only runs once the room has been quiet for a while (default: 20 seconds without events)
+    // hanya jalan setelah ruangan lengang beberapa saat (bawaan: 20 detik tanpa event)
     const quiet = (Number(p.quietSeconds ?? 20) || 0) * 1000;
     if (engine.lastEventAt && Date.now() - engine.lastEventAt < quiet) return;
     firePeriodic(items[periodicIdx++ % items.length]);
   }, every);
   periodicTimer.unref?.();
 }
-// ---------- Interaction prompts when chat is quiet ----------
+// ---------- Prompt interaksi saat chat lengang ----------
 // theme.json "prompts": { "everySeconds": 90, "quietSeconds": 25, "items": ["Ketik halo untuk menyapa...", { "text": "...", "say": "..." }] }
 function schedulePrompts() {
   clearInterval(promptTimer);
@@ -315,7 +315,7 @@ const isRemoteHost = (h) => {
   if (EXTRA_TUNNEL_HOSTS.has(name)) return true; // tunnel luar selalu dianggap remote: wajib token
   return name === TUNNEL_HOST || (!localHostNames.has(name) && Boolean(config.allowLan));
 };
-// Local means a loopback socket AND a local Host header: a LAN client spoofing Host: localhost is still remote.
+// Lokal berarti socket loopback DAN header Host lokal: klien LAN yang memalsukan Host: localhost tetap dihitung jarak jauh.
 const isLocalReq = (req) => isLocalSocket(req.socket?.remoteAddress) && !isRemoteHost(req.headers.host);
 const isRemoteReq = (req) => !isLocalReq(req);
 const remoteLoginPage = () => `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0F0F10"><title>Masuk kontrol jarak jauh · Open Stream</title><link rel="stylesheet" href="/pwa/app.css"></head><body><div class="wrap"><header class="topbar"><a class="brandmark" href="/" aria-label="Open Stream"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M9.5 2h5A4.5 4.5 0 0 1 19 6.5v11a4.5 4.5 0 0 1-4.5 4.5h-5A4.5 4.5 0 0 1 5 17.5v-11A4.5 4.5 0 0 1 9.5 2Zm1 7.1v5.8l4.6-2.9-4.6-2.9Z"/></svg></a><h1>Kontrol jarak jauh</h1><div class="topbar-actions"></div></header><main class="page-stack"><section class="span-2" style="grid-column:1/-1"><h2>Token kontrol diperlukan</h2><p class="note" style="margin-top:0">Masukkan token kontrol dari halaman Server di perangkat yang menjalankan live.</p><form id="remoteLogin" style="display:grid;gap:14px;margin-top:14px"><div class="field"><label for="remoteTokenInput">Token kontrol</label><input id="remoteTokenInput" type="password" autocomplete="off" required></div><p class="note" id="remoteErr" role="alert"></p><div class="row"><button class="btn primary" type="submit">Masuk</button></div></form></section></main></div><script>document.getElementById('remoteLogin').addEventListener('submit',(e)=>{e.preventDefault();const t=document.getElementById('remoteTokenInput').value.trim();if(!t){document.getElementById('remoteErr').textContent='Isi token terlebih dahulu.';return;}const u=new URL(location.href);u.searchParams.set('token',t);location.href=u.pathname+u.search;});</script></body></html>`;
@@ -374,7 +374,7 @@ function apiJson(res, status, obj) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(obj));
 }
-// Resolves the parsed JSON body, null for invalid JSON, or false when the body exceeds limit.
+// Mengembalikan body JSON yang sudah diparse, null bila JSON tidak sah, atau false bila body melewati batas.
 function readBody(req, limit = 8192) {
   return new Promise((resolve) => {
     let body = '', size = 0, done = false;
@@ -417,7 +417,7 @@ const server = http.createServer(async (req, res) => {
   const hasHost = () => fs.existsSync(path.join(theme.dir, 'host.html'));
   const tokenInfo = requestToken(req, url);
   if (tokenInfo.source === 'query' && tokenInfo.token && isRemoteReq(req)) {
-    // Keep the token in an HttpOnly cookie and remove it from the address bar.
+    // Token disimpan di cookie HttpOnly dan dibersihkan dari address bar.
     const clean = new URL(url.pathname, 'http://x');
     for (const [k, v] of url.searchParams) if (k !== 'token') clean.searchParams.set(k, v);
     res.writeHead(302, {
@@ -556,7 +556,7 @@ const server = http.createServer(async (req, res) => {
     return res.end(session.csv());
   }
   if (p === '/api/theme-files') {
-    // list files in themes/<theme>/assets/<dir> (music, images) so the theme can load whatever the user drops in
+    // daftar berkas di themes/<theme>/assets/<dir> (musik, gambar) supaya tema bisa memuat apa pun yang pengguna taruh di sana
     const dir = String(url.searchParams.get('dir') || '').replace(/[^a-z0-9_-]/gi, '');
     const asked = String(url.searchParams.get('theme') || '');
     const dirFor = (asked && listThemes(THEME_DIRS).find((t) => t.id === asked)?.dir) || theme.dir;
@@ -569,7 +569,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (p.startsWith('/tts/')) return serveFile(res, path.join(DATA, 'tts'), p.slice(5));
   if (p === '/vendor/lottie.min.js') return serveFile(res, path.join(ROOT, 'node_modules', 'lottie-web', 'build', 'player'), 'lottie.min.js');
-  // Three.js untuk theme 3D (scene.json "renderer": "3d"): /vendor/three/three.module.js, /vendor/three/addons/... (examples/jsm)
+  // Three.js untuk tema 3D (scene.json "renderer": "3d"): /vendor/three/three.module.js, /vendor/three/addons/... (contoh dari jsm)
   if (p.startsWith('/vendor/three/addons/')) return serveFile(res, path.join(ROOT, 'node_modules', 'three', 'examples', 'jsm'), p.slice(21));
   if (p.startsWith('/vendor/three/')) return serveFile(res, path.join(ROOT, 'node_modules', 'three', 'build'), p.slice(14));
   // Live2D Cubism: inti model + renderer Pixi. File milik Live2D Inc. dan PixiJS, disajikan apa adanya.
@@ -581,7 +581,7 @@ const server = http.createServer(async (req, res) => {
     const t = listThemes(THEME_DIRS).find((x) => x.id === id);
     if (!t) return res.writeHead(404).end('Not found');
     const rel = rest.join('/');
-    // Only the active theme has matching game state; stale links go to the active overlay.
+    // Hanya tema aktif yang punya status game yang cocok; tautan usang diarahkan ke overlay aktif.
     if (t.id !== theme.id && (rel === '' || rel === 'index.html')) return res.writeHead(302, { Location: `/overlay${url.search}` }).end();
     return serveFile(res, t.dir, rel || 'index.html');
   }
@@ -667,7 +667,7 @@ const publicTheme = (orient) => {
     scene: v.scene, goals: theme.goals, hosts: v.hosts,
   };
 };
-// The overlay needs the rules to build its "what each gift does" table; includes names and images of gifts seen so far
+// Overlay butuh aturan untuk menyusun tabel "hadiah ini memicu apa"; termasuk nama dan gambar gift yang sudah pernah masuk
 const guideData = () => ({ rules, gifts: catalog.list().map((g) => ({ id: g.id, name: g.name, coins: g.coins, image: g.image })) });
 
 function init(ws) {
@@ -689,7 +689,7 @@ const CONTROL = {
   crowd(m) { demo.crowd(m.n, (config.maxJoinsPerSecond || 15) * 0.8); },
   demo(m) { demo.auto(Number(m.rate) || 0, { gifts: manager.status.state === 'idle' }); pushState(); }, // connected to a real live: the simulator creates no gifts
   test(m) {
-    // Fire a theme action directly to preview the effect, without adding points
+    // Picu aksi tema langsung untuk pratinjau efeknya, tanpa menambah poin
     const a = theme.actions.find((x) => x.id === m.action);
     if (!a) return;
     const p = session.active(1)[0] || { id: 'test', name: 'Penguji', avatar: '', coins: 0, title: '', rank: 0 };
@@ -719,7 +719,7 @@ const CONTROL = {
   },
   async aiTest(m) {
     if (!aiHost) return;
-    // short: one test per 5s per server, so a stuck client cannot burn the API quota
+    // shortcut: satu tes per 5 detik per server, supaya klien yang macet tidak menghabiskan kuota API
     const now = Date.now();
     if (now - lastAiTestAt < 5000) return;
     lastAiTestAt = now;
@@ -797,7 +797,7 @@ const manager = createManager({
   config,
   onEvent: (ev) => engine.ingest(ev),
   onStatus: (st) => {
-    // once a real live is connected, turn off the simulator: only real viewers from here on
+    // setelah live sungguhan tersambung, simulator dimatikan: mulai sekarang hanya penonton nyata
     if (st?.state === 'connected' && demo.running) { demo.stop(); console.log('[live] tersambung, simulasi dimatikan'); }
     pushState();
   },

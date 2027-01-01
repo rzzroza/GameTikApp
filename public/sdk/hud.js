@@ -1,4 +1,4 @@
-// Kit.hud: built-in overlay UI. Turn parts on / off and change their text in theme.json "hud", change colors in "colors".
+// Kit.hud: UI overlay bawaan. Nyalakan / matikan bagian dan ubah teksnya di theme.json "hud", ubah warna di "colors".
 //   "hud": {
 //     "title":   { "text": "Nama channel", "sub": "Baris kedua" },   judul di bagian atas
 //     "counters": true,                                             orang di panggung, penonton, suka, jam sesi
@@ -8,10 +8,10 @@
 //     "ticker": { "title": "Gift terbaru", "size": 5 },             daftar gift terakhir
 //     "goal": true,                                                 bar target
 //     "guide":  { "title": "Cara ikut" },                           panel cara ikut dari aturan
-//     "safeTop": 150                                            space left free at the top for the TikTok UI
+//     "safeTop": 150                                            ruang yang dibiarkan kosong di atas untuk UI TikTok
 //   }
-// Draws (theme.json "draws") are shown in the center panel: the draw's "title" and "text" fields.
-// A theme that wants its own UI assigns Kit.hud = { init, giftCard, ticker, state, guide, toast, periodic, draw, remember, reset } in theme.js.
+// Undian (theme.json "draws") tampil di panel tengah: field "title" dan "text" milik undian.
+// Tema yang ingin UI sendiri mengisi Kit.hud = { init, giftCard, ticker, state, guide, toast, periodic, draw, remember, reset } di theme.js.
 
 (function () {
   const K = window.Kit;
@@ -80,7 +80,7 @@
     let y = top;
     if (cfg.title) { root.insertAdjacentHTML('beforeend', `<div class="kit-title kit-panel" style="top:${y}px"><h1>${esc(cfg.title.text || theme.name)}</h1>${cfg.title.sub ? `<p>${esc(cfg.title.sub)}</p>` : ''}</div>`); y += cfg.title.sub ? 118 : 92; }
     if (cfg.counters) { root.insertAdjacentHTML('beforeend', `<div class="kit-counters" style="top:${y}px"><div data-c="people">Orang 0</div><div data-c="viewers">Tonton 0</div><div data-c="likes">Suka 0</div><div data-c="clock">Waktu 00:00</div></div>`); y += 58; }
-    const cardY = cfg.giftCard?.top ?? y + 6;  // a theme sets "giftCard": { "top": 1480 } so the card does not cover the main subject (statue, stage)
+    const cardY = cfg.giftCard?.top ?? y + 6;  // tema menyetel "giftCard": { "top": 1480 } supaya kartu tidak menutupi subjek utama (patung, panggung)
     if (cfg.giftCard !== false) root.insertAdjacentHTML('beforeend', `<div class="kit-card kit-panel" style="top:${cardY}px"><div class="who"></div><div class="what"></div><div class="quote"></div></div>`);
     const sideY = cfg.sideTop ?? y + 196;
     if (cfg.guide) root.insertAdjacentHTML('beforeend', `<div class="kit-side kit-panel kit-guide" style="left:24px;top:${sideY}px"><h3>${esc(cfg.guide.title || 'Cara ikut')}</h3><ul></ul></div>`);
@@ -118,7 +118,7 @@
     el.textContent = `Waktu ${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   }
 
-  // ---------- Shout-out card ----------
+  // ---------- Kartu ucapan ----------
   const cardQ = [];
   let cardBusy = false;
   function giftCard(ev) {
@@ -152,7 +152,7 @@
     ul.innerHTML = tickerItems.map((e) => `<li><span class="nm">${esc(e.user?.name)}</span><span class="c">${esc(e.label || e.gift?.name)}${e.count > 1 ? ' ×' + e.count : ''}</span></li>`).join('');
   }
 
-  // ---------- State ----------
+  // ---------- Status ----------
   function state(s, peopleCount) {
     if (!root) return;
     const set = (k, v) => { const el = $(`[data-c="${k}"]`, root); if (el) el.textContent = v; };
@@ -171,7 +171,7 @@
     if (g && ge) { $('.gl', ge).textContent = g.label; $('.gv', ge).textContent = `${fmt(g.value)} / ${fmt(g.target)}`; $('.fill', ge).style.width = `${Math.round(g.progress * 100)}%`; }
   }
 
-  // ---------- How-to-join panel generated from the rules ----------
+  // ---------- Panel cara ikut yang dibuat dari aturan ----------
   function guide(data, chars) {
     const ul = root && $('.kit-guide ul', root);
     if (!ul || !data?.rules) return;

@@ -1,5 +1,5 @@
-// State of one live session: players, leaderboard, titles, goals, stats.
-// Saved to a file so restarting the server (or a power cut) mid-live doesn't lose the leaderboard.
+// Status satu sesi live: pemain, papan peringkat, gelar, target, statistik.
+// Disimpan ke berkas supaya server yang dimulai ulang (atau listrik padam) di tengah live tidak kehilangan papan peringkat.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,7 +26,7 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
     try {
       const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
       s = { ...blank(), ...saved, goals: blank().goals.map((g) => ({ ...g, reached: saved.goals?.find((x) => x.id === g.id)?.reached || 0 })) };
-    } catch { /* no previous session yet */ }
+    } catch { /* belum ada sesi sebelumnya */ }
   }
 
   let saveTimer = null;
@@ -36,7 +36,7 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file + '.tmp', JSON.stringify(s));
       fs.renameSync(file + '.tmp', file);
-    } catch { /* next save retries */ }
+    } catch { /* penyimpanan berikutnya akan mencoba lagi */ }
   }
   function save() {
     if (!file || saveTimer) return;
@@ -88,7 +88,7 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
     return { player: p, isNew };
   }
 
-  /** Increment a metric; returns the goals just reached. */
+  /** Tambah satu metrik; mengembalikan target yang baru tercapai. */
   function bump(metric, n) {
     s.totals[metric] = (s.totals[metric] || 0) + n;
     touchRev();
@@ -102,7 +102,7 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
     return hits;
   }
 
-  /** Add coins to the gifter; returns the new title if they just ranked up. */
+  /** Tambahkan koin ke pengirim gift; mengembalikan gelar baru kalau dia baru naik peringkat. */
   function addCoins(p, coins) {
     p.coins += coins;
     p.gifts += 1;
@@ -127,7 +127,7 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
     share: (p) => Number(p.shares) || 0,
     active: (p) => (Number(p.likes) || 0) + (Number(p.chats) || 0) + (Number(p.gifts) || 0),
   };
-  /** Leaderboard for one live-stats category, highest value first. */
+  /** Papan peringkat untuk satu kategori statistik live, nilai tertinggi lebih dulu. */
   function topBy(metric, n = 5) {
     const valueOf = BOARD_METRIC[metric];
     if (!valueOf) return [];

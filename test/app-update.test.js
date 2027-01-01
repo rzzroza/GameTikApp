@@ -9,14 +9,14 @@ const ROOT = path.join(import.meta.dirname, '..');
 const repo = 'rzzroza/OpenStream';
 const asset = (name) => ({ name, browser_download_url: `https://github.com/${repo}/releases/download/v2.0.0-build.7/${name}` });
 
-test('app-update: build number comes from release tags', () => {
+test('app-update: nomor build diambil dari tag rilis', () => {
   assert.equal(buildNumberFromTag('v2.0.0-build.12'), 12);
   assert.equal(buildNumberFromTag('2.0.0-build.3'), 3);
   assert.equal(buildNumberFromTag('v1.0.0'), null);
   assert.equal(buildNumberFromTag(''), null);
 });
 
-test('app-update: picks the APK matching the device ABI, falls back to universal', () => {
+test('app-update: memilih APK yang cocok dengan ABI perangkat, fallback ke universal', () => {
   const release = {
     tag_name: 'v2.0.0-build.7',
     assets: [
@@ -34,7 +34,7 @@ test('app-update: picks the APK matching the device ABI, falls back to universal
   assert.equal(pickApkAsset({ assets: [{ name: 'x.apk', browser_download_url: 'http://evil.example/x.apk' }] }), null);
 });
 
-test('app-update: compares latest build with installed build', () => {
+test('app-update: membandingkan build terbaru dengan build terpasang', () => {
   const release = {
     tag_name: 'v2.0.0-build.12',
     assets: [asset('openstream-2.0.0-build.12-arm64-v8a.apk')],
@@ -46,7 +46,7 @@ test('app-update: compares latest build with installed build', () => {
   assert.equal(checkUpdate(11, { tag_name: 'v2.0.0-build.12', assets: [] }).available, false);
 });
 
-test('app-update: install URL must be a release APK of the configured repo', () => {
+test('app-update: URL pemasangan harus APK rilis dari repo yang dikonfigurasi', () => {
   const url = `https://github.com/${repo}/releases/download/v2.0.0-build.12/openstream-2.0.0-build.12-arm64-v8a.apk`;
   assert.equal(isAllowedApkUrl(url, repo), true);
   assert.equal(isAllowedApkUrl(url, 'someone/other'), false);

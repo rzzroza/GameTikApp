@@ -134,13 +134,13 @@ function init() {
       }
       latest = checkUpdate(currentBuild, release, abi);
       checked = true;
-      // Putusan "Nanti" hanya berlaku untuk rilis yang ditolak saat itu. Setelah build di
+      // Keputusan "Nanti" hanya berlaku untuk rilis yang ditolak saat itu. Setelah build di
       // perangkat naik, penanda lama tidak relevan dan dibiarkan menumpuk di localStorage.
       if (readDismissed() && latest.tag && readDismissed() !== latest.tag) {
         try { localStorage.removeItem(DISMISS_KEY); } catch {}
       }
-      // Draft release is skipped by /releases/latest, so currentBuild can be newer than the
-      // reported tag. Never claim "up to date" when the app is ahead of what we can see.
+      // Rilis draf dilewati oleh /releases/latest, jadi currentBuild bisa lebih baru dari
+      // tag yang dilaporkan. Jangan pernah menyatakan "sudah terbaru" saat aplikasi lebih maju dari yang terlihat.
       const aheadOfReported = latest.latestBuild != null && currentBuild > latest.latestBuild;
       if (!latest.available) {
         showAvailable(false);

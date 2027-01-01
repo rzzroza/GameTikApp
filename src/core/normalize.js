@@ -1,5 +1,5 @@
-// Convert raw data from every source (tiktok-live-connector, TikFinity, simulator) into ONE common event shape.
-// Field names differ between library versions and between sources, so read defensively.
+// Ubah data mentah dari semua sumber (tiktok-live-connector, TikFinity, simulator) menjadi SATU bentuk event yang sama.
+// Nama field berbeda antar versi library dan antar sumber, jadi bacalah secara defensif.
 
 const KIND_ALIASES = {
   member: 'member', join: 'member', viewerjoin: 'member',
@@ -30,7 +30,7 @@ export function normUser(data = {}) {
   const u = data.user || data.userData || data.author || data;
   const uniqueId = text(u.uniqueId, u.unique_id, u.displayId, u.username, data.uniqueId);
   const id = text(u.userId, u.user_id, u.id, data.userId, uniqueId, u.nickname) || 'tanpa-nama';
-  // Prefer JPEG/PNG images: some embedded browsers (older OBS) can't decode TikTok's WebP
+  // Utamakan gambar JPEG/PNG: sebagian browser tertanam (OBS lama) tidak bisa men-decode WebP milik TikTok
   const pics = [
     u.profilePictureUrl, u.profilePictureUrls, u.profilePicture?.urls, u.profilePicture?.urlList,
     u.avatarThumb?.urlList, u.avatarThumb?.mUrls, u.avatarMedium?.urlList, u.avatarMedium?.mUrls,
@@ -56,13 +56,13 @@ function normGift(data) {
     unitCoins: Math.max(0, Number(d.diamondCount ?? d.diamond_count ?? ext.diamond_count ?? data.diamondCount) || 0) || 1,
     streakable: type === 1,
     repeatCount,
-    // if the source doesn't report repeatEnd, treat the gift as final
+    // kalau sumber tidak melaporkan repeatEnd, anggap gift sudah final
     repeatEnd: data.repeatEnd === undefined ? true : Boolean(data.repeatEnd),
     groupId: text(data.groupId, data.group_id),
   };
 }
 
-/** One raw event → a common event, or null if unused. */
+/** Satu event mentah → event umum, atau null kalau tidak dipakai. */
 export function normalize(kindName, data = {}) {
   let kind = kindOf(kindName);
   if (!kind) return null;
@@ -84,7 +84,7 @@ export function normalize(kindName, data = {}) {
   return ev;
 }
 
-/** TikFinity message: {event, data} or an array of them. */
+/** Pesan TikFinity: {event, data} atau larik berisi keduanya. */
 export function normalizeTikFinity(raw) {
   let msg = raw;
   if (Buffer.isBuffer(msg)) msg = msg.toString('utf8');

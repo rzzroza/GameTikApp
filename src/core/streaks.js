@@ -1,6 +1,6 @@
-// Gift streaks (combos): TikTok resends the same gift several times with an increasing repeatCount
-// (1, 2, 3...) followed by a final repeatEnd. Only the INCREMENT is counted so coins aren't double-counted,
-// while still reacting to each combo beat right away instead of waiting for the end.
+// Streak gift (combo): TikTok mengirim ulang gift yang sama beberapa kali dengan repeatCount yang naik
+// (1, 2, 3...) lalu diakhiri repeatEnd. Yang dihitung hanya TAMBAHANNYA supaya koin tidak terhitung dua kali,
+// tetapi tiap ketukan combo tetap ditanggapi langsung tanpa menunggu akhir streak.
 
 export function createStreaks({ ttlMs = 60000 } = {}) {
   const last = new Map(); // key -> { count, at }

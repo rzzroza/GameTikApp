@@ -1,14 +1,14 @@
-// Kit.geometry: perspective and standing-spot calculations from scene.json. Does not touch the DOM (usable in tests).
+// Kit.geometry: hitungan perspektif dan titik berdiri dari scene.json. Tidak menyentuh DOM (bisa dipakai di tes).
 //
-// scene.json (coordinates in the 1080x1920 frame of the background image):
-//   horizonY            horizon line (where floorboards and carpets converge)
-//   person              { refY, refHeight, exponent }  a person is refHeight px tall when standing at y = refY;
-//                       closer means larger, by the power `exponent` (1 = true perspective, smaller = more uniform size, fits more people)
-//   floor               { top, bottom, left, right }   floor area for the crowd
-//   aisle               { x, half: [[y1, w1], [y2, w2]], lane }  center aisle (half-width by depth), walking lane
-//   spacing             { col, row }   horizontal / vertical spacing relative to person height (default 0.74 / 0.36)
-//   obstacles           [{ x0, x1, y0, y1 }]  areas where no one is placed (pillar bases, tables...)
-//   seats               [[x, y], ...]  seats of honor in priority order
+// scene.json (koordinat dalam bingkai 1080x1920 gambar latar):
+//   horizonY            garis horizon (tempat papan lantai dan karpet bertemu)
+//   person              { refY, refHeight, exponent }  orang setinggi refHeight px saat berdiri di y = refY;
+//                       makin dekat makin besar, mengikuti pangkat `exponent` (1 = perspektif sebenarnya, makin kecil makin seragam ukurannya, makin banyak orang muat)
+//   floor               { top, bottom, left, right }   area lantai untuk kerumunan
+//   aisle               { x, half: [[y1, w1], [y2, w2]], lane }  lorong tengah (setengah lebar menurut kedalaman), jalur berjalan
+//   spacing             { col, row }   jarak horizontal / vertikal relatif terhadap tinggi orang (bawaan 0.74 / 0.36)
+//   obstacles           [{ x0, x1, y0, y1 }]  area yang tidak ditempati siapa pun (dasar pilar, meja...)
+//   seats               [[x, y], ...]  kursi kehormatan sesuai urutan prioritas
 
 (function (root) {
   const DEFAULTS = {
@@ -32,14 +32,14 @@
     return s;
   }
 
-  /** Person height (resting pose) at depth y. */
+  /** Tinggi orang (pose berdiri diam) pada kedalaman y. */
   function personH(s, y) {
     const { refY, refHeight, exponent } = s.person;
     const ratio = Math.max(0.2, (y - s.horizonY) / Math.max(1, refY - s.horizonY));
     return refHeight * Math.pow(ratio, exponent);
   }
 
-  /** Aisle half-width at y (linear interpolation between the two measured points). */
+  /** Setengah lebar lorong pada y (interpolasi linear antara dua titik ukur). */
   function aisleHalf(s, y) {
     if (!s.aisle) return 0;
     const [[y1, w1], [y2, w2]] = s.aisle.half;
@@ -49,7 +49,7 @@
 
   const blocked = (s, x, y, pad) => s.obstacles.some((o) => x > o.x0 - pad && x < o.x1 + pad && y > o.y0 && y < o.y1);
 
-  /** Standing spots on the floor at spacing `density` (1 = densest, 1.6 = sparse). Order: nearest the altar / stage first, then nearest the center aisle. */
+  /** Titik berdiri di lantai dengan jarak `density` (1 = paling rapat, 1.6 = jarang). Urutan: paling dekat altar / panggung dulu, lalu paling dekat lorong tengah. */
   function buildSlots(scene, density = 1) {
     const s = scene.horizonY !== undefined && scene.person?.refY ? scene : normalize(scene);
     const list = [];
@@ -65,7 +65,7 @@
   }
 
   const LEVELS = [1.7, 1.35, 1.0];
-  /** Standing spots for a given headcount: sparse when the room is empty (still looks full), dense when it is crowded. */
+  /** Titik berdiri untuk jumlah orang tertentu: jarang saat ruangan kosong (tetap terlihat penuh), rapat saat ramai. */
   function layoutFor(scene, count) {
     const s = normalize(scene);
     for (const d of LEVELS) {

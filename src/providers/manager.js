@@ -1,5 +1,5 @@
-// Live connection manager: picks the source, retries automatically (backoff 2s → 30s), switches sources in "auto" mode,
-// and watches for "abnormal silence" (connected but no events for a long time → reconnect).
+// Manajer koneksi live: memilih sumber, mencoba ulang otomatis (backoff 2s → 30s), berganti sumber dalam mode "auto",
+// dan mengawasi "diam tidak normal" (tersambung tapi tidak ada event lama sekali → reconnect).
 
 import { createTikFinity } from './tikfinity.js';
 import { createConnector } from './connector.js';
@@ -46,7 +46,7 @@ export function createManager({ config, onEvent, onStatus, lastEventAt }) {
       if (name === 'connector' && !wanted.username) { errors.push('konektor: nama akun TikTok belum diisi'); continue; }
       set(failures ? 'reconnecting' : 'connecting', '', name);
       const p = build(name, my);
-      // Connector start can hang on a stuck HTTP lookup; treat it as failed so the retry loop keeps moving.
+      // Connector bisa menggantung pada pencarian HTTP yang macet; anggap gagal supaya loop percobaan ulang tetap jalan.
       const limit = Number(config.connectTimeoutSeconds) || 45;
       let timer;
       try {
@@ -90,8 +90,8 @@ export function createManager({ config, onEvent, onStatus, lastEventAt }) {
     if (!keep) set('idle', '', null);
   }
 
-  // Silence watchdog: the direct source sometimes "hangs" without reporting a disconnect.
-  // For the connector use actual socket traffic when available, since a quiet room is not a dead one.
+  // Pengawas diam: sumber langsung kadang "menggantung" tanpa melaporkan koneksi terputus.
+  // Untuk connector pakai lalu lintas socket sebenarnya bila tersedia, karena room yang sepi bukan room yang mati.
   const watchdog = setInterval(() => {
     if (!active || status.state !== 'connected' || active.name !== 'connector') return;
     const seenAt = Math.max(active.lastActivity?.() || 0, lastEventAt(), connectedAt);

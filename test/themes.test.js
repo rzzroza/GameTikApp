@@ -6,7 +6,7 @@ import { listThemes } from '../src/themes.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-test('template themes are hidden from the public list', () => {
+test('tema template disembunyikan dari daftar publik', () => {
   for (const t of listThemes(path.join(ROOT, 'themes'))) {
     if (t.id.startsWith('template')) assert.equal(t.template, true, `${t.id} must be marked template`);
   }

@@ -1,11 +1,11 @@
-// Light in-memory telemetry: interaction rate, active viewers and game milestones for the host panel.
-// No personal data leaves the server beyond the aggregated top list already shown on overlays.
+// Telemetri ringan di memori: laju interaksi, penonton aktif, dan tonggak game untuk panel host.
+// Tidak ada data pribadi yang keluar dari server selain daftar teratas teragregasi yang sudah tampil di overlay.
 
 export function createTelemetry({ now = Date.now, windowMs = 60000 } = {}) {
   const startedAt = now();
   const events = { chat: 0, gift: 0, follow: 0, share: 0, join: 0 };
-  const users = new Map(); // userId -> last event time
-  const marks = []; // timestamps of interaction events inside the rolling window
+  const users = new Map(); // userId -> waktu event terakhir
+  const marks = []; // stempel waktu event interaksi di dalam jendela bergulir
   let game = { kind: '', finishes: 0, gifts: 0, comments: 0, maxWave: 0, lastReason: '', lastAt: 0 };
 
   function prune() {

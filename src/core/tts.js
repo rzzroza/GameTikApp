@@ -235,7 +235,8 @@ export function createTTS({ dir, cacheDir, onReady, onError, onFallback, maxQueu
       }
       if (ok) audio = Buffer.concat(chunks);
     } else audio = await sekali(text, prosody);
-    if (!audio && opts.fallback === 'local' && process.platform === 'win32') {
+    // repeatOnFail berarti satu timbre saja: suara perangkat Windows tidak boleh menggantikannya.
+    if (!audio && !opts.repeatOnFail && opts.fallback === 'local' && process.platform === 'win32') {
       try { audio = await localSynth(text); ext = 'wav'; } catch (err) { lastErr = err; }
     }
     if (audio && opts.cache && ext === 'mp3') { try { fs.writeFileSync(cacheFile(text, voice, prosody), audio); } catch {} }
@@ -254,14 +255,14 @@ export function createTTS({ dir, cacheDir, onReady, onError, onFallback, maxQueu
   }
 
   /** Sintesis baris lebih awal (yang belum di-cache) di latar belakang supaya saat dibutuhkan langsung diputar. */
-  function warm(texts, voice, prosody) {
+  function warm(texts, voice, prosody, repeatOnFail = false) {
     if (!cacheDir) return 0;
     const v = pickVoice(voice);
     let n = 0;
     for (const raw of texts) {
       const t = String(raw || '').trim().slice(0, 400);
       if (!t || fs.existsSync(cacheFile(t, v, prosody)) || warmQ.some((w) => w.text === t)) continue;
-      warmQ.push({ text: t, opts: { voice: v, cache: true, warm: true, prosody } });
+      warmQ.push({ text: t, opts: { voice: v, cache: true, warm: true, prosody, repeatOnFail } });
       n++;
     }
     pump();

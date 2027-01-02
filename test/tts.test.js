@@ -136,6 +136,46 @@ test('tts: repeatOnFail mengulang sekali lalu tidak memakai suara perangkat', as
   assert.ok(errors.length >= 1, 'sebab kegagalan tetap dilaporkan ke panel');
 });
 
+test('tts: repeatOnFail tidak memakai suara perangkat Windows saat Edge gagal', async () => {
+  // repeatOnFail berarti satu timbre: cadangan System.Speech akan mengganti suara di tengah live.
+  const bin = tmpDir('pwsh-stub');
+  const marker = path.join(bin, 'dipanggil');
+  fs.writeFileSync(path.join(bin, 'pwsh'), `#!/bin/sh\ntouch '${marker}'\nexit 1\n`, { mode: 0o755 });
+  const lamaPath = process.env.PATH;
+  const asli = Object.getOwnPropertyDescriptor(process, 'platform');
+  process.env.PATH = `${bin}${path.delimiter}${lamaPath}`;
+  Object.defineProperty(process, 'platform', { ...asli, value: 'win32' });
+  const fallback = [], errors = [];
+  try {
+    const tts = createTTS({
+      dir: tmpDir('rf-win-out'),
+      synthesize: async () => { throw new Error('jaringan mati'); },
+      onFallback: (r) => fallback.push(r),
+      onError: (m) => errors.push(m),
+    });
+    tts.say('halo semuanya', { voice: 'id-ID-GadisNeural', fallback: 'local', repeatOnFail: true });
+    await wait(600);
+  } finally {
+    Object.defineProperty(process, 'platform', asli);
+    process.env.PATH = lamaPath;
+  }
+  assert.ok(!fs.existsSync(marker), 'suara perangkat Windows tidak boleh dipanggil');
+  assert.equal(fallback.length, 0, 'tidak boleh pindah timbre');
+  assert.ok(errors.length >= 1, 'kegagalan tetap dilaporkan ke panel');
+});
+
+test('tts: warm() ikut repeatOnFail sehingga sintesis latar tidak memakai jalur cadangan', async () => {
+  let attempts = 0;
+  const tts = createTTS({
+    dir: tmpDir('warm-rf-out'),
+    cacheDir: tmpDir('warm-rf-cache'),
+    synthesize: async () => { attempts++; throw new Error('jaringan mati'); },
+  });
+  tts.warm(['kalimat tetap untuk undian'], 'id-ID-GadisNeural', { pitch: '+18%', rate: 0.96 }, true);
+  await wait(600);
+  assert.equal(attempts, 2, 'repeatOnFail di warm berarti dua percobaan, bukan tiga');
+});
+
 test('tts: tanpa izin cadangan, layanan mati tidak mengirim apa pun', async () => {
   const dir = path.join(os.tmpdir(), `kit-tts-tanpa-${process.pid}-${Date.now()}`);
   const log = [];

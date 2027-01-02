@@ -169,7 +169,7 @@ function warmDraws() {
       texts.push(fill(t, { n: i + 1, ...Object.fromEntries(Object.entries(it).map(([k, x]) => [k, Array.isArray(x) ? x.join(', ') : x])) }));
     }
   }
-  const n = tts.warm(texts, v.voice, v.prosody);
+  const n = tts.warm(texts, v.voice, v.prosody, v.repeatOnFail === true);
   if (n) console.log(`[suara] ${n} kalimat tetap disiapkan di latar belakang`);
 }
 

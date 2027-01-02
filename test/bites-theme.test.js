@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadTheme, listThemes, settingValues, redactSettings } from '../src/themes.js';
+import { naturalProsody, voiceFor } from '../src/core/voice.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIR = path.join(ROOT, 'themes', 'bites');
@@ -331,7 +332,18 @@ test('bites: host kedua benar-benar bisa bicara', () => {
   for (const key of ['female', 'male', 'second']) {
     assert.equal(v.voices[key].voice, v.voice, `voices.${key} memakai timbre host utama`);
   }
-  assert.notDeepEqual(v.voices.second.prosody, v.prosody, 'nada host kedua beda dari host utama');
+  // Server memilih host utama lewat voiceFor lalu naturalProsody, host kedua lewat
+  // prosodi mentah voices.second. Bandingkan pitch/rate efektif itu, bukan objek mentah:
+  // kunci sisa seperti `style` membuat notDeepEqual lulus padahal suaranya sama.
+  const sample = 'Halo semuanya teman teman';
+  const efektif = (p) => {
+    const n = naturalProsody(p, sample);
+    return { pitch: parseInt(n.pitch, 10), rate: Number(n.rate) };
+  };
+  const arian = efektif(voiceFor(v, 'female', 'chat').prosody);
+  const lucian = efektif(v.voices.second.prosody);
+  assert.notDeepEqual(lucian, arian, 'nada dan tempo host kedua beda dari host utama');
+  assert.ok(Math.abs(lucian.pitch - arian.pitch) >= 4, `selisih pitch minimal 4 persen, dapat ${arian.pitch} vs ${lucian.pitch}`);
 });
 
 test('bites: overlay menampilkan ucapan host kedua', () => {

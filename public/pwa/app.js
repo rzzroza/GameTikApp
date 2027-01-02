@@ -758,6 +758,9 @@
 
   function init() {
     document.body.classList.add('app');
+    // Halaman aplikasi butuh status bar dan navigasi kembali; overlay yang menyembunyikannya.
+    document.body.classList.remove('os-fullscreen');
+    try { window.LiveApp?.setImmersive?.(false); } catch {}
     initPanelFrame();
     // Navigasi butuh tahu apakah tema aktif punya panel host sendiri. Health murah dan
     // sudah dipanggil halaman lain, jadi tab Panel disembunyikan setelah jawabannya datang.

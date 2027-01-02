@@ -392,6 +392,20 @@ test('bites: teks tertunda dibatasi satu per slot, bukan antrean', () => {
   assert.doesNotMatch(body, /\.push\(/, 'tidak ada antrean yang tumbuh');
 });
 
+test('bites: overlay meminta layar penuh dan halaman aplikasi mengembalikannya', () => {
+  const overlay = read('theme.js');
+  assert.match(overlay, /document\.body\.classList\.add\('os-fullscreen'\)/, 'kelas layar penuh dipasang');
+  assert.match(overlay, /window\.LiveApp\?\.setImmersive\?\.\(true\)/, 'status bar Android disembunyikan');
+  assert.match(overlay, /try \{ window\.LiveApp\?\.setImmersive\?\.\(true\); \} catch \{\}/,
+    'jembatan yang tidak ada tidak boleh menggagalkan overlay');
+
+  // Halaman aplikasi memakai jembatan yang sama untuk mode normal.
+  const app = fs.readFileSync(path.join(ROOT, 'public', 'pwa', 'app.js'), 'utf8');
+  const init = app.slice(app.indexOf('function init()'), app.indexOf("if (document.readyState"));
+  assert.match(init, /classList\.remove\('os-fullscreen'\)/, 'kelas layar penuh dilepas');
+  assert.match(init, /window\.LiveApp\?\.setImmersive\?\.\(false\)/, 'status bar Android dikembalikan');
+});
+
 test('bites: tema menyediakan kalimat fallback sendiri dengan nama host yang benar', () => {
   // Nama host milik tema. Kalau core yang menyediakan, penonton mendengar nama
   // karakter dari tema lain.

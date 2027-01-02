@@ -7,6 +7,12 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const stage = $('stage');
+
+  // Layar penuh: sembunyikan status bar dan navigasi Android, dan tandai body supaya
+  // Live.stage memakai skala yang mengisi layar. Di browser biasa LiveApp tidak ada.
+  document.body.classList.add('os-fullscreen');
+  try { window.LiveApp?.setImmersive?.(true); } catch {}
+
   let bubbleTimer = { a: null, b: null };
   let thinkTimer = null;
   let commentTimer = null;

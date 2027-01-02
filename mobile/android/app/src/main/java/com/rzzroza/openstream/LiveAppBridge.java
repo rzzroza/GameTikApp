@@ -1,5 +1,6 @@
 package com.rzzroza.openstream;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -12,11 +13,15 @@ import android.os.PowerManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.view.Window;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.widget.Toast;
 
 import androidx.core.content.FileProvider;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.Bridge;
 
@@ -100,6 +105,26 @@ public class LiveAppBridge {
     @JavascriptInterface
     public void bindBack() {
         // Tombol kembali ditangani MainActivity lewat window.openStreamBack.
+    }
+
+    // Overlay memakai seluruh layar: status bar dan navigasi Android hanya mengganggu.
+    // getActivity() ada di Bridge, bukan di kelas ini, dan Bridge dipegang sebagai field final.
+    @JavascriptInterface
+    public void setImmersive(final boolean on) {
+        if (bridge == null) return;
+        final Activity act = bridge.getActivity();
+        if (act == null) return;
+        act.runOnUiThread(() -> {
+            Window w = act.getWindow();
+            WindowInsetsControllerCompat c = WindowCompat.getInsetsController(w, w.getDecorView());
+            if (on) {
+                c.hide(WindowInsetsCompat.Type.systemBars());
+                c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            } else {
+                c.show(WindowInsetsCompat.Type.systemBars());
+                c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_DEFAULT);
+            }
+        });
     }
 
     @JavascriptInterface

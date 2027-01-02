@@ -1,5 +1,7 @@
 # Open Stream
 
+![Open Stream: autopilot live TikTok dengan dua host Live2D](public/pwa/banner.png)
+
 [![CI](https://github.com/rzzroza/OpenStream/actions/workflows/ci.yml/badge.svg)](https://github.com/rzzroza/OpenStream/actions/workflows/ci.yml)
 [![Mobile app](https://github.com/rzzroza/OpenStream/actions/workflows/mobile.yml/badge.svg)](https://github.com/rzzroza/OpenStream/actions/workflows/mobile.yml)
 [![Rilis terbaru](https://img.shields.io/github/v/release/rzzroza/OpenStream?label=rilis)](https://github.com/rzzroza/OpenStream/releases/latest)
@@ -7,6 +9,12 @@
 [![Lisensi MIT](https://img.shields.io/badge/lisensi-MIT-blue)](LICENSE)
 
 Open Stream menjalankan live TikTok otomatis. Server Node menerima komentar, like, dan gift, lalu overlay 1080 x 1920 bereaksi seketika: balasan AI dari host Live2D Arian dan tanggapan singkat Lucian lewat suara Indonesia, dengan AI atau balasan lokal bila API belum diisi.
+
+<p>
+<img src="docs/screens/live.png" width="30%" alt="Halaman Live: sambung TikTok LIVE dan buka overlay">
+<img src="docs/screens/game.png" width="30%" alt="Halaman Game: BITES dua host sebagai game aktif">
+<img src="docs/screens/setelan.png" width="30%" alt="Halaman Setelan: status AI, suara, dan tampilan">
+</p>
 
 Satu tema siap pakai, dua kerangka kosong untuk tema baru:
 
@@ -298,6 +306,7 @@ Semua yang kamu perlukan untuk mengubah dan menguji kode.
 | `pnpm assets:cut` | Memotong sprite sheet dengan `tools/cut-sheet.py` |
 | `pnpm assets:alpha` | Menghapus latar hitam dengan `tools/black-to-alpha.py` |
 | `pnpm assets:webp` | Mengoptimalkan aset dengan `tools/optimize-assets.sh` |
+| `pnpm assets:icons` | Membuat ikon aplikasi dan banner dari `tools/make-icons.mjs` dan `tools/make-banner.mjs` |
 
 ### Tes
 

@@ -37,6 +37,7 @@ pnpm mobile:prepare   # siapkan server Node tertanam di mobile/www/nodejs
 pnpm mobile:sync      # tulis config + siapkan server Node + cap sync (Android)
 pnpm assets:cut <sheet.png> <out.png> --auto --scale 0.7 --preview <check.png>
 pnpm assets:alpha <in.jpg> <out.png> --max 1024
+pnpm assets:icons     # ikon aplikasi (PWA + Android) dan banner README
 ```
 
 `assets:*` butuh [uv](https://docs.astral.sh/uv/) (mengambil pillow, numpy). Build APK di GitHub Actions, bukan di HP yang tidak stabil.

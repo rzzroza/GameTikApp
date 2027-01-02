@@ -33,6 +33,7 @@
     "mobile:sync": "node tools/write-app-config.mjs && node tools/prepare-mobile-node.mjs && cap sync",
     "assets:cut": "uv run --no-project --with pillow --with numpy python tools/cut-sheet.py",
     "assets:alpha": "uv run --no-project --with pillow --with numpy python tools/black-to-alpha.py",
+    "assets:icons": "node tools/make-icons.mjs && node tools/make-banner.mjs",
     "assets:webp": "bash tools/optimize-assets.sh"
   },
   "engines": {

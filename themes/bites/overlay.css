@@ -6,7 +6,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { margin: 0; height: 100%; width: 100%; overflow: hidden; background: #2a1d2a; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: var(--ink); }
+html, body { margin: 0; height: 100%; width: 100%; overflow: hidden; background: #0d0910; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: var(--ink); }
 
 /* #stage diukur oleh Live.stage() (1080x1920 lalu diskalakan). Tanpa posisi absolut
    dan latar sendiri, elemen ini tidak punya tinggi dan kanvas ikut 0 px.

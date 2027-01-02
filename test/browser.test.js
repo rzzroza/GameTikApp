@@ -244,6 +244,65 @@ test('browser: panel host tema template ter-render tanpa error', async () => {
   assert.deepEqual(errs, [], `error di panel host: ${errs.join(', ')}`);
 });
 
+// Skala kanvas layar penuh. Overlay BITES butuh WebGL dan konteks yang ditutup tidak
+// selalu dilepas, jadi tiap tes memakai Chromium baru seperti test/live2d-browser.test.js.
+test('browser: kanvas layar penuh mengisi layar tanpa memotong lebih dari 8 persen', async () => {
+  const ukuran = [
+    { width: 540, height: 960 }, // 9:16, rasio kanvas portrait, tidak boleh terpotong
+    { width: 430, height: 932 }, // sekitar 9:20, boleh terpotong sampai 8 persen
+    { width: 1280, height: 800 }, // desktop melebar, tidak boleh berubah
+  ];
+  for (const viewport of ukuran) {
+    const own = await chromium.launch({
+      args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'],
+    });
+    try {
+      const page = await own.newPage({ viewport });
+      await page.goto(`http://127.0.0.1:${port}/overlay?token=ua&quiet`, { waitUntil: 'networkidle' });
+      await page.waitForFunction(() => document.getElementById('stage')?.style.transform, null, { timeout: 15000 });
+
+      const cari = () => page.evaluate(() => {
+        const el = document.getElementById('stage');
+        const m = new DOMMatrixReadOnly(getComputedStyle(el).transform);
+        return { skala: m.a, kiri: parseFloat(el.style.left), atas: parseFloat(el.style.top), W: Live.theme.width, H: Live.theme.height };
+      });
+
+      const biasa = await cari();
+      const dasar = Math.min(viewport.width / biasa.W, viewport.height / biasa.H);
+      assert.ok(Math.abs(biasa.skala - dasar) < 1e-3, `tanpa layar penuh skala harus ${dasar}, dapat ${biasa.skala}`);
+
+      await page.evaluate(() => {
+        document.body.classList.add('os-fullscreen');
+        dispatchEvent(new Event('resize')); // memicu fit tanpa memuat ulang halaman
+      });
+      await wait(200);
+      const penuh = await cari();
+      const penuhAtas = Math.max(viewport.width / penuh.W, viewport.height / penuh.H);
+
+      assert.ok(penuh.skala <= dasar * 1.08 + 0.02, `pembesaran dibatasi 8 persen, skala ${penuh.skala}`);
+      assert.ok(Math.abs(penuh.kiri - (viewport.width - penuh.W * penuh.skala) / 2) < 1, 'kanvas tidak di tengah horizontal');
+      assert.ok(Math.abs(penuh.atas - (viewport.height - penuh.H * penuh.skala) / 2) < 1, 'kanvas tidak di tengah vertikal');
+
+      // Sisi yang terpotong tidak boleh lebih dari 8 persen tinggi/lebar kanvas.
+      const potongX = Math.max(0, (penuh.W * penuh.skala - viewport.width) / 2);
+      const potongY = Math.max(0, (penuh.H * penuh.skala - viewport.height) / 2);
+      assert.ok(potongX <= penuh.W * 0.08 * penuh.skala + 1, `tepi kiri/kanan terpotong ${potongX}px`);
+      assert.ok(potongY <= penuh.H * 0.08 * penuh.skala + 1, `tepi atas/bawah terpotong ${potongY}px`);
+      if (Math.abs(viewport.width / viewport.height - penuh.W / penuh.H) < 1e-3) {
+        assert.ok(potongX < 1 && potongY < 1, 'rasio sama dengan kanvas, tidak boleh ada potongan');
+        assert.ok(Math.abs(penuh.skala - dasar) < 1e-3, 'rasio sama, skala tidak berubah');
+      } else {
+        // Selisih sumbu yang tidak terpotong membuktikan kanvas benar-benar mengisi layar,
+        // bukan sekadar pas di dalamnya seperti Math.min biasa.
+        assert.ok(penuh.skala > dasar + 1e-4 || Math.abs(penuh.skala - penuhAtas) < 1e-4,
+          `layar penuh harus memperbesar atau menyentuh tepi, skala ${penuh.skala} vs dasar ${dasar}`);
+      }
+    } finally {
+      await own.close();
+    }
+  }
+});
+
 // Alur pembaruan aplikasi. Dilaporkan pengguna: tombol berubah jadi "Mengunduh…" lalu
 // diam tanpa satu pun angka, dan tidak ada cara membedakan "masih jalan" dari "sudah mati".
 // APK rilis 133 MB, jadi diam itu berlangsung menit, bukan detik.

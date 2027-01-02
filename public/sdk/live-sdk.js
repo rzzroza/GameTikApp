@@ -142,7 +142,11 @@
     const H = h || Live.theme?.height || el.offsetHeight || 1920;
     Object.assign(el.style, { position: 'absolute', left: '0', top: '0', width: W + 'px', height: H + 'px', transformOrigin: '0 0' });
     const fit = () => {
-      const s = Math.min(innerWidth / W, innerHeight / H);
+      const base = Math.min(innerWidth / W, innerHeight / H);
+      // Penanda `os-fullscreen` hanya dipasang tema; batas 1.08 memotong tepi maksimal 8 persen.
+      const s = document.body.classList.contains('os-fullscreen')
+        ? Math.min(base * 1.08, Math.max(innerWidth / W, innerHeight / H))
+        : base;
       el.style.left = (innerWidth - W * s) / 2 + 'px';
       el.style.top = (innerHeight - H * s) / 2 + 'px';
       el.style.transform = `scale(${s})`;

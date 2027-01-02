@@ -191,6 +191,7 @@
     "voices": {
       "female": {
         "voice": "id-ID-GadisNeural",
+        "aiVoice": "Leda",
         "prosody": {
           "pitch": "+18%",
           "rate": 0.96
@@ -198,6 +199,7 @@
       },
       "male": {
         "voice": "id-ID-ArdiNeural",
+        "aiVoice": "Puck",
         "prosody": {
           "pitch": "-2%",
           "rate": 0.97
@@ -205,6 +207,7 @@
       },
       "second": {
         "voice": "id-ID-ArdiNeural",
+        "aiVoice": "Fenrir",
         "prosody": {
           "pitch": "-6%",
           "rate": "0.94"
@@ -328,6 +331,23 @@
       "step": 5,
       "default": 0,
       "unit": "%"
+    },
+    {
+      "id": "hostQuality",
+      "label": "Ketajaman host (112 aman, 200 = 4K, butuh GPU kuat)",
+      "type": "range",
+      "min": 100,
+      "max": 200,
+      "step": 4,
+      "default": 112,
+      "unit": "%"
+    },
+    {
+      "id": "aiVoiceKey",
+      "label": "API key suara AI Gemini (kosong = suara Edge TTS)",
+      "type": "text",
+      "secret": true,
+      "default": ""
     }
   ],
   "hosts-landscape": [

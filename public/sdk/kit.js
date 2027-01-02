@@ -256,6 +256,8 @@
   function loop(t = performance.now()) {
     requestAnimationFrame(loop);
     const cap = theme?.scene?.fps;
+    // `last` IKUT diperbarui walau frame ini dibuang. Sebelumnya tidak, sehingga
+    // interval berikutnya dihitung dari frame lama dan gerak jadi tersendat.
     if (cap && t - last < 1000 / cap - 2) return;
     const dt = Math.min(50, t - last); last = t;
     K.scene.frame(t, dt);

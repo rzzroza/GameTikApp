@@ -128,11 +128,24 @@ test('bites: panggung overlay punya ukuran nyata dan latar yang terlihat', () =>
   assert.ok(h >= 88, `tombol ${h}px terlalu pendek`);
 });
 
-test('bites: Pixi dibuat tanpa skala resolusi yang mematikan GPU lemah', () => {
+test('bites: skala resolusi host bisa diatur, dan bawaan tetap di anggaran aman GPU lemah', () => {
   const js = fs.readFileSync(path.join(ROOT, 'public', 'sdk', 'live2d.js'), 'utf8');
-  const opts = js.slice(js.indexOf('new window.PIXI.Application('), js.indexOf('});', js.indexOf('new window.PIXI.Application(')));
-  assert.match(opts, /resolution:\s*1/, 'resolution harus 1: nilai 2-3 membuat konteks hilang di GPU lemah');
-  assert.match(opts, /antialias:\s*false/, 'antialias mematikan konteks pada renderer software');
+  // Kepadatan piksel kini dari setelan `hostQuality` (100 = 1x, 112 = bawaan aman,
+  // 200 = 4K), bukan angka mati 1. Batas aman 2,6 juta piksel dan antialias mati
+  // tetap dipertahankan: itulah yang mencegah konteks WebGL hilang di GPU lemah.
+  assert.match(js, /function qualityResolution/, 'kepadatan piksel dihitung dari setelan');
+  assert.match(js, /pct \/ 100 : 1\.12/, 'bawaan 112% = seluruh anggaran aman 2,6 juta piksel');
+  assert.match(js, /Math\.min\(2, pakai\)/, 'batas atas 2x supaya setelan tidak liar');
+  assert.match(js, /antialias:\s*false/, 'antialias mematikan konteks pada renderer software');
+});
+
+test('bites: resolusi 4K hanya dipakai kalau operator memintanya sendiri', () => {
+  const js = fs.readFileSync(path.join(ROOT, 'public', 'sdk', 'live2d.js'), 'utf8');
+  const tema = JSON.parse(fs.readFileSync(path.join(ROOT, 'themes', 'bites', 'theme.json'), 'utf8'));
+  const q = tema.settings.find((s) => s.id === 'hostQuality');
+  assert.ok(q, 'setelan ketajaman host ada di theme.json');
+  assert.equal(q.default, 112, 'bawaan 112%: seluruh anggaran aman, bukan 4K');
+  assert.equal(q.max, 200, 'batas atas setelan 200% = 4K');
 });
 
 test('bites: konteks WebGL yang hilang menampilkan penjelasan jelas, bukan layar kosong', () => {

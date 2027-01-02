@@ -6,6 +6,9 @@
 
 (function () {
   let ctx = null, master, musicBus, sfxBus, voiceBus, duck;
+  // Analyser menempel di bus suara, bukan di elemen audio, supaya level yang dibaca
+  // benar-benar yang sedang didengar. Dipakai live2d.js untuk menggerakkan mulut.
+  let analyser = null, levelBuf = null, levelSmooth = 0;
   const buffers = new Map();   // nama -> AudioBuffer
   const lastAt = new Map();
   let recent = [];
@@ -26,6 +29,11 @@
     musicBus = ctx.createGain(); musicBus.connect(duck);
     sfxBus = ctx.createGain(); sfxBus.connect(master);
     voiceBus = ctx.createGain(); voiceBus.connect(master);
+    // Analyser 512 sample cukup untuk membaca amplitudo bicara; ukuran ini murah.
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 512;
+    levelBuf = new Float32Array(analyser.fftSize);
+    voiceBus.connect(analyser);
     apply();
     if (!sfxList.length && !buffers.size && !loadingSfx) loadSfx();
     if (!musicEl && !playlist.length && !musicStarting) startMusic();
@@ -45,6 +53,26 @@
     duck.gain.cancelScheduledValues(t);
     duck.gain.setTargetAtTime(level, t, 0.15);
     if (seconds) duck.gain.setTargetAtTime(1, t + seconds, 1);
+  }
+
+  /**
+   * Keras suara host saat ini, 0..1, dari amplitudo audio yang sedang diputar.
+   * Inilah sumber gerak mulut: mulut mengikuti suara, bukan menebak dari panjang teks.
+   * Dilembutkan supaya tidak bergetar satu frame ke frame lain.
+   */
+  function level() {
+    if (!analyser || !speaking) { levelSmooth *= 0.6; return levelSmooth < 0.01 ? 0 : levelSmooth; }
+    analyser.getFloatTimeDomainData(levelBuf);
+    let peak = 0;
+    for (let i = 0; i < levelBuf.length; i++) {
+      const v = levelBuf[i] < 0 ? -levelBuf[i] : levelBuf[i];
+      if (v > peak) peak = v;
+    }
+    // Akar kuadrat menaikkan bagian pelan (desis konsonan) supaya mulut tidak cuma
+    // terbuka pada vokal keras, lalu dilembutkan ke arah nilai baru.
+    const target = Math.min(1, Math.sqrt(peak) * 1.35);
+    levelSmooth += (target - levelSmooth) * (target > levelSmooth ? 0.6 : 0.35);
+    return levelSmooth;
   }
 
   // Overlay yang dibuka langsung di /themes/<id>/ harus memakai asetnya sendiri, bukan aset tema yang sedang aktif.
@@ -182,5 +210,5 @@
   }
 
   window.Kit = window.Kit || {};
-  window.Kit.audio = { init, sfx, music, voice, deviceVoice, deviceVoiceReady, configure, duckMusic, has: (n) => buffers.has(String(n).toLowerCase()), get list() { return sfxList; } };
+  window.Kit.audio = { init, sfx, music, voice, deviceVoice, deviceVoiceReady, level, configure, duckMusic, has: (n) => buffers.has(String(n).toLowerCase()), get list() { return sfxList; } };
 })();

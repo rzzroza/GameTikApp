@@ -73,7 +73,7 @@ export function createTTS({ dir, cacheDir, onReady, onError, onFallback, maxQueu
   let busy = false;
   let speaking = false; // sedang mengerjakan baris sungguhan (sintesis awal di latar belakang tidak dihitung)
   let seq = 0;
-  const cacheFile = (text, voice, prosody) => cacheDir && path.join(cacheDir, crypto.createHash('sha1').update(`${voice}|${text}${prosody?.pitch ? '|' + prosody.pitch : ''}${prosody?.rate != null ? '|' + prosody.rate : ''}`).digest('hex').slice(0, 20) + '.mp3');
+  const cacheFile = (text, voice, prosody) => cacheDir && path.join(cacheDir, crypto.createHash('sha1').update(`${voice}|${text}${prosody?.pitch ? '|' + prosody.pitch : ''}${prosody?.rate != null ? '|' + prosody.rate : ''}${prosody?.style ? '|' + prosody.style : ''}`).digest('hex').slice(0, 20) + '.mp3');
   const pickVoice = (v) => (VOICES.includes(v) ? v : VOICES[0]);
   function publish(audio, ext, text, meta) {
     const file = `tts-${Date.now()}-${++seq}.${ext}`;
@@ -159,18 +159,27 @@ export function createTTS({ dir, cacheDir, onReady, onError, onFallback, maxQueu
     const voice = pickVoice(opts.voice);
     const prosody = opts.prosody || {};
     let audio = null, ext = 'mp3', lastErr = null;
-    const run = synthesize || synth;
+    // Mesin suara: baris boleh menunjuk mesinnya sendiri (suara AI), lalu jatuh ke
+    // mesin bawaan (Edge TTS) kalau kuncinya salah, kuota habis, atau jaringan putus.
+    const bawaan = synthesize || synth;
+    const runners = [];
+    if (typeof opts.run === 'function') runners.push(opts.run);
+    if (!runners.includes(bawaan)) runners.push(bawaan);
     // Satu baris mendapat anggaran 20 detik bersama untuk semua frasa dan percobaan ulang, supaya layanan yang bermasalah tidak menahan suara sampai berjam-jam.
     const deadline = Date.now() + 20000;
     const once = async (t, pr) => {
       let err = null;
-      for (let tryNo = 0; tryNo < 3; tryNo++) {
-        const left = deadline - Date.now();
-        if (left <= 0) { lastErr = new Error('waktu habis'); return null; }
-        if (tryNo) { await new Promise((r) => setTimeout(r, Math.min(800 * tryNo, Math.max(0, deadline - Date.now())))); if (Date.now() >= deadline) { lastErr = new Error('waktu habis'); return null; } }
-        try { return await run(t, voice, Math.min(12000, Math.max(1, deadline - Date.now())), pr); } catch (e) { err = e; }
+      for (const run of runners) {
+        for (let tryNo = 0; tryNo < 3; tryNo++) {
+          const left = deadline - Date.now();
+          if (left <= 0) { lastErr = new Error('waktu habis'); return null; }
+          if (tryNo) { await new Promise((r) => setTimeout(r, Math.min(800 * tryNo, Math.max(0, deadline - Date.now())))); if (Date.now() >= deadline) { lastErr = new Error('waktu habis'); return null; } }
+          try { return await run(t, voice, Math.min(12000, Math.max(1, deadline - Date.now())), pr); } catch (e) { err = e; }
+        }
+        // Mesin pertama gagal tiga kali: coba mesin berikutnya dengan sisa waktunya.
+        // Ini yang membuat live tidak sunyi saat kuota suara AI habis.
+        lastErr = err;
       }
-      lastErr = err;
       return null;
     };
     const phrases = splitPhrases(text);

@@ -114,6 +114,9 @@
       g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), startAt + Math.min(0.2, o.fade));
     } else g.gain.value = peak;
     src.connect(g); g.connect(sfxBus);
+    // Node audio yang tetap terhubung tidak dikoleksi browser sampai AudioContext ditutup,
+    // jadi sekitar 9600 GainNode per jam menumpuk kalau tidak dilepas saat selesai.
+    src.onended = () => { try { src.disconnect(); g.disconnect(); } catch {} };
     src.start(startAt);
     if (cfg.duck) duckMusic(cfg.duck, Math.min(6, buf.duration));
     return true;
@@ -166,6 +169,10 @@
       if (done) return; done = true;
       try { source.disconnect(); } catch {}
       el.onended = el.onerror = el.onplay = null;
+      // Sumber media juga harus dilepas: elemen Audio yang masih memegang src menahan buffer
+      // dan jalur MediaElementAudioSourceNode, sekitar 360 per jam pada TTS host.
+
+      try { el.pause(); el.src = ''; el.load(); } catch {}
       duckMusic(1); speaking = false; onEnd?.(); setTimeout(nextVoice, 300);
     };
     el.onended = el.onerror = finish;

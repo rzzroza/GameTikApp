@@ -33,7 +33,19 @@ export function resolveGift(rules, gift) {
   return tier ? { action: tier.action, label: tier.label, via: 'tier' } : { action: 'default', label: gift.name, via: 'none' };
 }
 
-const matches = (keywords, match, msg) => keywords.some((k) => (match === 'contains' ? msg.includes(plain(k)) : msg === plain(k)));
+// Perintah chat dicocokkan pada batas kata: "tokonya bagus" tidak boleh memicu perintah "ok",
+// tetapi "ok!" dan "(doa)" tetap cocok. Kata kunci gabung sengaja tetap longgar karena penonton
+// menulis "haiiii" dan "halooo"; membatasi keduanya membuat bergabung lewat komentar jadi sulit.
+const wordMatch = (w, msg) => new RegExp(`(^|[^\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\p{N}])`, 'u').test(msg);
+
+const matches = (keywords, match, msg) => keywords.some((k) => {
+  const w = plain(k);
+  if (!w) return false;
+  return match === 'contains' ? wordMatch(w, msg) : msg === w;
+});
+
+/** Kata kunci gabung: cukup terkandung di komentar, sama seperti sebelumnya. */
+const matchesJoin = (keywords, msg) => keywords.some((k) => { const w = plain(k); return Boolean(w) && msg.includes(w); });
 
 export function resolveChat(rules, textValue) {
   const msg = plain(textValue);
@@ -41,4 +53,4 @@ export function resolveChat(rules, textValue) {
   return rules.chatCommands.find((c) => matches(c.keywords, c.match, msg)) || null;
 }
 
-export const isJoinKeyword = (rules, textValue) => matches(rules.joinKeywords, 'contains', plain(textValue));
+export const isJoinKeyword = (rules, textValue) => matchesJoin(rules.joinKeywords, plain(textValue));

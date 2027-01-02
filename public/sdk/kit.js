@@ -255,9 +255,14 @@
   // scene.json "fps": membatasi frame yang digambar per detik (misalnya 30) agar mesin tetap longgar untuk perangkat lunak streaming; bawaan mengikuti laju layar
   function loop(t = performance.now()) {
     requestAnimationFrame(loop);
+    // Tab tersembunyi: rAF berhenti, tetapi WebSocket tetap mengirim event dan efek tetap
+    // menumpuk tanpa pernah menua. Tanpa jeda ini, membuka overlay lagi menggambar ribuan
+    // partikel sekaligus dan membekukan halaman beberapa detik.
+    // shortcut: animasi tidak dilanjutkan saat tab kembali; efek baru berjalan dari frame berikutnya.
+    if (document.hidden) { last = t; return; }
     const cap = theme?.scene?.fps;
-    // `last` IKUT diperbarui walau frame ini dibuang. Sebelumnya tidak, sehingga
-    // interval berikutnya dihitung dari frame lama dan gerak jadi tersendat.
+    // `last` hanya diperbarui saat frame benar-benar digambar. Itu yang membuat cap fps
+    // berfungsi: kalau `last` ikut diperbarui saat frame dibuang, tidak ada frame yang digambar.
     if (cap && t - last < 1000 / cap - 2) return;
     const dt = Math.min(50, t - last); last = t;
     K.scene.frame(t, dt);
@@ -271,9 +276,15 @@
   Live.on('guide', (g) => K.hud.guide(g, theme?.characters));
   for (const k of ['join', 'chat', 'like', 'gift', 'command', 'follow', 'share', 'title', 'goal', 'periodic', 'prompt', 'tts', 'speak']) Live.on(k, (ev) => theme && onEvent(k, ev));
 
-  // Membuka halaman saat server sedang memulai ulang bisa membuat layar kosong terus: muat ulang kalau scene belum terbangun
+  // Membuka halaman saat server sedang memulai ulang bisa membuat layar kosong terus: muat ulang kalau scene belum terbangun.
+  // Dibatasi: kalau scene memang gagal dibangun (WebGL tidak ada, model gagal dimuat), memuat ulang terus
+  // berarti overlay dan seluruh aset tema diminta ulang tiap 12 detik tanpa henti selama live.
+  let reloads = 0;
+  try { reloads = Number(sessionStorage.getItem('kit-reloads') || 0); } catch { /* storage diblokir: tetap jalan tanpa batas persisten */ }
   setTimeout(function watchdog() {
-    if (started && document.querySelector('#stage canvas')) return;
+    if (started && document.querySelector('#stage canvas')) { try { sessionStorage.removeItem('kit-reloads'); } catch {} return; }
+    if (reloads >= 3) { console.error('[Kit] scene gagal dibangun setelah 3 percobaan, berhenti memuat ulang'); return; }
+    try { sessionStorage.setItem('kit-reloads', String(reloads + 1)); } catch {}
     console.warn('[Kit] scene belum siap, memuat ulang halaman');
     location.reload();
   }, 12000);

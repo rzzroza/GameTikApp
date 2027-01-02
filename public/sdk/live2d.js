@@ -23,6 +23,7 @@
   let stageEl = null;
   let fallbackEl = null;      // gambaran diam bila WebGL tidak bisa dipakai
   let glWatch = null;         // pemantau konteks WebGL hilang
+  let contextLost = false;    // konteks mati: jangan menggambar lagi sampai halaman dimuat ulang
   let speakEndWatched = false; // pendengar speakEnd sudah terpasang
 
   // Parameter Live2D yang dipakai untuk hidup: kedip, mulut, kepala, badan
@@ -69,6 +70,10 @@
     app = new window.PIXI.Application({
       view: canvas, width: W(), height: H(),
       backgroundAlpha: 0, antialias: false, resolution,
+      // Render manual dari frame() yang sudah dibatasi kit.js. Tanpa ini Pixi memasang
+      // ticker-nya sendiri di requestAnimationFrame dan menggambar 60x/detik, sehingga
+      // "fps" di scene.json tidak berpengaruh apa pun.
+      autoStart: false,
     });
     stageEl = canvas.parentElement;
 
@@ -115,6 +120,12 @@
       if (!gl.isContextLost()) return;
       clearInterval(glWatch);
       glWatch = null;
+      // Ticker dan renderer dihentikan: tanpa ini mereka tetap menggambar ke konteks mati
+      // dan membakar CPU tanpa hasil. Pixi sendiri yang mencoba memulihkan konteks.
+      contextLost = true;
+      // Render dihentikan lewat penanda contextLost (frame() melewati renderer.render), tetapi
+      // model tidak dibuang: destructor di sini menghapus host saat inisialisasi masih berjalan,
+      // dan overlay yang konteksnya pulih tidak pernah tampil lagi.
       fallbackFor(cfgFromHosts(), 'konteks WebGL hilang');
     }, 1000);
   }
@@ -311,6 +322,12 @@
 
       // wings (kalau model punya) bergerak halus
       setParam(h, 'BatWingIdle', 0.5 + 0.5 * Math.sin(time * 1.2));
+    }
+    // Digambar di sini, bukan oleh ticker Pixi: dengan begitu batas fps dari kit.js berlaku.
+    // Saat konteks WebGL hilang, parameter tetap diperbarui tetapi render dilewati supaya tidak
+    // menggambar ke konteks mati. Mulut dan ekspresi tetap konsisten begitu konteks pulih.
+    if (!contextLost) {
+      try { app.renderer.render(app.stage); } catch (err) { console.warn('[Kit.live2d] gagal menggambar', err && err.message); }
     }
   }
 

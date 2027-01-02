@@ -5,7 +5,13 @@ const SHELL = ['/home', '/pwa/app.css', '/pwa/app.js', '/pwa/pwa.js', '/pwa/app-
 const SKIP = ['/api/', '/ws', '/tts/', '/overlay', '/themes/', '/sdk/', '/panel'];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // addAll menolak seluruh install bila satu URL gagal (misalnya /home saat server baru bangun).
+  // Akibatnya service worker lama terus melayani versi lama dan pembaruan tidak pernah masuk.
+  event.waitUntil(
+    caches.open(CACHE)
+      .then((c) => Promise.all(SHELL.map((u) => c.add(u).catch(() => {}))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (event) => {

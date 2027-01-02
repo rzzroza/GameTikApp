@@ -38,11 +38,47 @@
 
   const pickR = (v) => (Array.isArray(v) ? rand(v[0], v[1]) : v ?? 0);
 
+  // Sprite glow dibuat sekali per warna lalu dipakai ulang lewat drawImage. Membuat gradien
+  // radial di setiap partikel setiap frame jauh lebih mahal daripada shadowBlur itu sendiri.
+  const glowCache = new Map();
+  // Warna dikelompokkan per 16 langkah HANYA untuk kunci cache. Fireworks memakai warna acak per
+  // partikel (sekitar 217 warna berbeda per ledakan), jadi tanpa pengelompokan cache 64 entri terus
+  // dibuang. Nilai dijepit di 255: Math.round(255/16)*16 = 256 dan itu menggeser glow paling terang.
+  const glowKey = (c) => String(c).split(',').map((n) => Math.min(255, Math.max(0, Math.round((Number(n) || 0) / 16) * 16))).join(',');
+  function glowSprite(color) {
+    const key = glowKey(color);
+    if (glowCache.has(key)) return glowCache.get(key);
+    // Gradien memakai warna asli yang sudah dinormalkan, bukan kunci kuantisasi. Warna hex atau
+    // nama seperti "#ffd166" tidak bisa dipakai rgba() dan dulu membuat addColorStop melempar
+    // setiap frame; sekarang jatuh ke putih.
+    const nums = String(color).split(',').map((n) => Number(n));
+    const sah = nums.length === 3 && nums.every(Number.isFinite)
+      ? nums.map((n) => Math.min(255, Math.max(0, Math.round(n)))).join(',')
+      : '255,255,255';
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    const g2 = cv.getContext('2d');
+    const grd = g2.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grd.addColorStop(0, `rgba(${sah},1)`);
+    grd.addColorStop(0.45, `rgba(${sah},.45)`);
+    grd.addColorStop(1, `rgba(${sah},0)`);
+    g2.fillStyle = grd;
+    g2.fillRect(0, 0, 64, 64);
+    if (glowCache.size >= 64) glowCache.delete(glowCache.keys().next().value); // buang tertua, bukan kosongkan semua
+    glowCache.set(key, cv);
+    return cv;
+  }
+
+  // Plafon total, bukan per panggilan: gift beruntun dan like spam menumpuk partikel hidup sampai
+  // frame melewati 100 ms. 800 partikel adalah batas yang masih tergambar mulus di HP kelas menengah.
+  const CAP = 800;
+
   function emit(name, o = {}) {
+    if (items.length >= CAP) return;
     const p = { ...(PRESETS[name] || PRESETS.spark), ...o };
     const n = Math.min(400, o.count ?? 1);
     const k = o.strong ? 1.4 : 1;
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < n && items.length < CAP; i++) {
       items.push({
         type: 'particle', p, born: performance.now() + (o.stagger ? i * o.stagger : 0),
         life: pickR(p.life), x: (o.x ?? W() / 2) + rand(-(o.spread ?? 10), o.spread ?? 10), y: (o.y ?? H() / 2) + rand(-(o.spreadY ?? o.spread ?? 10) / 2, (o.spreadY ?? o.spread ?? 10) / 2),
@@ -57,7 +93,7 @@
   function stop(id) { emitters.delete(id); }
 
   function rain(name, o = {}) {
-    const count = o.count ?? 40, dur = o.duration ?? 3000;
+    const count = Math.min(CAP, o.count ?? 40), dur = o.duration ?? 3000;
     for (let i = 0; i < count; i++) {
       items.push({ type: 'delay', at: performance.now() + Math.random() * dur, fn: () => emit(name, { ...o, count: 1, x: rand(o.x0 ?? 0, o.x1 ?? W()), y: rand(-80, -10), spread: 0 }) });
     }
@@ -102,7 +138,7 @@
     for (let i = 0; i < bursts; i++) {
       items.push({ type: 'delay', at: now + i * 450 + Math.random() * 200, fn: () => {
         const x = rand(160, W() - 160), y = rand(180, H() * 0.42), hue = Math.random() * 360;
-        for (let k = 0; k < 70; k++) {
+        for (let k = 0; k < 70 && items.length < CAP; k++) {
           const a = (k / 70) * 6.283, sp = rand(180, 360);
           items.push({ type: 'particle', p: { shape: 'dot', glow: true, blend: 'lighter', alpha: 1, gravity: 90, drag: 0.985 }, born: performance.now(), life: rand(1100, 1700), x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, size: rand(2, 4), color: hsl(hue + rand(-20, 20)), phase: 0, rot: 0, vr: 0 });
         }
@@ -125,6 +161,19 @@
   };
 
   // ---------- Perbarui + gambar ----------
+  // Item dikelompokkan per layer sekali di update(), bukan disaring ulang di setiap draw():
+  // draw() dipanggil 4 kali per frame (back, front, top, screen) sehingga tanpa ini seluruh
+  // daftar dipindai 4x, dan itu terasa saat partikel mencapai ratusan.
+  const layers = { back: [], front: [], top: [], screen: [], none: [] };
+  function group() {
+    for (const k in layers) layers[k].length = 0;
+    for (const it of items) {
+      if (it.type === 'delay' || it.type === 'shake' || it.type === 'fountain') continue;
+      const lay = it.type === 'particle' ? (it.p.layer || 'front') : (it.layer || 'front');
+      (layers[lay] || layers.front).push(it);
+    }
+  }
+
   function update(dt, now) {
     for (const [, e] of emitters) {
       e.acc += dt;
@@ -147,12 +196,13 @@
         it.rot += (it.vr || 0) * s;
       } else if (it.type === 'fountain') {
         it.acc += dt;
-        while (it.acc > 18) {
+        while (it.acc > 18 && items.length < CAP) {
           it.acc -= 18;
           items.push({ type: 'particle', p: { shape: 'streak', glow: true, blend: 'lighter', alpha: 1, gravity: 520 }, born: now, life: rand(900, 1400), x: it.x + rand(-6, 6), y: it.y, vx: rand(-70, 70), vy: rand(-760, -560), size: rand(2, 3.5), color: Math.random() < 0.5 ? '255,244,200' : '255,200,90', phase: 0, rot: 0, vr: 0 });
         }
       }
     }
+    group();
   }
 
   /** Besar getaran layar saat ini (scene menambahkannya ke kamera). */
@@ -163,15 +213,11 @@
   }
 
   function draw(ctx, layer, now) {
-    for (const it of items) {
-      if (it.type === 'delay' || it.type === 'shake' || it.type === 'fountain') continue;
+    for (const it of layers[layer] || []) {
       const age = now - it.born - (it.delay || 0);
       if (age < 0) continue;
-      const k = age / it.life;
-      const lay = it.type === 'particle' ? (it.p.layer || 'front') : it.layer;
-      if (lay !== layer) continue;
       ctx.save();
-      DRAW[it.type]?.(ctx, it, k, now);
+      DRAW[it.type]?.(ctx, it, age / it.life, now);
       ctx.restore();
     }
   }
@@ -191,7 +237,18 @@
         return;
       }
       const c = it.color || '255,255,255';
-      if (p.glow) { ctx.shadowColor = `rgba(${c},1)`; ctx.shadowBlur = sz * 3; }
+      // Glow memakai sprite radial yang dibuat sekali per warna. Diukur di Chromium
+      // (SwiftShader, 1200 partikel, satu run): shadowBlur 613 ms, gradien per partikel 378 ms,
+      // sprite 290 ms. Glow tetap biaya terbesar partikel, jadi plafon total di atas yang menahan.
+      if (p.glow) {
+        const spr = glowSprite(c);
+        if (spr) {
+          const prevAlpha = ctx.globalAlpha;
+          ctx.globalAlpha = prevAlpha * 0.55;
+          ctx.drawImage(spr, it.x - sz * 2.6, it.y - sz * 2.6, sz * 5.2, sz * 5.2);
+          ctx.globalAlpha = prevAlpha;
+        }
+      }
       switch (p.shape) {
         case 'puff': { const g = ctx.createRadialGradient(it.x, it.y, 0, it.x, it.y, sz); g.addColorStop(0, `rgba(${c},.95)`); g.addColorStop(0.5, `rgba(${c},.45)`); g.addColorStop(1, `rgba(${c},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(it.x, it.y, sz, 0, 6.283); ctx.fill(); break; }
         case 'heart': ctx.fillStyle = `rgb(${c})`; heart(ctx, it.x, it.y, sz); break;

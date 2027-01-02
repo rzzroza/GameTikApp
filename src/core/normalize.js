@@ -56,8 +56,9 @@ function normGift(data) {
     unitCoins: Math.max(0, Number(d.diamondCount ?? d.diamond_count ?? ext.diamond_count ?? data.diamondCount) || 0) || 1,
     streakable: type === 1,
     repeatCount,
-    // kalau sumber tidak melaporkan repeatEnd, anggap gift sudah final
-    repeatEnd: data.repeatEnd === undefined ? true : Boolean(data.repeatEnd),
+    // kalau sumber tidak melaporkan repeatEnd, anggap gift sudah final. Boolean("false") bernilai
+    // true, jadi nilai berbentuk string dari sumber pihak ketiga diperiksa lebih dulu.
+    repeatEnd: data.repeatEnd === undefined ? true : !/^(false|0|no|)$/i.test(String(data.repeatEnd)),
     groupId: text(data.groupId, data.group_id),
   };
 }

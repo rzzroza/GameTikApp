@@ -14,7 +14,9 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
   function blank() {
     return {
       startedAt: Date.now(),
-      players: {}, // id -> { id, name, avatar, coins, likes, gifts, chats, follows, shares, title, joinedAt, lastActive }
+      // Tanpa prototipe: id datang dari TikTok dan bisa berisi "__proto__" atau "toString",
+      // yang pada objek biasa mencemari Object.prototype atau melempar saat properti ditulis.
+      players: Object.create(null), // id -> { id, name, avatar, coins, likes, gifts, chats, follows, shares, title, joinedAt, lastActive }
       totals: { coins: 0, likes: 0, gifts: 0, chats: 0, joins: 0, follows: 0, shares: 0 },
       recent: [],
       viewers: 0,
@@ -23,10 +25,28 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
   }
 
   function load() {
+    if (!file) return;
     try {
       const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-      s = { ...blank(), ...saved, goals: blank().goals.map((g) => ({ ...g, reached: saved.goals?.find((x) => x.id === g.id)?.reached || 0 })) };
-    } catch { /* belum ada sesi sebelumnya */ }
+      // Pemain dimuat ke objek tanpa prototipe lagi: JSON.parse menghasilkan objek biasa,
+      // dan id "__proto__" akan mencemari seluruh proses begitu dipakai sebagai kunci.
+      const players = Object.create(null);
+      for (const [id, p] of Object.entries(saved.players || {})) if (p && typeof p === 'object') players[id] = p;
+      // Satu field rusak tidak boleh membuang seluruh sesi (pemain 6 jam dan totals koin).
+      const goalsLama = Array.isArray(saved.goals) ? saved.goals : [];
+      // Field yang tidak divalidasi ikut terbawa lewat spread dan mematikan setiap event:
+      // totals berupa string membuat bump() melempar, recent bukan larik membuat pushRecent()
+      // melempar, dan keduanya berakhir di uncaughtException -> process.exit(1).
+      s = {
+        ...blank(), ...saved,
+        players,
+        totals: { ...blank().totals, ...(saved.totals && typeof saved.totals === 'object' && !Array.isArray(saved.totals) ? saved.totals : {}) },
+        recent: Array.isArray(saved.recent) ? saved.recent.slice(0, 12) : [],
+        goals: blank().goals.map((g) => ({ ...g, reached: Math.max(0, Number(goalsLama.find((x) => x?.id === g.id)?.reached) || 0) })),
+      };
+    } catch (err) {
+      if (err?.code && err.code !== 'ENOENT') console.warn('[sesi] berkas sesi tidak terbaca, sesi baru dimulai:', err.code);
+    }
   }
 
   let saveTimer = null;
@@ -40,7 +60,11 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
   }
   function save() {
     if (!file || saveTimer) return;
-    saveTimer = setTimeout(() => { saveTimer = null; writeNow(); }, 1500);
+    // Snapshot ditulis penuh, jadi biayanya naik dengan jumlah pemain: 4000 pemain berarti 1,6 MB
+    // setiap kali. Pada live ramai jaraknya diperpanjang supaya flash Android tidak aus dan
+    // stringify 21 ms tidak membekukan event loop tiga kali per lima detik.
+    const jeda = count > 2000 ? 15000 : count > 500 ? 6000 : 1500;
+    saveTimer = setTimeout(() => { saveTimer = null; writeNow(); }, jeda);
   }
   function flush() {
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
@@ -49,6 +73,7 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
   function cancelSave() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; } }
 
   let rev = 0, cacheRev = -1, lastPrune = 0;
+  let rankCache = null, rankAt = 0; // peta id -> peringkat, dibangun ulang paling sering tiap 500 ms
   // Jumlah pemain disimpan, bukan dihitung ulang. Object.keys() di setiap event membuat
   // larik ribuan elemen hanya untuk dibuang; di siaran ramai itu sampah yang terus bertambah.
   let count = Object.keys(s.players).length;
@@ -73,12 +98,15 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
 
   function touch(user) {
     const now = Date.now();
+    if (now - lastPrune > 60000) { lastPrune = now; prune(now); }
     let p = s.players[user.id];
     const isNew = !p || now - p.lastActive > playerTtlMs;
     if (!p) {
+      // Pemangkasan dilakukan SEBELUM pemain baru disimpan. Kalau sesudah, pemain baru
+      // (masih 0 koin) ikut terbuang bersama gift pertamanya saat ruangan penuh.
+      if (count >= MAX_PLAYERS) prune(now);
       p = s.players[user.id] = { id: user.id, name: user.name, avatar: user.avatar, coins: 0, likes: 0, gifts: 0, chats: 0, follows: 0, shares: 0, title: titleFor(0), joinedAt: now, lastActive: now };
       count++;
-      if (count > MAX_PLAYERS || now - lastPrune > 60000) { lastPrune = now; prune(now); }
     }
     p.name = user.name || p.name;
     if (user.avatar) p.avatar = user.avatar;
@@ -138,7 +166,8 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
 
   function pushRecent(item) {
     if (!item) return;
-    s.recent = [item, ...(s.recent || [])].slice(0, 12);
+    // Array.isArray, bukan `|| []`: nilai yang sudah rusak (angka/objek) tidak bisa di-spread.
+    s.recent = [item, ...(Array.isArray(s.recent) ? s.recent : [])].slice(0, 12);
     touchRev();
     save();
   }
@@ -157,11 +186,13 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
     });
   }
 
-  function reset() { s = blank(); count = 0; touchRev(); save(); }
+  function reset() { s = blank(); count = 0; rankCache = null; rankAt = 0; touchRev(); save(); }
 
   function csv() {
     const rows = Object.values(s.players).filter((p) => p.coins > 0 || p.chats > 0).sort((a, b) => b.coins - a.coins);
-    const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
+    // Nama penonton bisa diawali =, +, -, atau @. Dibungkus tanda kutip pun, Excel dan
+    // LibreOffice tetap menjalankannya sebagai rumus, jadi diberi awalan kutip tunggal.
+    const q = (v) => { const t = String(v); return `"${(/^[=+\-@\t\r]/.test(t) ? "'" + t : t).replace(/"/g, '""')}"`; };
     return '﻿Peringkat,ID,Nama,Koin,Gift,Suka,Komentar,Gelar\n' +
       rows.map((p, i) => [i + 1, p.id, p.name, p.coins, p.gifts, p.likes, p.chats, p.title].map(q).join(',')).join('\n');
   }
@@ -171,6 +202,17 @@ export function createSession({ file, titles = [], goals = [], playerTtlMs = 20 
     get recent() { return s.recent || []; },
     touch, bump, addCoins, top, topBy, pushRecent, active, goalsView, reset, csv, save, flush, cancelSave,
     setViewers(n) { s.viewers = n; },
-    rankOf(id) { return top(3).find((p) => p.id === id)?.rank || 0; },
+    rankOf(id) {
+      // Peringkat dibangun ulang paling sering sekali per 500 ms, bukan per rev. addCoins memanggil
+      // touchRev di setiap gift, jadi cache berbasis rev selalu basi dan justru mengurutkan seluruh
+      // pemain per event. Dengan batas waktu, 50 event/detik hanya membayar satu pengurutan.
+      const now = Date.now();
+      if (!rankCache || now - rankAt > 500) {
+        rankAt = now;
+        rankCache = new Map();
+        Object.values(s.players).filter((p) => p.coins > 0).sort((a, b) => b.coins - a.coins).forEach((p, i) => rankCache.set(p.id, i + 1));
+      }
+      return rankCache.get(id) || 0;
+    },
   };
 }

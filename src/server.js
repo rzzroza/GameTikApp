@@ -16,6 +16,7 @@ import { createDemo } from './providers/demo.js';
 import { listThemes, loadTheme, settingValues, redactSettings } from './themes.js';
 import { createVoice, fill, voiceFor, naturalProsody, speakNumbers } from './core/voice.js';
 import { createTTS } from './core/tts.js';
+import { createGeminiTTS } from './core/gemini-tts.js';
 import { createDraws } from './core/draws.js';
 import { createTelemetry } from './core/telemetry.js';
 import { createSecondHost } from './core/second-host.js';
@@ -89,6 +90,31 @@ const tts = createTTS({
   onFallback: (r) => broadcast({ type: 'event', ev: { kind: 'speak', at: Date.now(), text: r.text, about: r.meta?.about || '', for: r.meta?.for || '' } }),
 });
 
+/** Mesin suara AI, dibuat ulang hanya saat kunci atau modelnya berubah. */
+let aiVoiceCache = { key: '', model: '', fn: null };
+function voiceAi() {
+  const key = String(themeSettings?.aiVoiceKey || '').trim();
+  if (!key) return null;
+  const model = String(themeSettings?.aiVoiceModel || '').trim() || 'gemini-3.8-flash-tts';
+  if (aiVoiceCache.key === key && aiVoiceCache.model === model) return aiVoiceCache.fn;
+  const fn = createGeminiTTS({ apiKey: key, model });
+  aiVoiceCache = { key, model, fn };
+  return fn;
+}
+
+// Gaya bicara per mood, dibaca gaya suara AI. Ditulis dalam bahasa Inggris karena
+// begitulah cara Gemini TTS membaca `speech_metadata.style` paling tepat.
+const AI_STYLE = {
+  netral: 'warm and casual, anime girl streaming, cheerful',
+  senyum: 'bright and giggly, smiling through the words, anime girl',
+  malu: 'shy and flustered, soft, hesitating slightly, anime girl',
+  kaget: 'surprised and excited, quick intake of breath, anime girl',
+  cemberut: 'pouting, playful sulk, slightly annoyed but cute, anime girl',
+  sedih: 'gentle and comforting, soft sad tone, anime girl',
+  bangga: 'proud and upbeat, energetic, anime girl',
+  mikir: 'thoughtful, speaking slowly while thinking, anime girl',
+};
+
 /** Ucapkan satu kalimat dengan voice tema (bila diaktifkan). */
 // Ucapan undian, gift, gelar dan target menyalip antrean; sapaan pendatang dan komentar yang dibacakan hanya diputar saat antrean lengang
 const PRIORITY = new Set(['draw', 'gift', 'giftEffect', 'title', 'goal', 'game', 'round', 'result', 'ranking']);
@@ -110,7 +136,12 @@ function speak(text, meta = {}) {
   const low = LOW.has(about) || (about === 'chat' && themeSettings.hostAntiCollision);
   const spoken = speakNumbers(text);
   const prosody = CACHED.has(about) ? picked.prosody : naturalProsody(picked.prosody, spoken);
-  const go = () => tts.say(spoken, { voice: picked.voice, prosody, meta, fallback: v.fallback, priority: PRIORITY.has(about) || Boolean(meta.priority), low, cache: CACHED.has(about) });
+  // Suara AI aktif hanya kalau kuncinya diisi. Tanpa kunci, `run` kosong dan tts.js
+  // memakai mesin bawaan (Edge TTS) seperti sebelumnya: tidak ada jalur yang rusak.
+  const aiVoice = voiceAi();
+  const gaya = meta.mood && AI_STYLE[meta.mood] ? AI_STYLE[meta.mood] : '';
+  const run = aiVoice ? (t, _voice, ms, pr) => aiVoice(t, picked.aiVoice || picked.voice, ms, { ...pr, style: gaya || pr?.style }) : undefined;
+  const go = () => tts.say(spoken, { voice: picked.voice, prosody, meta, fallback: v.fallback, priority: PRIORITY.has(about) || Boolean(meta.priority), low, cache: CACHED.has(about), run });
   // voice.delay: { "draw": 2300 } menunda ucapan agar sinkron dengan visualnya (kartu ramalan terbuka setelah cangkir batang ramalan dikocok)
   const wait = Number(v.delay?.[about]) || 0;
   if (wait) setTimeout(go, wait); else go();
@@ -179,7 +210,7 @@ function activate(themeId) {
       getSettings: () => themeSettings,
       onReply: (r) => {
         broadcast({ type: 'event', ev: { kind: 'host', ...r } });
-        speak(r.text, { for: '', about: r.gift ? 'gift' : 'chat', priority: r.big || r.test });
+        speak(r.text, { for: '', about: r.gift ? 'gift' : 'chat', mood: r.mood, priority: r.big || r.test });
         // Host kedua menanggapi sesudah Arian, dengan jeda agar suara tidak bertumpuk.
         // Syaratnya hanya "jangan saat chat ramai": balasan AI tiba beberapa detik
         // setelah komentar masuk, jadi syarat "harus sepi 45 detik" tidak pernah terpenuhi.
@@ -190,7 +221,7 @@ function activate(themeId) {
         const jeda = Math.min(12000, 2500 + String(r.text || '').length * 85);
         const t = setTimeout(() => {
           broadcast({ type: 'event', ev: { kind: 'hostSecond', at: Date.now(), text: line, mood: r.mood } });
-          speak(line, { about: 'secondHost', voice: theme.voice?.voices?.second, low: false });
+          speak(line, { about: 'secondHost', voice: theme.voice?.voices?.second, mood: r.mood, low: false });
         }, jeda);
         t.unref?.();
       },

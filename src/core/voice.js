@@ -74,7 +74,9 @@ export function naturalProsody(prosody = {}, text = '') {
 export function voiceFor(voiceCfg = {}, profile = 'female', about = '') {
   const key = profile === 'duo' ? (about === 'chat' ? 'female' : 'male') : profile;
   const p = voiceCfg.voices?.[key] || {};
-  return { voice: p.voice || voiceCfg.voice, prosody: p.prosody || voiceCfg.prosody || {} };
+  // `aiVoice` = nama suara Gemini TTS (Kore, Puck, ...). `voice` tetap nama Edge TTS,
+  // supaya kedua mesin bisa dipakai bergantian tanpa saling merusak setelan tema.
+  return { voice: p.voice || voiceCfg.voice, aiVoice: p.aiVoice || voiceCfg.aiVoice || '', prosody: p.prosody || voiceCfg.prosody || {} };
 }
 
 export function createVoice() {

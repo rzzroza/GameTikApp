@@ -69,6 +69,24 @@
 
   Live.on('hostThink', (ev) => { reattach(); showThinking(ev?.name); });
 
+  // Urutan host yang menunggu giliran bicara. Teks tiba lebih dulu, audio menyusul
+  // beberapa detik kemudian; mulut harus mengikuti AUDIO, jadi penanda pembicara
+  // dipasang saat suara benar-benar mulai berbunyi, bukan saat teks muncul.
+  const speakQueue = [];
+  function antreBicara(who) { speakQueue.push(who); if (speakQueue.length > 6) speakQueue.shift(); }
+  // Suara mulai berbunyi: ambil host yang menunggu paling lama, dan hanya dia yang
+  // membuka mulut. Suara selesai: semua mulut menutup.
+  // Kit.on adalah bus yang sama dengan Kit.events, tempat audio.js mengumumkan
+  // kapan suara benar-benar diputar (Live.on hanya meneruskan sebagian event).
+  Kit.on('speak', () => {
+    const who = speakQueue.shift();
+    if (who) { try { Kit.live2d?.talk(who); } catch {} }
+  });
+  Kit.on('speakEnd', () => {
+    speakQueue.length = 0;
+    try { Kit.live2d?.talk(''); } catch {}
+  });
+
   Live.on('host', (ev) => {
     if (!ev || !ev.text) return;
     reattach();
@@ -82,11 +100,7 @@
     const what = ev.userText || (ev.gift ? `kirim ${ev.gift}` : '');
     if (what) showComment(`${who}${what}`);
 
-    // Gerakkan mulut host yang sedang menjawab selama balasan tampil.
-    // Perkiraan durasi: ~85 ms per karakter, dibatasi 1,2 sampai 6 detik.
-    const ms = Math.max(1200, Math.min(6000, String(ev.text).length * 85));
-    try { Kit.live2d?.talk(WHO[slot], ms); } catch {}
-    // Mood dari AI menjadi ekspresi host itu.
+    antreBicara(WHO[slot]);
     try { Kit.live2d?.expression(WHO[slot], ev.mood); } catch {}
 
     if (ev.big) {
@@ -100,8 +114,7 @@
     if (!ev || !ev.text) return;
     reattach();
     showBubble('b', ev.text);
-    const ms = Math.max(1200, Math.min(6000, String(ev.text).length * 85));
-    try { Kit.live2d?.talk(WHO.b, ms); } catch {}
+    antreBicara(WHO.b);
     try { Kit.live2d?.expression(WHO.b, ev.mood); } catch {}
   });
 

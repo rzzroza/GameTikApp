@@ -78,4 +78,7 @@ Lalu antar mereka melewati satu jalur itu saja (README memuat langkah OBS/LIVE S
 - **Kontrol jarak jauh**: listener LAN mati secara bawaan (`allowLan: false`, token persisten acak). Host jarak jauh (LAN, tunnel, server eksternal) wajib token kontrol dan tidak boleh mengubah setelan server, tunnel, token, atau port. Akses lokal tanpa token dipertahankan untuk tes dan desktop. Tunnel memakai localtunnel, dinyalakan dan dimatikan manual. Jangan pernah membocorkan token ke `/api/remote` jarak jauh.
 - **Host BITES**: dua host Live2D menjawab bergiliran. Mereka butuh WebGL, dan `unsafe-eval` harus tetap diizinkan di CSP (PixiJS mengompilasi shader dengan `new Function()`). Suara host tetap diam selama pemanasan sampai ada sambungan live, event penonton, atau perintah host.
 - **Batas overlay**: jaga teks kanvas >= 20px, `?safe`, jeda saat tab tersembunyi, dan batas DPR 2.6e6.
+- **Mulut host mengikuti suara**: `public/sdk/live2d.js` membaca amplitudo lewat `Kit.audio.level()`, bukan menebak dari panjang teks. Jangan kembalikan `talk(who, ms)` berbasis jumlah karakter: itu penyebab mulut bergerak sebelum suara ada, dan gerak patah.
+- **Kepadatan piksel host**: setelan `hostQuality` (100 = 1x, 112 = bawaan di anggaran aman 2,6 juta piksel, 200 = 4K). Nilai di atas 112 hanya kalau operator memintanya: GPU HP kelas menengah bisa kehilangan konteks WebGL.
+- **Suara host**: Gemini TTS bila `aiVoiceKey` diisi, lalu Edge TTS, lalu TTS perangkat. Jangan buat jalur yang berhenti ketika satu mesin gagal.
 - Catat kredit aset di `themes/<id>/CREDITS.md`.

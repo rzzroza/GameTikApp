@@ -23,6 +23,7 @@
   let stageEl = null;
   let fallbackEl = null;      // gambaran diam bila WebGL tidak bisa dipakai
   let glWatch = null;         // pemantau konteks WebGL hilang
+  let speakEndWatched = false; // pendengar speakEnd sudah terpasang
 
   // Parameter Live2D yang dipakai untuk hidup: kedip, mulut, kepala, badan
   const EYE = ['ParamEyeLOpen', 'ParamEyeROpen'];
@@ -37,6 +38,16 @@
     mikir: { ParamMouthForm: -0.3, ParamBrowLY: -0.2, ParamBrowRY: 0.4, ParamEyeLSmile: 0, ParamEyeRSmile: 0 },
   };
 
+  // Kepadatan piksel host: setelan `hostQuality` persen terhadap kanvas 1080 x 1920.
+  // 100 = 1x, 112 = bawaan (seluruh anggaran aman 2,6 juta piksel, batas yang sama
+  // dengan renderer lain), 200 = 4K. Di atas 112 sengaja dibiarkan: hanya operator
+  // yang memintanya sendiri yang menanggung risiko GPU HP kelas menengah.
+  function qualityResolution() {
+    const pct = Number(settings.hostQuality);
+    const pakai = Number.isFinite(pct) && pct > 0 ? pct / 100 : 1.12;
+    return Math.max(1, +Math.min(2, pakai).toFixed(2));
+  }
+
   async function init({ canvas, theme, settings: s } = {}) {
     settings = s || {};
     const cfg = (theme && theme.hosts) || [];
@@ -49,11 +60,15 @@
     // Ukuran kanvas ditetapkan sebelum Pixi, supaya tidak jatuh ke 300x150 bawaan.
     canvas.width = W();
     canvas.height = H();
-    // Opsi minimal. `resolution` > 1 dan `antialias` membuat canvas 2x-3x lebih besar
-    // dan pada GPU lemah (termasuk SwiftShader) konteks WebGL langsung hilang.
+    // Kualitas gambar: `resolution` = kepadatan piksel render terhadap ukuran tampil.
+    // Kanvas tetap 1080x1920 (bingkai aman TikTok); yang dinaikkan hanya ketajaman host.
+    // Bawaan 1.5 (setara FHD saat overlay diskalakan), dan dibatasi anggaran piksel
+    // 2,6 juta seperti aturan overlay lain: di atas itu GPU HP kelas menengah kehilangan
+    // konteks WebGL. `antialias` tetap mati karena memakan memori paling besar.
+    const resolution = qualityResolution();
     app = new window.PIXI.Application({
       view: canvas, width: W(), height: H(),
-      backgroundAlpha: 0, antialias: false, resolution: 1,
+      backgroundAlpha: 0, antialias: false, resolution,
     });
     stageEl = canvas.parentElement;
 
@@ -87,6 +102,7 @@
     for (const h of hosts) place(h.model, h.host);
     ready = hosts.length > 0;
     applySettings();
+    watchSpeakEnd();
     watchContext();
   }
 
@@ -225,11 +241,24 @@
   }
 
   // Mulut: host bicara selama ms. Dipakai dari event "host" di theme.js.
-  function talk(who, ms = 1500) {
-    const h = hosts.find((x) => x.id === who) || hosts[0];
-    if (!h) return false;
-    h.talkUntil = performance.now() + Math.max(400, ms);
-    return true;
+  // `who` menandai SIAPA yang sedang bicara, karena level audio hanya satu untuk
+  // semua host. Tanpa who (atau nama tidak dikenal), semua host berhenti bicara.
+  function talk(who, ms = 0) {
+    const h = hosts.find((x) => x.id === who);
+    for (const x of hosts) {
+      x.speaking = x === h;
+      x.talkUntil = x === h && ms ? performance.now() + Math.max(400, ms) : 0;
+    }
+    return Boolean(h);
+  }
+
+  // Suara selesai: berhenti menandai pembicara supaya mulut menutup.
+  // Didaftarkan dari init(), bukan saat berkas dimuat: live2d.js dimuat SEBELUM kit.js,
+  // jadi K.events belum ada kalau didaftarkan di sini.
+  function watchSpeakEnd() {
+    if (speakEndWatched || !K.on) return;
+    speakEndWatched = true;
+    K.on('speakEnd', () => { for (const h of hosts) { h.speaking = false; h.talkUntil = 0; } });
   }
 
   function expression(who, mood) {
@@ -240,11 +269,24 @@
   }
 
   // Satu frame: kedip, mulut, napas, toleh pelan.
-  function frame(t) {
+  function frame(t, dt) {
     if (!ready) return;
+    const speakLevel = K.audio?.level ? K.audio.level() : 0;
     for (const h of hosts) {
       const time = t / 1000;
-      const talking = performance.now() < h.talkUntil;
+      // Mulut mengikuti amplitudo suara yang benar-benar terdengar, dan hanya host
+      // yang ditandai sedang bicara yang membukanya. `talkUntil` menjaga mulut tetap
+      // bergerak sebagai cadangan untuk TTS perangkat yang tidak lewat Kit.audio.
+      const aktif = h.speaking || performance.now() < h.talkUntil;
+      const fallbackTalk = aktif && !(speakLevel > 0.02);
+      const ownLevel = aktif && speakLevel > 0.02 ? speakLevel : 0;
+      const amplitude = ownLevel > 0.02 ? ownLevel : (fallbackTalk ? 0.35 + 0.25 * Math.sin(time * 9) : 0);
+      const target = amplitude > 0.02 ? Math.min(1, 0.08 + amplitude * 0.92) : 0;
+      // Didekati perlahan, bukan langsung dilompatkan: inilah yang menghilangkan gerak patah.
+      h.mouthOpen = h.mouthOpen == null ? 0 : h.mouthOpen;
+      h.mouthOpen += (target - h.mouthOpen) * (target > h.mouthOpen ? 0.55 : 0.3);
+      if (h.mouthOpen < 0.01) h.mouthOpen = 0;
+      setParam(h, MOUTH, h.mouthOpen);
 
       // kedip: sekali tiap 3-6 detik
       if (t > h.blinkAt) {
@@ -256,12 +298,8 @@
       if (blinkK >= 1) h.blinkStart = 0;
       for (const id of EYE) setParam(h, id, eyeOpen);
 
-      // mulut: buka-tutup cepat saat bicara, diam saat tidak
-      const open = talking ? 0.15 + 0.55 * Math.abs(Math.sin(time * 11)) : 0;
-      setParam(h, MOUTH, open);
-
       // kepala: toleh pelan, lebih hidup saat bicara
-      const amp = talking ? 4 : 2.2;
+      const amp = amplitude > 0.02 ? 4 : 2.2;
       setParam(h, 'ParamAngleX', Math.sin(time * 0.55) * amp);
       setParam(h, 'ParamAngleY', Math.sin(time * 0.42 + 1) * amp * 0.7);
       setParam(h, 'ParamBodyAngleZ', Math.sin(time * 0.5) * 2.2);
@@ -299,7 +337,22 @@
 
   K.live2d = {
     init,
-    configure: (s) => { settings = s || {}; applySettings(); },
+    configure: (s) => {
+      settings = s || {};
+      applySettings();
+      // Kualitas host bisa diubah dari panel tanpa memuat ulang overlay.
+      // Kanvas logis tetap W x H; hanya kepadatan pikselnya yang berubah.
+      const want = qualityResolution();
+      if (app && Math.abs((app.renderer?.resolution || 1) - want) > 0.01) {
+        try {
+          // PIXI v7: `resolution` hanya menyimpan angka; ukuran kanvas baru berubah
+          // lewat resize(), dan resize() memakai resolution yang baru diset.
+          app.renderer.resolution = want;
+          app.renderer.resize(W(), H());
+          for (const h of hosts) place(h.model, h.host);
+        } catch (err) { console.warn('[Kit.live2d] gagal mengubah kualitas gambar', err && err.message); }
+      }
+    },
     frame, talk, expression, reset, destroy,
     // penonton tidak digambar di tema ini: dua host tetap saja
     ensure: noop, leave: noop, seatTop: noop, person: () => null,
@@ -308,5 +361,7 @@
     point: () => null,
     get ready() { return ready; },
     get hosts() { const o = {}; for (const h of hosts) o[h.id] = h; return o; },
+    /** Kepadatan piksel yang sedang dipakai; dibaca panel untuk menampilkan kualitas host. */
+    get resolution() { return app?.renderer?.resolution || 1; },
   };
 })();

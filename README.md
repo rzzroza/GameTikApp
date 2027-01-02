@@ -170,14 +170,32 @@ Model harus punya `ParamEyeLOpen`, `ParamMouthOpenY`, dan `ParamAngleX` agar ked
 
 ## Suara
 
-Host bicara memakai TTS, bukan rekaman. Dua voice Indonesia, satu untuk tiap host.
+Host bicara memakai suara AI, bukan rekaman.
 
-- Hanya voice Indonesia: `id-ID-GadisNeural` (perempuan) dan `id-ID-ArdiNeural` (laki-laki). Prosodi diatur di `voice.voices`. `voice.voices.second` memberi prosodi berbeda untuk host kedua.
-- TTS memakai layanan Microsoft Edge lewat `msedge-tts`, jadi butuh internet.
-- Kalau layanan itu gagal, tema dengan `voice.fallback` terisi tetap bersuara memakai TTS bawaan perangkat (`window.speechSynthesis`). Tanpa akun, tanpa unduhan, jalan di Android. Kualitasnya lebih datar, tetapi lebih baik daripada sunyi.
+**Suara AI (utama).** Isi **API key suara AI Gemini** di halaman Setelan. Mesinnya Gemini TTS, mendukung bahasa Indonesia, dan satu-satunya yang bisa mengatur gaya bicara: ceria, malu, kaget, dan seterusnya, mengikuti mood balasan host. Per mood punya gayanya sendiri, jadi host tidak terdengar datar. Suara tiap host dipilih di `voice.voices[nama].aiVoice` (`Leda` untuk Arian, `Puck` untuk Lucian, `Fenrir` untuk host kedua). Daftar lengkap nama suara ada di dokumentasi Gemini TTS.
+
+Gaya bisa ditimpa per baris dengan menulis markah di awal teks: `[gaya: sangat pelan dan berbisik] Halo semua`. Markahnya tidak ikut dibacakan.
+
+**Cadangan otomatis.** Kalau kunci belum diisi, kuota habis, kunci ditolak, atau jaringan putus, baris yang sama langsung diucapkan mesin bawaan tanpa memutus live:
+
+| Urutan | Mesin | Butuh |
+|---|---|---|
+| 1 | Gemini TTS | API key, internet |
+| 2 | Edge TTS (`id-ID-GadisNeural`, `id-ID-ArdiNeural`) | internet |
+| 3 | TTS bawaan perangkat | tema mengisi `voice.fallback` |
+
+Setiap mesin dicoba tiga kali sebelum turun ke mesin berikutnya, dengan anggaran 20 detik per baris. Panel menampilkan alasan turunnya, dan kuota habis dibedakan dari kunci ditolak supaya kamu tahu apa yang harus diperbaiki.
+
+- Hanya voice Indonesia. `voice.voices` mengatur prosodi tiap profil. `voice.voices.second` dipakai host kedua.
 - Kalimat panjang dipecah di server menjadi maksimal tiga frasa pendek.
 - Volume, jeda baca, dan host mana yang bicara diatur di halaman Setelan.
 - SFX dan musik ada di `themes/<id>/assets/sfx` dan `assets/music`, diputar `public/sdk/audio.js` dengan cooldown dan batas suara bersamaan. Buat dengan `node tools/make-audio.mjs`.
+
+### Mulut host mengikuti suara
+
+Mulut host tidak lagi ditebak dari panjang teks. `public/sdk/live2d.js` membaca amplitudo audio yang sedang diputar lewat `Kit.audio.level()` (Analyser di bus suara), lalu mendekatkan nilai `ParamMouthOpenY` perlahan tiap frame. Hasilnya mulut mulai saat suara benar-benar berbunyi, menutup saat suara selesai, dan bergerak halus tanpa lompatan.
+
+Sebelumnya mulut dimulai saat teks tiba, dua sampai tiga detik sebelum MP3 siap, lalu diam ketika audionya justru berbunyi. Geraknya juga gelombang sinus tetap yang melompat dari 0 ke 0,63 dalam satu frame.
 
 ## AI host
 

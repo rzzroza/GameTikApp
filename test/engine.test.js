@@ -88,7 +88,12 @@ test('voice: profil host memilih suara perempuan/laki-laki dan duo mengarahkan k
   assert.equal(voiceFor(cfg, 'male', 'chat').voice, 'id-ID-ArdiNeural');
   assert.equal(voiceFor(cfg, 'duo', 'chat').voice, 'id-ID-GadisNeural');
   assert.equal(voiceFor(cfg, 'duo', 'game').voice, 'id-ID-ArdiNeural');
-  assert.deepEqual(voiceFor({}, 'male', 'game'), { voice: undefined, prosody: {} });
+  assert.deepEqual(voiceFor({}, 'male', 'game'), { voice: undefined, aiVoice: '', prosody: {} });
+  // Profil suara AI terpisah dari voice Edge TTS: keduanya bisa dipakai bergantian.
+  const dua = { voices: { female: { voice: 'id-ID-GadisNeural', aiVoice: 'Leda' }, male: { voice: 'id-ID-ArdiNeural', aiVoice: 'Puck' } } };
+  assert.equal(voiceFor(dua, 'female', 'chat').aiVoice, 'Leda');
+  assert.equal(voiceFor(dua, 'male', 'chat').aiVoice, 'Puck');
+  assert.equal(voiceFor({ voice: 'x', aiVoice: 'Kore' }, 'male', 'chat').aiVoice, 'Kore', 'nilai tema dipakai kalau profil tidak punya');
 });
 
 test('pembacaan chat: membuang kata kasar, tautan, emoji; perintah game tidak dibacakan dua kali; ada cooldown', async () => {

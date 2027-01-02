@@ -247,7 +247,8 @@ test('browser: panel host tema template ter-render tanpa error', async () => {
 // Skala kanvas layar penuh. Overlay BITES butuh WebGL dan konteks yang ditutup tidak
 // selalu dilepas, jadi tiap tes memakai Chromium baru seperti test/live2d-browser.test.js.
 test('browser: kanvas layar penuh mengisi layar tanpa memotong area aman', async () => {
-  // `pasang: false` mengunci perilaku lama untuk tema tanpa kelas `os-fullscreen`.
+  // theme.js BITES memasang `os-fullscreen` tanpa syarat, jadi keadaan dasar diukur dengan
+  // melepas kelas itu dulu. `pasang: false` berhenti setelah pengukuran dasar.
   const ukuran = [
     { width: 540, height: 960, pasang: true }, // 9:16, rasio kanvas portrait, tidak boleh terpotong
     { width: 430, height: 932, pasang: true }, // sekitar 9:20, pita harus tinggal tipis
@@ -270,6 +271,9 @@ test('browser: kanvas layar penuh mengisi layar tanpa memotong area aman', async
         return { skala: m.a, kiri: parseFloat(el.style.left), atas: parseFloat(el.style.top), W: Live.theme.width, H: Live.theme.height };
       });
 
+      // theme.js sudah memasang kelasnya; lepas dulu supaya keadaan dasar terukur.
+      await page.evaluate(() => document.body.classList.remove('os-fullscreen'));
+      await page.waitForTimeout(200);
       const biasa = await cari();
       const dasar = Math.min(width / biasa.W, height / biasa.H);
       assert.ok(Math.abs(biasa.skala - dasar) < 1e-3, `tanpa layar penuh skala harus ${dasar}, dapat ${biasa.skala}`);
@@ -315,6 +319,16 @@ test('browser: kanvas layar penuh mengisi layar tanpa memotong area aman', async
       await own.close();
     }
   }
+});
+
+// Penanda layar penuh tidak boleh terbawa ke halaman aplikasi saat pengguna pindah
+// dari overlay ke Setelan.
+test('browser: halaman aplikasi tidak mewarisi kelas os-fullscreen', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await open(page, 'settings');
+  const kelas = await page.evaluate(() => [...document.body.classList]);
+  await page.close();
+  assert.ok(!kelas.includes('os-fullscreen'), `body halaman Setelan memakai kelas ${kelas.join(' ')}`);
 });
 
 // Alur pembaruan aplikasi. Dilaporkan pengguna: tombol berubah jadi "Mengunduh…" lalu

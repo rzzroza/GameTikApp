@@ -322,12 +322,19 @@
     });
   }
 
+  // API key kosong adalah keadaan konfigurasi, bukan galat koneksi.
+  const AI_NO_KEY = 'API key belum diisi';
   const aiStatusText = (status) => {
     if (!status) return 'Status AI belum diketahui';
     if (!status.enabled) return 'AI mati untuk game ini';
-    if (!status.ready) return 'AI aktif, API key belum diisi';
+    if (!status.ready || status.lastError === AI_NO_KEY) return `AI aktif, ${AI_NO_KEY}`;
     if (status.lastError) return `AI galat: ${status.lastError}`;
     return status.lastSource === 'ai' ? 'AI terhubung dan menjawab' : 'AI siap, belum ada balasan';
+  };
+  const aiStatusState = (status) => {
+    if (!status) return 'idle';
+    if (status.lastError && status.lastError !== AI_NO_KEY) return 'error';
+    return status.ready ? 'ok' : 'idle';
   };
 
   function initSettings() {
@@ -361,6 +368,18 @@
     let send = null;
     let definitions = [];
     let values = {};
+    // Status terakhir disimpan supaya baris status tidak kosong lagi setelah render() membangun ulang DOM.
+    let aiStatus = null;
+    let aiTestTimer = null;
+    const paintAiStatus = () => {
+      const line = document.getElementById('aiStatusLine');
+      if (!line) return;
+      line.textContent = aiStatusText(aiStatus);
+      line.dataset.state = aiStatusState(aiStatus);
+      clearTimeout(aiTestTimer);
+      const test = line.previousElementSibling;
+      if (test) test.disabled = false;
+    };
     const rangeUnit = (def) => def.unit || (['voiceVolume', 'musicVolume', 'sfxVolume'].includes(def.id) ? '%' : ['hostCommentEvery'].includes(def.id) ? ' detik' : '');
     const renderOutputs = () => {
       for (const def of definitions) {
@@ -448,9 +467,15 @@
         if (def.id === 'aiBaseUrl') {
           const test = document.createElement('button');
           test.type = 'button'; test.className = 'btn'; test.textContent = 'Tes AI';
-          const line = document.createElement('p'); line.id = 'aiStatusLine'; line.className = 'note';
+          const line = document.createElement('p'); line.id = 'aiStatusLine'; line.className = 'note'; line.setAttribute('role', 'status');
           line.textContent = 'Status AI belum diketahui';
-          test.addEventListener('click', () => { test.disabled = true; send({ type: 'aiTest' }); setTimeout(() => { test.disabled = false; }, 6000); });
+          test.addEventListener('click', () => {
+            test.disabled = true;
+            send({ type: 'aiTest' });
+            // Aktif lagi begitu balasan status pertama datang; timer ini hanya jaring terakhir.
+            clearTimeout(aiTestTimer);
+            aiTestTimer = setTimeout(() => { test.disabled = false; }, 6000);
+          });
           wrap.append(test, line);
         }
         return wrap;
@@ -540,13 +565,15 @@
         const berubah = baru !== JSON.stringify(definitions);
         definitions = msg.theme?.settings || [];
         values = msg.settings || {};
+        aiStatus = msg.ai || aiStatus;
         render(berubah || !fields.childElementCount);
+        paintAiStatus();
       } else if (msg.type === 'settings') {
         values = msg.values || values;
         render();
       } else if (msg.type === 'aiStatus') {
-        const line = document.getElementById('aiStatusLine');
-        if (line) { line.textContent = aiStatusText(msg.status); line.dataset.state = msg.status?.lastError ? 'error' : msg.status?.ready ? 'ok' : 'idle'; }
+        aiStatus = msg.status;
+        paintAiStatus();
       }
     });
     const clear = $('clearLocal');

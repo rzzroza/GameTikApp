@@ -109,6 +109,19 @@ test('pwa: status AI menjelaskan keempat keadaan dalam bahasa Indonesia', () => 
   assert.match(src, /window\.OpenStreamApp\s*=/, 'harus tetap dipasang di window');
 });
 
+test('pwa: baris status AI memakai lebar penuh dan status awal dari server', () => {
+  const css = fs.readFileSync(path.join(PWA, 'app.css'), 'utf8');
+  const js = fs.readFileSync(path.join(PWA, 'app.js'), 'utf8');
+  // .field adalah grid 1fr auto: tanpa grid-column penuh, baris status jadi kolom 2-4 huruf.
+  const aturan = css.match(/#aiStatusLine\s*\{[^}]*\}/);
+  assert.ok(aturan, 'ada aturan #aiStatusLine');
+  assert.match(aturan[0], /grid-column:\s*1\s*\/\s*-1/);
+  assert.match(css, /#aiStatusLine\[data-state="error"\]/, 'galat terlihat berbeda');
+  assert.match(js, /msg\.ai/, 'status awal memakai data dari pesan init');
+  assert.match(js, /role',\s*'status'/);
+});
+
+
 test('app shell: Beranda ringkas, nav seimbang, dan gerak bisa dimatikan', () => {
   const html = fs.readFileSync(path.join(ROOT, 'public/app.html'), 'utf8');
   const css = fs.readFileSync(path.join(PWA, 'app.css'), 'utf8');

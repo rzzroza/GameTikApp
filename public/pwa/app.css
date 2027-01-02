@@ -306,6 +306,11 @@ select { cursor: pointer; }
 .setting-group .field input[type="text"],
 .setting-group .field input[type="password"],
 .setting-group .field select { grid-column: 1 / -1; }
+/* Tombol dan baris status berbagi .field; tanpa ini baris status terjepit di kolom sempit. */
+#aiStatusLine { grid-column: 1 / -1; }
+#aiStatusLine[data-state="ok"] { color: var(--ok); }
+#aiStatusLine[data-state="error"] { color: var(--danger-soft); }
+#aiStatusLine[data-state="idle"] { color: var(--ink-muted); }
 
 /* Daftar baris */
 .list { display: grid; gap: 0; margin-top: 4px; }

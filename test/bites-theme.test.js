@@ -373,6 +373,25 @@ test('bites: gelembung memakai host yang sama dengan mulut', () => {
   assert.match(src, /showBubble\('b', ev\.text\)/, 'hostSecond tetap di gelembung Lucian');
 });
 
+test('bites: balasan kedua tidak langsung mengganti teks slot yang sama', () => {
+  // Semua balasan AI kini ke slot a, jadi gift besar beruntun bisa menimpa teks
+  // pertama dalam hitungan detik. Pembaca harus diberi waktu baca minimum.
+  const src = read('theme.js');
+  assert.match(src, /function bacaMinimum\(/, 'waktu baca dihitung dari panjang teks');
+  assert.match(src, /Math\.min\(6000[\s\S]{0,40}Math\.max\(2500/, 'dijepit 2500..6000 ms');
+  const body = src.slice(src.indexOf('function showBubble'), src.indexOf('function showComment'));
+  assert.match(body, /shown\[slot\]\.at/, 'umur teks yang sedang tampil diperiksa');
+  assert.match(body, /pending\[slot\]/, 'teks baru ditahan saat teks lama belum cukup lama');
+  assert.doesNotMatch(body, /textContent/, 'showBubble tidak langsung menulis teks');
+});
+
+test('bites: teks tertunda dibatasi satu per slot, bukan antrean', () => {
+  const src = read('theme.js');
+  const body = src.slice(src.indexOf('function showBubble'), src.indexOf('function showComment'));
+  assert.match(body, /pending\[slot\] = full/, 'teks baru menggantikan yang tertunda');
+  assert.doesNotMatch(body, /\.push\(/, 'tidak ada antrean yang tumbuh');
+});
+
 test('bites: tema menyediakan kalimat fallback sendiri dengan nama host yang benar', () => {
   // Nama host milik tema. Kalau core yang menyediakan, penonton mendengar nama
   // karakter dari tema lain.

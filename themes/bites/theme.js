@@ -13,18 +13,49 @@
 
   const WHO = { a: 'arian', b: 'lucian' };
 
+  // Teks yang sedang tampil per slot dan kapan mulai tampil.
+  const shown = { a: { text: '', at: 0 }, b: { text: '', at: 0 } };
+  // Paling banyak satu teks tertunda per slot; teks yang lebih baru menggantikannya.
+  const pending = { a: null, b: null };
+  const pendingTimer = { a: null, b: null };
+
+  // Waktu baca minimum dihitung dari panjang teks, dijepit 2500..6000 ms.
+  function bacaMinimum(text) { return Math.min(6000, Math.max(2500, String(text || '').length * 70)); }
+
   // Teks penonton dan AI tidak pernah masuk innerHTML.
-  function showBubble(slot, text) {
+  function paint(slot, full) {
     const el = $(slot === 'a' ? 'bubbleA' : 'bubbleB');
-    const full = String(text || '').trim();
-    if (!full) return;
     el.textContent = full.length > 200 ? `${full.slice(0, 197).trimEnd()}...` : full;
     el.hidden = false;
     el.style.animation = 'none';
     void el.offsetWidth; // mulai ulang animasi masuk
     el.style.animation = '';
+    shown[slot].text = full;
+    shown[slot].at = Date.now();
     clearTimeout(bubbleTimer[slot]);
     bubbleTimer[slot] = setTimeout(() => { el.hidden = true; }, 16000);
+  }
+
+  function showBubble(slot, text) {
+    const full = String(text || '').trim();
+    if (!full) return;
+    const sisa = bacaMinimum(shown[slot].text) - (Date.now() - shown[slot].at);
+    if (sisa <= 0) {
+      clearTimeout(pendingTimer[slot]);
+      pendingTimer[slot] = null;
+      pending[slot] = null;
+      paint(slot, full);
+      return;
+    }
+    // Teks lama belum cukup lama dibaca: tahan yang baru, jangan timpa.
+    pending[slot] = full;
+    if (pendingTimer[slot]) return;
+    pendingTimer[slot] = setTimeout(() => {
+      pendingTimer[slot] = null;
+      const next = pending[slot];
+      pending[slot] = null;
+      if (next) paint(slot, next);
+    }, sisa);
   }
 
   function showComment(text) {

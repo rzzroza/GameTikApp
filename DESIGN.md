@@ -48,7 +48,7 @@ Token didefinisikan di `:root` pada `public/pwa/app.css` (`--bg`, `--surface`, `
 ## Host dan suara
 
 - Satu tema aktif: `themes/bites` dengan dua host Live2D, Arian (kiri) dan Lucian (kanan). Model Cubism 3 dimuat lewat `public/sdk/live2d.js`.
-- Kedua host bergiliran menjawab komentar dan gift. Balasan disusun `src/core/ai-host.js`; bila API belum diisi, dipakai balasan lokal dari `ai.fallback` di `theme.json`.
+- Balasan AI untuk komentar dan gift selalu diucapkan Arian, lalu Lucian menanggapi singkat sesudahnya. Balasan disusun `src/core/ai-host.js`; bila API belum diisi, dipakai balasan lokal dari `ai.fallback` di `theme.json`.
 - Voice Indonesia: `id-ID-GadisNeural` (perempuan) dan `id-ID-ArdiNeural` (laki-laki), prosody terpisah di `voice.voices`. `voice.voices.second` memberi prosodi berbeda untuk host kedua.
 - Anti-bentrok: server mengantrekan kalimat dan melewati komentar saat pengumuman lain sedang berbunyi. Overlay memutar TTS satu per satu.
 - Warm-up: autopilot berjalan sejak awal, tetapi suara ditahan sampai koneksi LIVE tersambung, ada event penonton, atau host menekan tombol suara.

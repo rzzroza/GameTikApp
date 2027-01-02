@@ -6,7 +6,7 @@
 [![Node.js 20+](https://img.shields.io/badge/Node.js-20%2B-3c873a)](https://nodejs.org)
 [![Lisensi MIT](https://img.shields.io/badge/lisensi-MIT-blue)](LICENSE)
 
-Open Stream menjalankan live TikTok otomatis. Server Node menerima komentar, like, dan gift, lalu overlay 1080 x 1920 bereaksi seketika: dua host Live2D menjawab bergiliran lewat suara Indonesia, dengan AI atau balasan lokal bila API belum diisi.
+Open Stream menjalankan live TikTok otomatis. Server Node menerima komentar, like, dan gift, lalu overlay 1080 x 1920 bereaksi seketika: balasan AI dari host Live2D Arian dan tanggapan singkat Lucian lewat suara Indonesia, dengan AI atau balasan lokal bila API belum diisi.
 
 Satu tema siap pakai, dua kerangka kosong untuk tema baru:
 
@@ -136,7 +136,7 @@ Dua cara mengendalikan live dari perangkat lain. Keduanya wajib token kontrol.
 
 ## Tema BITES
 
-Dua host tetap: **Arian** di kiri, **Lucian** di kanan. Keduanya bergiliran menjawab. Balasan pertama Arian, berikutnya Lucian, lalu berulang.
+Dua host tetap: **Arian** di kiri, **Lucian** di kanan. Balasan AI selalu diucapkan Arian, lalu Lucian menanggapi singkat sesudahnya.
 
 - Gift kecil memberi kilau. Gift 100 koin ke atas memberi confetti.
 - Chat `halo`, `hai`, atau `hi` membuat host menyapa dengan kilau kecil.

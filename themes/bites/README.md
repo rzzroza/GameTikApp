@@ -13,8 +13,8 @@ jadi tidak ada mesh 3D dan tidak ada kamera 3D.
 2. Isi API key DeepSeek di Setelan.
 3. Buka `/overlay`, tekan **Layar penuh + suara**.
 
-Tidak ada tombol lain. Host bergiliran menjawab: balasan pertama Arian, kedua Lucian,
-lalu berulang. Dengan begitu keduanya ikut bicara tanpa saling menimpa.
+Tidak ada tombol lain. Balasan AI selalu diucapkan Arian, lalu Lucian menanggapi
+singkat sesudahnya. Dengan begitu keduanya ikut bicara tanpa saling menimpa.
 
 ## Isi file
 

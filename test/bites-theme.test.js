@@ -336,6 +336,14 @@ test('bites: overlay menampilkan ucapan host kedua', () => {
   assert.match(js, /showBubble\('b', ev\.text\)/, 'kalimat host kedua tampil di gelembung Lucian');
 });
 
+test('bites: pembicara ditentukan dari about, bukan urutan antrean', () => {
+  const src = read('theme.js');
+  assert.match(src, /function hostForAbout\(about\)/, 'harus ada pemetaan about ke host');
+  assert.match(src, /secondHost'\s*\)?\s*\?/, 'about secondHost berarti Lucian');
+  assert.ok(!/speakQueue/.test(src), 'antrean geser pembicara harus hilang');
+  assert.ok(!/antreBicara/.test(src), 'antreBicara harus hilang');
+});
+
 test('bites: tema menyediakan kalimat fallback sendiri dengan nama host yang benar', () => {
   // Nama host milik tema. Kalau core yang menyediakan, penonton mendengar nama
   // karakter dari tema lain.

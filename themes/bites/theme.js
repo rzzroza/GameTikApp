@@ -69,21 +69,18 @@
 
   Live.on('hostThink', (ev) => { reattach(); showThinking(ev?.name); });
 
-  // Urutan host yang menunggu giliran bicara. Teks tiba lebih dulu, audio menyusul
-  // beberapa detik kemudian; mulut harus mengikuti AUDIO, jadi penanda pembicara
-  // dipasang saat suara benar-benar mulai berbunyi, bukan saat teks muncul.
-  const speakQueue = [];
-  function antreBicara(who) { speakQueue.push(who); if (speakQueue.length > 6) speakQueue.shift(); }
-  // Suara mulai berbunyi: ambil host yang menunggu paling lama, dan hanya dia yang
-  // membuka mulut. Suara selesai: semua mulut menutup.
-  // Kit.on adalah bus yang sama dengan Kit.events, tempat audio.js mengumumkan
-  // kapan suara benar-benar diputar (Live.on hanya meneruskan sebagian event).
-  Kit.on('speak', () => {
-    const who = speakQueue.shift();
-    if (who) { try { Kit.live2d?.talk(who); } catch {} }
+  // Pembicara dibaca dari `about` yang menempel di event suara, bukan dari urutan antrean.
+  // Antrean bergeser setiap kali server membuang baris (jeda, prioritas rendah), sehingga
+  // host yang membuka mulut bisa bukan yang sedang bersuara.
+  function hostForAbout(about) { return String(about || '') === 'secondHost' ? 'lucian' : 'arian'; }
+
+  // Mulut mengikuti AUDIO, bukan teks: penanda pembicara dipasang saat suara benar-benar
+  // mulai berbunyi. Kit.on adalah bus yang sama dengan Kit.events, tempat audio.js
+  // mengumumkan kapan suara diputar (Live.on hanya meneruskan sebagian event).
+  Kit.on('speak', (ev) => {
+    try { Kit.live2d?.talk(hostForAbout(ev?.about)); } catch {}
   });
   Kit.on('speakEnd', () => {
-    speakQueue.length = 0;
     try { Kit.live2d?.talk(''); } catch {}
   });
 
@@ -100,7 +97,6 @@
     const what = ev.userText || (ev.gift ? `kirim ${ev.gift}` : '');
     if (what) showComment(`${who}${what}`);
 
-    antreBicara(WHO[slot]);
     try { Kit.live2d?.expression(WHO[slot], ev.mood); } catch {}
 
     if (ev.big) {
@@ -114,7 +110,6 @@
     if (!ev || !ev.text) return;
     reattach();
     showBubble('b', ev.text);
-    antreBicara(WHO.b);
     try { Kit.live2d?.expression(WHO.b, ev.mood); } catch {}
   });
 

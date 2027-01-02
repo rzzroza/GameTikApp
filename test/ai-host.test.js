@@ -252,6 +252,37 @@ test('ai-host: base URL tidak boleh menjangkau internet lewat http polos atau al
   ]) assert.equal(safeBaseUrl(bad), '', `${bad} must be rejected`);
 });
 
+test('ai-host: gateway loopback dan LAN siap tanpa API key, alamat publik tetap butuh key', async () => {
+  const { isLocalUrl } = await import('../src/core/ai-host.js');
+  assert.equal(isLocalUrl('http://127.0.0.1:11434/v1'), true);
+  assert.equal(isLocalUrl('http://192.168.1.10:1234/v1'), true);
+  assert.equal(isLocalUrl('http://localhost:8080/v1'), true);
+  assert.equal(isLocalUrl('https://api.deepseek.com'), false);
+  // Jalur tanpa key tidak boleh membuka lubang ke alamat metadata cloud.
+  assert.equal(isLocalUrl('http://169.254.169.254'), false);
+  assert.equal(isLocalUrl('http://[::ffff:169.254.169.254]'), false);
+  assert.equal(isLocalUrl('http://[::1]:11434/v1'), true);
+
+  let called = 0;
+  const local = makeHost({
+    settings: { aiApiKey: '', aiBaseUrl: 'http://127.0.0.1:11434/v1', aiModel: 'llama3' },
+    fetchImpl: async (url, init) => {
+      called++;
+      local.requests.push({ url, init, body: JSON.parse(init.body) });
+      return okJson(JSON.stringify({ teks: 'Halo', mood: 'senyum' }));
+    },
+  });
+  assert.equal(local.host.status().ready, true);
+  local.host.push(chat('Siti', 'halo'));
+  await wait(5);
+  assert.equal(called, 1);
+  assert.equal(local.replies[0].source, 'ai');
+  assert.equal(local.requests[0].init.headers.Authorization, undefined, 'tanpa key tidak boleh mengirim header kosong');
+
+  const publik = makeHost({ settings: { aiApiKey: '', aiBaseUrl: 'https://api.deepseek.com' }, fetchImpl: async () => { called++; return okJson('{}'); } });
+  assert.equal(publik.host.status().ready, false);
+});
+
 test('ai-host: base URL berbahaya jatuh ke balasan lokal, bukan dipanggil', async () => {
   let called = '';
   const replies = [];

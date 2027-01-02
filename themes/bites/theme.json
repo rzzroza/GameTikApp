@@ -247,14 +247,14 @@
   "settings": [
     {
       "id": "aiApiKey",
-      "label": "API key DeepSeek",
+      "label": "API key AI (kosongkan untuk gateway lokal)",
       "type": "text",
       "secret": true,
       "default": ""
     },
     {
       "id": "aiBaseUrl",
-      "label": "Alamat API (OpenAI-compatible)",
+      "label": "Alamat API OpenAI-compatible (mis. http://192.168.1.10:11434/v1 untuk Ollama, http://127.0.0.1:1234/v1 untuk LM Studio di HP)",
       "type": "text",
       "default": "https://api.deepseek.com"
     },

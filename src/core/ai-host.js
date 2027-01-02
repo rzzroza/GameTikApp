@@ -29,20 +29,36 @@ const pick = (list, rng = Math.random) => list[Math.floor(rng() * list.length) %
 // Endpoint dari setelan tema adalah masukan pengguna. Aturannya: tanpa http polos ke internet publik (turun
 // diam-diam), dan tidak pernah ke alamat metadata cloud. Loopback dan LAN privat tetap diizinkan supaya
 // server kompatibel OpenAI yang di-hosting sendiri (Ollama, LM Studio) tetap jalan.
+function isPrivateHost(host) {
+  if (host === 'localhost' || host.endsWith('.localhost') || host === '::1' || /^127\./.test(host) || host === '0.0.0.0') return true;
+  // IPv6 ULA/link-local selalu memuat titik dua; tanpa syarat itu "fc2.com" ikut dianggap privat.
+  if (host.includes(':') && /^(f[cd]|fe80)/.test(host)) return true;
+  return /^10\./.test(host) || /^192\.168\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host) || host.endsWith('.local');
+}
+
+// Alamat yang boleh dipakai tanpa API key. Memakai pemeriksaan yang sama dengan safeBaseUrl supaya
+// jalur tanpa key tidak bisa membuka alamat yang justru ditolak untuk key.
+export function isLocalUrl(raw) {
+  let u;
+  try { u = new URL(String(raw || '').trim()); } catch { return false; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host) return false;
+  if (/^169\.254\./.test(host) || /^::ffff:/i.test(host)) return false;
+  return isPrivateHost(host);
+}
+
 export function safeBaseUrl(raw) {
   let u;
   try { u = new URL(String(raw || '').trim()); } catch { return ''; }
   if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
   const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
   if (!host) return '';
-  const isLoopback = host === 'localhost' || host.endsWith('.localhost') || host === '::1' || /^127\./.test(host) || host === '0.0.0.0';
-  const isPrivate = /^10\./.test(host) || /^192\.168\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host)
-    || host.endsWith('.local') || /^f[cd]/.test(host) || /^fe80/.test(host);
   if (/^169\.254\./.test(host)) return ''; // link-local: alamat metadata cloud ada di sini
   // URL menormalkan [::ffff:169.254.169.254] jadi [::ffff:a9fe:a9fe], jadi pemeriksaan
   // IPv4 di atas tidak kena. Tidak ada alasan sah memakai bentuk IPv6-mapped di sini.
   if (/^::ffff:/i.test(host)) return '';
-  if (u.protocol === 'http:' && !isLoopback && !isPrivate) return '';
+  if (u.protocol === 'http:' && !isPrivateHost(host)) return '';
   return (u.origin + u.pathname).replace(/\/+$/, '');
 }
 
@@ -77,7 +93,12 @@ export function createAiHost({ config = {}, getSettings = () => ({}), fetchImpl 
   let generation = 0;
 
   const settings = () => getSettings() || {};
-  const ready = () => Boolean(config.enabled) && Boolean(String(settings().aiApiKey || '').trim());
+  const baseUrlNow = () => safeBaseUrl(settings().aiBaseUrl || config.baseUrl || 'https://api.deepseek.com');
+  const ready = () => {
+    if (!config.enabled) return false;
+    if (String(settings().aiApiKey || '').trim()) return true;
+    return isLocalUrl(baseUrlNow());
+  };
 
   function baseStatus() {
     return {
@@ -127,8 +148,8 @@ export function createAiHost({ config = {}, getSettings = () => ({}), fetchImpl 
 
   async function askAi(ev) {
     const s = settings();
-    const baseUrl = safeBaseUrl(s.aiBaseUrl || config.baseUrl || 'https://api.deepseek.com');
-    if (!baseUrl) throw new Error('alamat API harus https dan bukan alamat lokal');
+    const baseUrl = baseUrlNow();
+    if (!baseUrl) throw new Error('alamat API tidak valid: wajib https, atau http hanya untuk loopback dan LAN');
     const model = String(s.aiModel || config.model || 'deepseek-chat').replace(/[^A-Za-z0-9._:\/-]/g, '').slice(0, 80) || 'deepseek-chat';
     const key = String(s.aiApiKey || '').trim();
     const controller = new AbortController();
@@ -148,7 +169,7 @@ export function createAiHost({ config = {}, getSettings = () => ({}), fetchImpl 
       ];
       const res = await Promise.race([fetchImpl(`${baseUrl}/chat/completions`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+        headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: `Bearer ${key}` } : {}) },
         body: JSON.stringify({ model, temperature: 0.8, max_tokens: 120, response_format: { type: 'json_object' }, messages }),
         signal: controller.signal,
       }), deadline]);

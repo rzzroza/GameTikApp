@@ -96,8 +96,14 @@ export function settingValues(theme, saved = {}) {
   const out = {};
   for (const f of theme.settings) {
     let v = saved[f.id] ?? f.default;
-    if (f.type === 'range') v = Math.min(f.max ?? 100, Math.max(f.min ?? 0, Number(v) || 0));
-    else if (f.type === 'toggle') v = Boolean(v);
+    // Berkas setelan bisa disunting tangan atau berasal dari versi lama, jadi nilainya string.
+    // Boolean("false") bernilai true dan Number("abc") || 0 membisukan volume tanpa penjelasan.
+    if (f.type === 'range') {
+      // String kosong atau berisi spasi juga dianggap tidak ada: Number('') = 0, dan kalau
+      // dibiarkan, kolom volume yang dikosongkan membuat suara bisu tanpa penjelasan.
+      const n = String(v ?? '').trim() === '' ? NaN : Number(v);
+      v = Number.isFinite(n) ? Math.min(f.max ?? 100, Math.max(f.min ?? 0, n)) : Math.min(f.max ?? 100, Math.max(f.min ?? 0, Number(f.default) || 0));
+    } else if (f.type === 'toggle') v = /^(false|0|no|off|)$/i.test(String(v)) ? false : Boolean(v);
     else if (f.type === 'select') v = (f.options || []).some((o) => o.value === v) ? v : f.default;
     else v = String(v ?? '').slice(0, 500);
     out[f.id] = v;

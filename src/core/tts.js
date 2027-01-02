@@ -67,7 +67,16 @@ export function phraseProsody(prosody = {}, i = 0, n = 1) {
 export function createTTS({ dir, cacheDir, onReady, onError, onFallback, maxQueue = 12, keepFiles = 40, synthesize }) {
   fs.mkdirSync(dir, { recursive: true });
   for (const f of fs.readdirSync(dir)) { try { fs.unlinkSync(path.join(dir, f)); } catch {} }
-  if (cacheDir) fs.mkdirSync(cacheDir, { recursive: true });
+  if (cacheDir) {
+    fs.mkdirSync(cacheDir, { recursive: true });
+    // Folder cache tidak pernah dipangkas: tema dengan undian menulis kunci baru untuk setiap
+    // nama penonton, sehingga ribuan berkas mp3 kecil menumpuk dan menghabiskan penyimpanan.
+    try {
+      const lama = fs.readdirSync(cacheDir).sort();
+      for (const f of lama.slice(0, Math.max(0, lama.length - 2000))) fs.unlinkSync(path.join(cacheDir, f));
+    } catch { /* pemangkasan gagal bukan alasan menolak suara */ }
+  }
+
   const queue = [];
   const warmQ = []; // baris yang disintesis lebih awal, hanya diproses saat antrean kosong
   let busy = false;
@@ -77,10 +86,19 @@ export function createTTS({ dir, cacheDir, onReady, onError, onFallback, maxQueu
   const pickVoice = (v) => (VOICES.includes(v) ? v : VOICES[0]);
   function publish(audio, ext, text, meta) {
     const file = `tts-${Date.now()}-${++seq}.${ext}`;
-    fs.writeFileSync(path.join(dir, file), audio);
-    onReady?.({ file, text, ...meta });
-    const old = fs.readdirSync(dir).sort();
-    while (old.length > keepFiles) { try { fs.unlinkSync(path.join(dir, old.shift())); } catch {} }
+    // Tulis dan siarkan dipisah: kegagalan menulis (disk penuh, folder read-only) atau kegagalan
+    // siaran tidak boleh membuat `busy` tertinggal true dan membekukan seluruh antrean suara.
+    try {
+      fs.writeFileSync(path.join(dir, file), audio);
+      onReady?.({ file, text, ...meta });
+    } catch (err) {
+      onError?.(`Suara gagal diputar: ${err?.message || err}`);
+      return;
+    }
+    try {
+      const old = fs.readdirSync(dir).sort();
+      while (old.length > keepFiles) { try { fs.unlinkSync(path.join(dir, old.shift())); } catch {} }
+    } catch { /* pemangkasan berkas lama bukan alasan menghentikan suara */ }
   }
 
   function say(text, opts = {}) {
@@ -156,9 +174,24 @@ export function createTTS({ dir, cacheDir, onReady, onError, onFallback, maxQueu
     busy = true;
     const { text, opts } = queue.length ? queue.shift() : warmQ.shift();
     speaking = !opts.warm;
+    let warmJeda = false;
+    try {
+      warmJeda = await synthLine(text, opts);
+    } finally {
+      // Apa pun yang terjadi di atas (galat tak terduga, atau kode yang melempar sebelum
+      // jadwal berikutnya dipasang), antrean tetap hidup.
+      busy = false;
+      speaking = false;
+      setTimeout(pump, warmJeda ? 1200 : 300);
+    }
+  }
+
+  /** Menyintesis satu baris dan menyiarkannya. Mengembalikan true bila pemanggil harus beri jeda panjang. */
+  async function synthLine(text, opts) {
     const voice = pickVoice(opts.voice);
     const prosody = opts.prosody || {};
     let audio = null, ext = 'mp3', lastErr = null;
+
     // Mesin suara: baris boleh menunjuk mesinnya sendiri (suara AI), lalu jatuh ke
     // mesin bawaan (Edge TTS) kalau kuncinya salah, kuota habis, atau jaringan putus.
     const bawaan = synthesize || synth;
@@ -209,9 +242,7 @@ export function createTTS({ dir, cacheDir, onReady, onError, onFallback, maxQueu
         : `Suara gagal: ${lastErr?.message || lastErr}`);
       if (siapCadangan) onFallback({ text, voice, prosody, meta: opts.meta });
     }
-    busy = false;
-    speaking = false;
-    setTimeout(pump, opts.warm && !queue.length ? 1200 : 300); // beri jarak antar sintesis awal supaya layanan tidak memblokir; kalau ada baris sungguhan menunggu, kerjakan sekarang
+    return Boolean(opts.warm && !queue.length);
   }
 
   /** Sintesis baris lebih awal (yang belum di-cache) di latar belakang supaya saat dibutuhkan langsung diputar. */

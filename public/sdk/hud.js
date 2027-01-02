@@ -138,9 +138,14 @@
     $('.what', el).textContent = `${g.verb || 'mengirim'} ${ev.gift?.name || ev.label}${ev.count > 1 ? ` ×${ev.count}` : ''}${ev.total ? ` · ${g.unit || 'koin'} ${fmt(ev.total)}` : ''}`;
     $('.quote', el).textContent = said && Date.now() - said.at < 120000 ? `“${said.text}”` : ev.label ? `· ${ev.label} ·` : '';
     el.classList.toggle('big', Boolean(ev.big));
-    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    // Tanpa membaca offsetWidth: memaksa layout sinkron seluruh halaman dua kali per gift
+    // (kartu dan tier), sekitar 5-15 ms tiap kali. Dua rAF memberi browser satu frame untuk
+    // melepas kelas sebelum dipasang lagi, sehingga animasi masuknya tetap berjalan.
+    el.classList.remove('show');
+    // Penjaga cardBusy: reset() di antara remove dan add bisa membuat kartu lama muncul lagi.
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (cardBusy && el.isConnected) el.classList.add('show'); }));
     const tier = root.querySelector(`.kit-tier[data-action="${CSS.escape(ev.action || '')}"]`);
-    if (tier) { tier.classList.remove('hit'); void tier.offsetWidth; tier.classList.add('hit'); }
+    if (tier) { tier.classList.remove('hit'); requestAnimationFrame(() => requestAnimationFrame(() => { if (tier.isConnected) tier.classList.add('hit'); })); }
     setTimeout(() => { el.classList.remove('show'); setTimeout(nextCard, 350); }, cardQ.length > 4 ? 1400 : ev.big ? 4500 : 3000);
   }
 
@@ -213,8 +218,15 @@
     periodic({ title: `${ev.user?.name || ''} · ${ev.label || 'Undian'}`, text });
   }
 
-  function remember(userId, text) { const t = String(text || '').trim(); if (t.length >= 6) lastWords.set(userId, { text: t.slice(0, 90), at: Date.now() }); }
-  function reset() { startedAt = Date.now(); tickerItems.length = 0; cardQ.length = 0; const ul = root && $('.kit-ticker ul', root); if (ul) ul.innerHTML = ''; }
+  function remember(userId, text) {
+    const t = String(text || '').trim();
+    if (t.length >= 6) lastWords.set(userId, { text: t.slice(0, 90), at: Date.now() });
+    // Dipanggil untuk setiap komentar, termasuk penonton yang tidak pernah tampil. Tanpa batas,
+    // live maraton menyimpan ribuan id selama halaman tidak dimuat ulang.
+    if (lastWords.size > 2000) lastWords.delete(lastWords.keys().next().value);
+  }
+
+  function reset() { startedAt = Date.now(); tickerItems.length = 0; cardQ.length = 0; lastWords.clear(); const ul = root && $('.kit-ticker ul', root); if (ul) ul.innerHTML = ''; }
 
   K.hud = { init, giftCard, ticker, state, guide, toast, periodic, draw, remember, reset };
 })();

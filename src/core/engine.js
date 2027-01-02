@@ -3,6 +3,10 @@
 import { createStreaks } from './streaks.js';
 import { resolveGift, resolveChat, isJoinKeyword } from './rules.js';
 
+// Event yang sudah dilihat disimpan sampai 10 menit, cukup untuk reconnect sumber yang mengirim
+// ulang sebagian data. Bukan 3000: gelombang event bisa melewati itu dalam beberapa detik.
+const MAX_SEEN = 20000;
+
 export function createEngine({ getRules, session, catalog, emit, onChange, maxJoinsPerSecond = 15 }) {
   const streaks = createStreaks();
   const seen = new Map(); // eventId -> stempel waktu, dedupe saat sumber mengirim ulang
@@ -15,7 +19,14 @@ export function createEngine({ getRules, session, catalog, emit, onChange, maxJo
     const now = Date.now();
     if (seen.has(id)) return true;
     seen.set(id, now);
-    if (seen.size > 3000) for (const [k, t] of seen) { if (now - t > 600000 || seen.size > 2500) seen.delete(k); else break; }
+    if (seen.size > MAX_SEEN) {
+      // Buang yang lebih tua dari jendela dedupe dulu; cap besar hanya jaring terakhir supaya
+      // gelombang event yang semuanya baru tidak menghapus event yang masih layak didedupe.
+      for (const [k, t] of seen) if (now - t > 600000) seen.delete(k); else break;
+      // shortcut: bila lebih dari 20000 event masuk dalam 10 menit, yang tertua mulai dibuang dan
+      // bisa dihitung dua kali; naikkan bila live pernah melewati laju itu.
+      for (const k of seen.keys()) { if (seen.size <= MAX_SEEN * 0.9) break; seen.delete(k); }
+    }
     return false;
   }
 

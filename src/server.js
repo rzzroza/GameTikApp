@@ -442,9 +442,15 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   if (!hostOk(req.headers.host)) return res.writeHead(403).end('Forbidden host');
   if (!config.allowLan && !isLocalSocket(req.socket.remoteAddress)) return res.writeHead(403).end('Kontrol jaringan sedang nonaktif');
-  const url = new URL(req.url, 'http://x');
-  let p;
-  try { p = decodeURIComponent(url.pathname); } catch { return res.writeHead(400).end('Permintaan tidak valid'); }
+  // `new URL` juga melempar pada request-target cacat (misalnya "http://["), dan karena handler
+  // ini async, lemparan di sini membuat permintaan menggantung. Keduanya ditangani di satu blok.
+  let url, p;
+  try { url = new URL(req.url, 'http://x'); p = decodeURIComponent(url.pathname); }
+  catch { return res.writeHead(400).end('Permintaan tidak valid'); }
+  // Byte NUL lolos decodeURIComponent dan membuat fs.stat/readFile melempar sinkron di handler async.
+  // Handler async tidak bisa melempar ke res, jadi permintaan menggantung dan socket ditahan penyerang.
+  if (p.includes('\0')) return res.writeHead(400).end('Permintaan tidak valid');
+
   const hasHost = () => fs.existsSync(path.join(theme.dir, 'host.html'));
   const tokenInfo = requestToken(req, url);
   if (tokenInfo.source === 'query' && tokenInfo.token && isRemoteReq(req)) {
@@ -643,7 +649,14 @@ const wss = new WebSocketServer({
 // WebSocketServer ikut memancarkan error server HTTP; tanpa listener ini error listen melempar uncaught sebelum handler server berjalan.
 wss.on('error', () => {});
 
-const send = (ws, msg) => { if (ws.readyState === 1) ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg)); };
+const send = (ws, msg) => {
+  if (ws.readyState !== 1) return;
+  // Klien yang berhenti membaca (OBS tersendat, HP layarnya mati) membuat buffer socket tumbuh
+  // tanpa batas. Daripada menumpuk memori, klien yang tertinggal diputus dan menyambung ulang.
+  if (ws.bufferedAmount > 4 * 1024 * 1024) { try { ws.terminate(); } catch {} return; }
+  ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg));
+};
+
 function broadcast(msg, role) {
   const data = JSON.stringify(msg);
   for (const c of wss.clients) if (c.role && (!role || c.role === role)) send(c, data);
@@ -782,6 +795,9 @@ const CONTROL = {
 wss.on('connection', (ws, req) => {
   ws.role = null;
   ws.alive = true;
+  // Satu klien yang mengirim frame cacat memancarkan 'error' per socket. Tanpa listener ini,
+  // galatnya naik ke uncaughtException dan mematikan seluruh siaran.
+  ws.on('error', () => {});
   ws.remote = isRemoteReq(req);
   // ?orient=landscape dipakai overlay di layar melebar
   try { ws.orient = new URL(req?.url || '/', 'http://x').searchParams.get('orient') || ''; } catch { ws.orient = ''; }
@@ -810,7 +826,9 @@ wss.on('connection', (ws, req) => {
     if (ws.role !== 'control') return send(ws, { type: 'error', message: 'Perintah hanya untuk panel host' });
     const fn = CONTROL[m.type];
     if (!fn) return;
-    try { await fn(m); } catch (err) { console.error('[control]', m.type, err); send(ws, { type: 'error', message: String(err.message || err) }); }
+    // Detail galat (path berkas, nama folder data) tetap di log server, tidak dikirim ke klien.
+    try { await fn(m); } catch (err) { console.error('[control]', m.type, err); send(ws, { type: 'error', message: 'Perintah gagal dijalankan di server' }); }
+
   });
 });
 

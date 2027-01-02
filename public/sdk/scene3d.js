@@ -367,9 +367,11 @@
       // Perbaikan: mesh wajah selalu opaque dan menulis depth; transparan tetap
       // tapi diperiksa depths-nya supaya tidak memotong badan.
       m.traverse((o) => {
-        o.frustumCulled = false;
         if (!o.isMesh) return;
         o.castShadow = renderer.shadowMap.enabled;
+        // Hanya mesh ber-skeleton yang perlu lolos frustum culling (bounding box bind pose-nya
+        // sering salah). Mesh lain dibiarkan default: dengan 90 orang x 6 mesh, memaksa semuanya
+        // menggambar berarti ~540 draw call per frame tanpa satu pun dieliminasi.
         if (o.isSkinnedMesh) o.frustumCulled = false;
         for (const mat of [].concat(o.material || [])) {
           if (!mat) continue;
@@ -398,9 +400,25 @@
       g.add(torso); p.torso = torso; p.mixer = null;
     }
     p.obj = g; p.built = c.ready ? c : null;
+    // Tanpa model GLB, penonton dibangun dari geometri/material baru yang tidak dipakai bersama
+    // siapa pun, jadi harus dilepas sendiri saat orangnya keluar.
+    if (!c.ready) g.userData.owned = true;
     scene3.add(g);
   }
-  function drop(p) { if (p.obj) { scene3.remove(p.obj); p.mixer?.stopAllAction(); p.obj = null; } }
+  function drop(p) {
+    if (!p.obj) return;
+    const owned = p.obj.userData.owned;
+    scene3.remove(p.obj);
+    p.mixer?.stopAllAction();
+    // Placeholder membuat geometri dan material sendiri per orang; tanpa dispose, buffer GPU
+    // yatim menumpuk setiap pergantian penonton dan WebView kehilangan konteks setelah beberapa jam.
+    if (owned) p.obj.traverse((o) => {
+      if (!o.isMesh) return;
+      o.geometry?.dispose();
+      [].concat(o.material || []).forEach((m) => m?.dispose());
+    });
+    p.obj = null;
+  }
 
   function ensure(user, { instant = false } = {}) {
     if (!user?.id) return null;

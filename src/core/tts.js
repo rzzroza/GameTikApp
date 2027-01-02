@@ -200,10 +200,14 @@ export function createTTS({ dir, cacheDir, onReady, onError, onFallback, maxQueu
     if (!runners.includes(bawaan)) runners.push(bawaan);
     // Satu baris mendapat anggaran 20 detik bersama untuk semua frasa dan percobaan ulang, supaya layanan yang bermasalah tidak menahan suara sampai berjam-jam.
     const deadline = Date.now() + 20000;
+    // repeatOnFail: satu mesin suara saja. Mengulang sekali lebih baik daripada berganti
+    // timbre di tengah live, dan baris yang tetap gagal dilewati tanpa memakai suara perangkat.
+    const percobaan = opts.repeatOnFail ? 2 : 1;
+    const tries = opts.repeatOnFail ? 1 : 3;
     const once = async (t, pr) => {
       let err = null;
       for (const run of runners) {
-        for (let tryNo = 0; tryNo < 3; tryNo++) {
+        for (let tryNo = 0; tryNo < tries; tryNo++) {
           const left = deadline - Date.now();
           if (left <= 0) { lastErr = new Error('waktu habis'); return null; }
           if (tryNo) { await new Promise((r) => setTimeout(r, Math.min(800 * tryNo, Math.max(0, deadline - Date.now())))); if (Date.now() >= deadline) { lastErr = new Error('waktu habis'); return null; } }
@@ -215,18 +219,22 @@ export function createTTS({ dir, cacheDir, onReady, onError, onFallback, maxQueu
       }
       return null;
     };
+    const sekali = async (t, pr) => {
+      for (let i = 0; i < percobaan; i++) { const hasil = await once(t, pr); if (hasil) return hasil; }
+      return null;
+    };
     const phrases = splitPhrases(text);
     if (phrases.length > 1) {
       const chunks = [];
       let ok = true;
       for (let i = 0; i < phrases.length && ok; i++) {
-        const b = await once(phrases[i], phraseProsody(prosody, i, phrases.length));
+        const b = await sekali(phrases[i], phraseProsody(prosody, i, phrases.length));
         if (!b) { ok = false; break; }
         if (i) chunks.push(SILENCE);
         chunks.push(b);
       }
       if (ok) audio = Buffer.concat(chunks);
-    } else audio = await once(text, prosody);
+    } else audio = await sekali(text, prosody);
     if (!audio && opts.fallback === 'local' && process.platform === 'win32') {
       try { audio = await localSynth(text); ext = 'wav'; } catch (err) { lastErr = err; }
     }
@@ -236,7 +244,7 @@ export function createTTS({ dir, cacheDir, onReady, onError, onFallback, maxQueu
       // Layanan TTS bisa mati sewaktu-waktu (edge-tts memakai layanan tidak resmi).
       // Kalau tema mengizinkan cadangan, minta overlay bersuara dengan TTS perangkat:
       // tanpa akun, tanpa unduhan, dan tetap terdengar walau internet bermasalah.
-      const siapCadangan = Boolean(opts.fallback) && Boolean(onFallback);
+      const siapCadangan = !opts.repeatOnFail && Boolean(opts.fallback) && Boolean(onFallback);
       onError?.(siapCadangan
         ? `Suara utama gagal (${lastErr?.message || lastErr}), memakai suara bawaan perangkat`
         : `Suara gagal: ${lastErr?.message || lastErr}`);

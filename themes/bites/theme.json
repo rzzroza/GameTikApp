@@ -176,6 +176,7 @@
       "rate": 0.96
     },
     "fallback": "local",
+    "repeatOnFail": true,
     "giftMinCoins": 1,
     "gift": [],
     "bigGift": [],
@@ -198,19 +199,19 @@
         }
       },
       "male": {
-        "voice": "id-ID-ArdiNeural",
+        "voice": "id-ID-GadisNeural",
         "aiVoice": "Puck",
         "prosody": {
-          "pitch": "-2%",
+          "pitch": "+8%",
           "rate": 0.97
         }
       },
       "second": {
-        "voice": "id-ID-ArdiNeural",
+        "voice": "id-ID-GadisNeural",
         "aiVoice": "Fenrir",
         "prosody": {
-          "pitch": "-6%",
-          "rate": "0.94"
+          "pitch": "-4%",
+          "rate": 0.98
         }
       }
     }

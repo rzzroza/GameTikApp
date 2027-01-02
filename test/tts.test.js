@@ -119,6 +119,23 @@ test('tts: saat layanan mati, teks dikirim ke TTS perangkat sebagai cadangan', a
   assert.equal(cadangan[0][2], 'chat', 'konteksnya ikut supaya overlay tahu jenis suaranya');
 });
 
+test('tts: repeatOnFail mengulang sekali lalu tidak memakai suara perangkat', async () => {
+  let attempts = 0;
+  const fallback = [];
+  const errors = [];
+  const tts = createTTS({
+    dir: tmpDir('rf-out'),
+    synthesize: async () => { attempts++; throw new Error('jaringan mati'); },
+    onFallback: (r) => fallback.push(r),
+    onError: (m) => errors.push(m),
+  });
+  tts.say('halo semuanya', { voice: 'id-ID-GadisNeural', fallback: 'local', repeatOnFail: true });
+  await wait(600);
+  assert.equal(attempts, 2, 'harus dicoba dua kali');
+  assert.equal(fallback.length, 0, 'repeatOnFail tidak boleh memakai TTS perangkat');
+  assert.ok(errors.length >= 1, 'sebab kegagalan tetap dilaporkan ke panel');
+});
+
 test('tts: tanpa izin cadangan, layanan mati tidak mengirim apa pun', async () => {
   const dir = path.join(os.tmpdir(), `kit-tts-tanpa-${process.pid}-${Date.now()}`);
   const log = [];

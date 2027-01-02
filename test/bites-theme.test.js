@@ -323,9 +323,15 @@ test('bites: host kedua benar-benar bisa bicara', () => {
   assert.equal(s.secondHost, true, 'sakelar host kedua harus ada dan menyala secara bawaan');
 
   // Suara Lucian harus beda dari Arian, kalau tidak terdengar seperti satu orang.
+  // Timbrenya sengaja sama (id-ID, cewek) supaya tidak ada kalimat yang pindah suara;
+  // pembedanya nada dan tempo.
   const v = JSON.parse(read('theme.json')).voice;
   assert.ok(v.voices.second, 'voices.second harus ada');
-  assert.notEqual(v.voices.second.voice, v.voice, 'suara host kedua beda dari host utama');
+  assert.match(v.voices.second.voice, /^id-ID-/, 'suara host kedua tetap bahasa Indonesia');
+  for (const key of ['female', 'male', 'second']) {
+    assert.equal(v.voices[key].voice, v.voice, `voices.${key} memakai timbre host utama`);
+  }
+  assert.notDeepEqual(v.voices.second.prosody, v.prosody, 'nada host kedua beda dari host utama');
 });
 
 test('bites: overlay menampilkan ucapan host kedua', () => {

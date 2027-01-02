@@ -141,7 +141,7 @@ function speak(text, meta = {}) {
   const aiVoice = voiceAi();
   const gaya = meta.mood && AI_STYLE[meta.mood] ? AI_STYLE[meta.mood] : '';
   const run = aiVoice ? (t, _voice, ms, pr) => aiVoice(t, picked.aiVoice || picked.voice, ms, { ...pr, style: gaya || pr?.style }) : undefined;
-  const go = () => tts.say(spoken, { voice: picked.voice, prosody, meta, fallback: v.fallback, priority: PRIORITY.has(about) || Boolean(meta.priority), low, cache: CACHED.has(about), run });
+  const go = () => tts.say(spoken, { voice: picked.voice, prosody, meta, fallback: v.fallback, repeatOnFail: v.repeatOnFail === true, priority: PRIORITY.has(about) || Boolean(meta.priority), low, cache: CACHED.has(about), run });
   // voice.delay: { "draw": 2300 } menunda ucapan agar sinkron dengan visualnya (kartu ramalan terbuka setelah cangkir batang ramalan dikocok)
   const wait = Number(v.delay?.[about]) || 0;
   if (wait) setTimeout(go, wait); else go();

@@ -82,7 +82,7 @@ test('bites: dua gelembung balasan, satu untuk tiap host', () => {
   assert.match(html, /id="bubbleA"/);
   assert.match(html, /id="bubbleB"/);
   const js = read('theme.js');
-  assert.match(js, /nextHost/, 'host bergiliran');
+  assert.match(js, /slotForAbout/, 'gelembung dipilih dari pembicara, bukan giliran');
   assert.match(js, /Kit\.live2d\?\.talk/, 'mulut host digerakkan saat balasan');
 });
 
@@ -360,6 +360,17 @@ test('bites: pembicara ditentukan dari about, bukan urutan antrean', () => {
   assert.match(src, /secondHost'\s*\)?\s*\?/, 'about secondHost berarti Lucian');
   assert.ok(!/speakQueue/.test(src), 'antrean geser pembicara harus hilang');
   assert.ok(!/antreBicara/.test(src), 'antreBicara harus hilang');
+});
+
+test('bites: gelembung memakai host yang sama dengan mulut', () => {
+  // Suara balasan AI selalu about chat/gift (Arian), jadi gelembung pun harus Arian.
+  // Giliran nextHost membuat teks Lucian sementara mulut Arian yang bergerak.
+  const src = read('theme.js');
+  assert.ok(!/nextHost/.test(src), 'gelembung tidak lagi dipilih dari giliran');
+  assert.match(src, /function slotForAbout\(about\)\s*\{[^}]*hostForAbout/, 'slot gelembung diturunkan dari hostForAbout');
+  assert.match(src, /const slot = slotForAbout\(/, 'slot gelembung diturunkan dari hostForAbout');
+  assert.match(src, /showBubble\(slot, ev\.text\)/, 'gelembung balasan AI memakai slot pembicara');
+  assert.match(src, /showBubble\('b', ev\.text\)/, 'hostSecond tetap di gelembung Lucian');
 });
 
 test('bites: tema menyediakan kalimat fallback sendiri dengan nama host yang benar', () => {

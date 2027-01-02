@@ -11,17 +11,7 @@
   let thinkTimer = null;
   let commentTimer = null;
 
-  // Host bergiliran: balasan pertama Arian, berikutnya Lucian, lalu ulang.
-  // Dengan begitu keduanya ikut bicara tanpa saling menimpa.
-  let turn = 0;
-  const HOSTS = ['a', 'b'];
   const WHO = { a: 'arian', b: 'lucian' };
-
-  function nextHost() {
-    const id = HOSTS[turn % HOSTS.length];
-    turn++;
-    return id;
-  }
 
   // Teks penonton dan AI tidak pernah masuk innerHTML.
   function showBubble(slot, text) {
@@ -74,6 +64,9 @@
   // host yang membuka mulut bisa bukan yang sedang bersuara.
   function hostForAbout(about) { return String(about || '') === 'secondHost' ? 'lucian' : 'arian'; }
 
+  // Gelembung memakai host yang sama dengan mulut, supaya teks dan suara tidak tertukar.
+  function slotForAbout(about) { return hostForAbout(about) === 'lucian' ? 'b' : 'a'; }
+
   // Mulut mengikuti AUDIO, bukan teks: penanda pembicara dipasang saat suara benar-benar
   // mulai berbunyi. Kit.on adalah bus yang sama dengan Kit.events, tempat audio.js
   // mengumumkan kapan suara diputar (Live.on hanya meneruskan sebagian event).
@@ -90,7 +83,7 @@
     $('thinking').hidden = true;
     clearTimeout(thinkTimer);
 
-    const slot = nextHost();
+    const slot = slotForAbout(ev.gift ? 'gift' : 'chat');
     showBubble(slot, ev.text);
 
     const who = ev.name ? `${ev.name}: ` : '';

@@ -137,15 +137,17 @@
   }
 
   // ---------- Skala panggung ----------
+  let pantauKelas = null;
   Live.stage = function (el, w, h) {
     const W = w || Live.theme?.width || el.offsetWidth || 1080;
     const H = h || Live.theme?.height || el.offsetHeight || 1920;
     Object.assign(el.style, { position: 'absolute', left: '0', top: '0', width: W + 'px', height: H + 'px', transformOrigin: '0 0' });
     const fit = () => {
       const base = Math.min(innerWidth / W, innerHeight / H);
-      // Penanda `os-fullscreen` hanya dipasang tema; batas 1.08 memotong tepi maksimal 8 persen.
+      // Layar penuh mengisi tinggi layar; potongan tepi dibatasi 90px per sisi kanvas supaya
+      // area aman 100px tetap utuh dan bayangan tepi masih terlihat.
       const s = document.body.classList.contains('os-fullscreen')
-        ? Math.min(base * 1.08, Math.max(innerWidth / W, innerHeight / H))
+        ? Math.max(base, Math.min(innerHeight / H, innerWidth / (W - 180)))
         : base;
       el.style.left = (innerWidth - W * s) / 2 + 'px';
       el.style.top = (innerHeight - H * s) / 2 + 'px';
@@ -153,6 +155,14 @@
     };
     addEventListener('resize', fit);
     fit();
+    // Kelas `os-fullscreen` dipasang theme.js setelah halaman dimuat dan resize mungkin tidak
+    // pernah datang; satu observer per stage, diputus dulu agar tidak menumpuk. fit tidak
+    // menyentuh kelas body, jadi tidak ada loop.
+    if (document.body) {
+      pantauKelas?.disconnect();
+      pantauKelas = new MutationObserver(fit);
+      pantauKelas.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    }
     return fit;
   };
 

@@ -246,18 +246,21 @@ test('browser: panel host tema template ter-render tanpa error', async () => {
 
 // Skala kanvas layar penuh. Overlay BITES butuh WebGL dan konteks yang ditutup tidak
 // selalu dilepas, jadi tiap tes memakai Chromium baru seperti test/live2d-browser.test.js.
-test('browser: kanvas layar penuh mengisi layar tanpa memotong lebih dari 8 persen', async () => {
+test('browser: kanvas layar penuh mengisi layar tanpa memotong area aman', async () => {
+  // `pasang: false` mengunci perilaku lama untuk tema tanpa kelas `os-fullscreen`.
   const ukuran = [
-    { width: 540, height: 960 }, // 9:16, rasio kanvas portrait, tidak boleh terpotong
-    { width: 430, height: 932 }, // sekitar 9:20, boleh terpotong sampai 8 persen
-    { width: 1280, height: 800 }, // desktop melebar, tidak boleh berubah
+    { width: 540, height: 960, pasang: true }, // 9:16, rasio kanvas portrait, tidak boleh terpotong
+    { width: 430, height: 932, pasang: true }, // sekitar 9:20, pita harus tinggal tipis
+    { width: 1280, height: 800, pasang: true }, // desktop melebar: harus sama dengan Math.min
+    { width: 1280, height: 800, pasang: false },
+    { width: 540, height: 960, pasang: false },
   ];
-  for (const viewport of ukuran) {
+  for (const { width, height, pasang } of ukuran) {
     const own = await chromium.launch({
       args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'],
     });
     try {
-      const page = await own.newPage({ viewport });
+      const page = await own.newPage({ viewport: { width, height } });
       await page.goto(`http://127.0.0.1:${port}/overlay?token=ua&quiet`, { waitUntil: 'networkidle' });
       await page.waitForFunction(() => document.getElementById('stage')?.style.transform, null, { timeout: 15000 });
 
@@ -268,34 +271,45 @@ test('browser: kanvas layar penuh mengisi layar tanpa memotong lebih dari 8 pers
       });
 
       const biasa = await cari();
-      const dasar = Math.min(viewport.width / biasa.W, viewport.height / biasa.H);
+      const dasar = Math.min(width / biasa.W, height / biasa.H);
       assert.ok(Math.abs(biasa.skala - dasar) < 1e-3, `tanpa layar penuh skala harus ${dasar}, dapat ${biasa.skala}`);
+      if (!pasang) continue;
 
-      await page.evaluate(() => {
-        document.body.classList.add('os-fullscreen');
-        dispatchEvent(new Event('resize')); // memicu fit tanpa memuat ulang halaman
-      });
-      await wait(200);
+      // Kelas dipasang 500 ms setelah halaman selesai dimuat, tanpa kejadian resize:
+      // itu urutan yang dipakai theme.js di HP.
+      const harap = Math.max(dasar, Math.min(height / biasa.H, width / (biasa.W - 180)));
+      await page.waitForTimeout(500);
+      await page.evaluate(() => document.body.classList.add('os-fullscreen'));
+      if (harap > dasar + 1e-3) {
+        let berubah = true;
+        await page.waitForFunction((d) => {
+          const m = new DOMMatrixReadOnly(getComputedStyle(document.getElementById('stage')).transform);
+          return Math.abs(m.a - d) > 1e-3;
+        }, dasar, { timeout: 4000 }).catch(() => { berubah = false; });
+        assert.ok(berubah, `kelas os-fullscreen tanpa resize harus mengubah skala dari ${dasar} (${width}x${height})`);
+      } else {
+        await wait(200); // beri observer kesempatan; skala memang tidak boleh berubah
+      }
+
       const penuh = await cari();
-      const penuhAtas = Math.max(viewport.width / penuh.W, viewport.height / penuh.H);
+      assert.ok(Math.abs(penuh.skala - harap) < 1e-3, `skala layar penuh harus ${harap}, dapat ${penuh.skala}`);
+      assert.ok(Math.abs(penuh.kiri - (width - penuh.W * penuh.skala) / 2) < 1, 'kanvas tidak di tengah horizontal');
+      assert.ok(Math.abs(penuh.atas - (height - penuh.H * penuh.skala) / 2) < 1, 'kanvas tidak di tengah vertikal');
 
-      assert.ok(penuh.skala <= dasar * 1.08 + 0.02, `pembesaran dibatasi 8 persen, skala ${penuh.skala}`);
-      assert.ok(Math.abs(penuh.kiri - (viewport.width - penuh.W * penuh.skala) / 2) < 1, 'kanvas tidak di tengah horizontal');
-      assert.ok(Math.abs(penuh.atas - (viewport.height - penuh.H * penuh.skala) / 2) < 1, 'kanvas tidak di tengah vertikal');
-
-      // Sisi yang terpotong tidak boleh lebih dari 8 persen tinggi/lebar kanvas.
-      const potongX = Math.max(0, (penuh.W * penuh.skala - viewport.width) / 2);
-      const potongY = Math.max(0, (penuh.H * penuh.skala - viewport.height) / 2);
-      assert.ok(potongX <= penuh.W * 0.08 * penuh.skala + 1, `tepi kiri/kanan terpotong ${potongX}px`);
-      assert.ok(potongY <= penuh.H * 0.08 * penuh.skala + 1, `tepi atas/bawah terpotong ${potongY}px`);
-      if (Math.abs(viewport.width / viewport.height - penuh.W / penuh.H) < 1e-3) {
+      // Potongan diukur dalam piksel kanvas, bukan piksel layar.
+      const potongX = Math.max(0, (penuh.W * penuh.skala - width) / 2) / penuh.skala;
+      const potongY = Math.max(0, (penuh.H * penuh.skala - height) / 2) / penuh.skala;
+      const pita = Math.max(0, (height - penuh.H * penuh.skala) / 2);
+      assert.ok(potongX <= 90.5, `tepi kiri/kanan terpotong ${potongX}px kanvas, batas 90px`);
+      assert.ok(potongY <= 90.5, `tepi atas/bawah terpotong ${potongY}px kanvas, batas 90px`);
+      if (Math.abs(width / height - penuh.W / penuh.H) < 1e-3) {
         assert.ok(potongX < 1 && potongY < 1, 'rasio sama dengan kanvas, tidak boleh ada potongan');
         assert.ok(Math.abs(penuh.skala - dasar) < 1e-3, 'rasio sama, skala tidak berubah');
+        assert.ok(pita < 1, `rasio sama, pita harus nol, dapat ${pita}px`);
       } else {
-        // Selisih sumbu yang tidak terpotong membuktikan kanvas benar-benar mengisi layar,
-        // bukan sekadar pas di dalamnya seperti Math.min biasa.
-        assert.ok(penuh.skala > dasar + 1e-4 || Math.abs(penuh.skala - penuhAtas) < 1e-4,
-          `layar penuh harus memperbesar atau menyentuh tepi, skala ${penuh.skala} vs dasar ${dasar}`);
+        assert.ok(pita <= 20, `pita atas per sisi ${pita}px melebihi 20px`);
+        // Bukti kanvas benar-benar mengisi layar, bukan sekadar pas di dalamnya.
+        assert.ok(penuh.skala > dasar + 1e-4, `layar penuh harus memperbesar, skala ${penuh.skala} vs dasar ${dasar}`);
       }
     } finally {
       await own.close();

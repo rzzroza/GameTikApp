@@ -322,6 +322,14 @@
     });
   }
 
+  const aiStatusText = (status) => {
+    if (!status) return 'Status AI belum diketahui';
+    if (!status.enabled) return 'AI mati untuk game ini';
+    if (!status.ready) return 'AI aktif, API key belum diisi';
+    if (status.lastError) return `AI galat: ${status.lastError}`;
+    return status.lastSource === 'ai' ? 'AI terhubung dan menjawab' : 'AI siap, belum ada balasan';
+  };
+
   function initSettings() {
     const bridge = window.LiveApp;
     if (bridge && typeof bridge.getInfo === 'function') {
@@ -437,6 +445,14 @@
           });
         }
         wrap.append(label, input);
+        if (def.id === 'aiBaseUrl') {
+          const test = document.createElement('button');
+          test.type = 'button'; test.className = 'btn'; test.textContent = 'Tes AI';
+          const line = document.createElement('p'); line.id = 'aiStatusLine'; line.className = 'note';
+          line.textContent = 'Status AI belum diketahui';
+          test.addEventListener('click', () => { test.disabled = true; send({ type: 'aiTest' }); setTimeout(() => { test.disabled = false; }, 6000); });
+          wrap.append(test, line);
+        }
         return wrap;
       }
       return null;
@@ -528,6 +544,9 @@
       } else if (msg.type === 'settings') {
         values = msg.values || values;
         render();
+      } else if (msg.type === 'aiStatus') {
+        const line = document.getElementById('aiStatusLine');
+        if (line) { line.textContent = aiStatusText(msg.status); line.dataset.state = msg.status?.lastError ? 'error' : msg.status?.ready ? 'ok' : 'idle'; }
       }
     });
     const clear = $('clearLocal');
@@ -736,5 +755,5 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
-  window.OpenStreamApp = { api, post, token, writeToken };
+  window.OpenStreamApp = { api, post, token, writeToken, aiStatusText };
 })();

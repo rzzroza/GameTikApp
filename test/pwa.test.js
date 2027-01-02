@@ -100,6 +100,15 @@ test('app shell: topbar tanpa logo, judul jadi penanda halaman', () => {
   }
 });
 
+test('pwa: status AI menjelaskan keempat keadaan dalam bahasa Indonesia', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'public/pwa/app.js'), 'utf8');
+  assert.match(src, /aiStatusText\s*=\s*\(?status\)?\s*=>/, 'harus ada fungsi aiStatusText');
+  assert.match(src, /API key belum diisi/);
+  assert.match(src, /AI galat:/);
+  assert.match(src, /belum ada balasan/);
+  assert.match(src, /window\.OpenStreamApp\s*=/, 'harus tetap dipasang di window');
+});
+
 test('app shell: Beranda ringkas, nav seimbang, dan gerak bisa dimatikan', () => {
   const html = fs.readFileSync(path.join(ROOT, 'public/app.html'), 'utf8');
   const css = fs.readFileSync(path.join(PWA, 'app.css'), 'utf8');
